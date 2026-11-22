@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { importPKCS8, importSPKI, jwtVerify, SignJWT } from "jose";
 import { getCookie, setCookie } from "hono/cookie";
 import { nthuAuth } from "./nthuoauth";
-import { PrismaClient } from "@prisma/client";
+import prisma from "./client";
 import { env } from "hono/adapter";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -15,13 +15,13 @@ import { loadSigningJwk } from "./utils/jwks";
 import {
   buildClientRedirect,
   CONSENT_REQUEST_EXPIRY,
+  getRegisteredRedirectUri,
   isConsentRequired,
   isPendingConsentValid,
 } from "./utils/consent";
 import { isBootstrapSuperuser } from "./const/admin";
 import { VALID_SCOPES } from "./const/scopes";
 
-const prisma = new PrismaClient();
 const ISSUER = "https://auth.nthumods.com";
 const accessTokenExpiry: number = 30 * 60; // 30 minutes
 const refreshTokenExpiry: number = 30 * 24 * 60 * 60; // 30 days
@@ -59,13 +59,15 @@ async function verifyPKCE(
   const hashBuffer = await crypto.subtle.digest("SHA-256", verifierBuffer);
 
   // Convert hash to base64 string
-  const base64String = btoa(String.fromCharCode(...new Uint8Array(hashBuffer)));
+  const base64String = btoa(
+    String.fromCodePoint(...new Uint8Array(hashBuffer)),
+  );
 
   // Apply URL-safe transformations per RFC 7636
   const generatedChallenge = base64String
-    .replace(/\+/g, "-") // Replace + with -
-    .replace(/\//g, "_") // Replace / with _
-    .replace(/=/g, ""); // Remove padding
+    .replaceAll("+", "-") // Replace + with -
+    .replaceAll("/", "_") // Replace / with _
+    .replaceAll("=", ""); // Remove padding
 
   // Simple string comparison
   // Implement timing-safe comparison to prevent timing attacks
@@ -78,7 +80,8 @@ async function verifyPKCE(
   for (let i = 0; i < generatedChallenge.length; i++) {
     // XOR the character codes - will be 0 only if characters are identical
     // Bitwise OR with the running result to accumulate any differences
-    result |= generatedChallenge.charCodeAt(i) ^ codeChallenge.charCodeAt(i);
+    result |=
+      generatedChallenge.codePointAt(i)! ^ codeChallenge.codePointAt(i)!;
   }
 
   return result === 0;
@@ -842,7 +845,7 @@ const app = new Hono()
 
       // Convert keys to buffers
       const privateKey = await importPKCS8(
-        JWT_PRIVATE_KEY.replace(/\\n/g, "\n"),
+        JWT_PRIVATE_KEY.replaceAll("\\n", "\n"),
         "RS256",
       );
 
@@ -1047,6 +1050,7 @@ const app = new Hono()
 
   // Userinfo Endpoint
   .get("/userinfo", async (c) => {
+    c.header("Cache-Control", "private, no-store");
     const accessToken = c.req.header("Authorization")?.split(" ")[1];
     if (!accessToken) return c.json({ error: "unauthorized" }, 401);
 
@@ -1099,7 +1103,7 @@ const app = new Hono()
       }>(c);
 
       const publicKey = await importSPKI(
-        JWT_PUBLIC_KEY.replace(/\\n/g, "\n"),
+        JWT_PUBLIC_KEY.replaceAll("\\n", "\n"),
         "RS256",
       );
 
@@ -1133,7 +1137,11 @@ const app = new Hono()
         }
 
         // Verify post_login_redirect_uri is allowed
-        if (!client.logoutUris.includes(post_logout_redirect_uri)) {
+        const redirectTarget = getRegisteredRedirectUri(
+          client.logoutUris,
+          post_logout_redirect_uri,
+        );
+        if (!redirectTarget) {
           return c.json(
             {
               error: "invalid_request",
@@ -1162,7 +1170,9 @@ const app = new Hono()
           });
         }
         return c.redirect(
-          post_logout_redirect_uri + (state ? `?state=${state}` : ""),
+          state
+            ? buildClientRedirect(redirectTarget, { state })
+            : redirectTarget,
         );
       } catch (error) {
         console.error("/logout error", error);
@@ -1247,16 +1257,26 @@ const app = new Hono()
        * for any errors, return { active: false }
        */
       const { token, token_type_hint } = c.req.valid("form");
+      c.header("Cache-Control", "private, no-store");
       const authHeader = c.req.header("Authorization");
-      if (!authHeader) {
+      const basicAuth = authHeader?.match(/^Basic\s+(\S+)$/i)?.[1];
+      if (!basicAuth) {
         return c.json({ error: "invalid_request" }, 400);
       }
-      const [client_id, client_secret] = atob(authHeader.split(" ")[1]).split(
-        ":",
-      );
-      if (!client_id || !client_secret) {
+
+      let credentials: string;
+      try {
+        credentials = atob(basicAuth);
+      } catch {
         return c.json({ error: "invalid_request" }, 400);
       }
+      const separator = credentials.indexOf(":");
+      if (separator <= 0) {
+        return c.json({ error: "invalid_request" }, 400);
+      }
+      const client_id = credentials.slice(0, separator);
+      const client_secret = credentials.slice(separator + 1);
+      if (!client_secret) return c.json({ error: "invalid_request" }, 400);
       const client = await prisma.client.findUnique({
         where: { clientId: client_id },
       });

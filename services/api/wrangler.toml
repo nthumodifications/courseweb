@@ -16,6 +16,9 @@ minify = true
 # respective free-tier fallback providers.
 # AI_PROVIDER_ORDER optionally overrides the provider order (comma-separated);
 # the AI binding below enables keyless Workers AI as the final fallback.
+# Selection-date discovery uses at most 8 bounded GETs; extraction uses one
+# provider and one attempt per target. Set
+# SELECTION_LLM_PROVIDER and optionally SELECTION_LLM_MODEL to choose it.
 
 [dev]
 port = 5001
@@ -49,5 +52,50 @@ namespace_id = "1002"
   limit = 10
   period = 60
 
+[[ratelimits]]
+name = "MCP_RATE_LIMITER"
+namespace_id = "1003"
+
+  [ratelimits.simple]
+  limit = 300
+  period = 60
+
+[[ratelimits]]
+name = "SEARCH_RATE_LIMITER"
+namespace_id = "1004"
+
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+[[ratelimits]]
+name = "SHORTLINK_RATE_LIMITER"
+namespace_id = "1005"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+[[ratelimits]]
+name = "ISSUE_RATE_LIMITER"
+namespace_id = "1006"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+[[ratelimits]]
+name = "CONTRIBUTE_RATE_LIMITER"
+namespace_id = "1007"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
 [triggers]
-crons = ["0 2 * * 1"] # Every Monday at 02:00 UTC
+crons = ["0 2 * * 1", "0 2 * * *", "*/10 * * * *"] # PEO Monday; calendar dates daily; usage every 10 minutes
+
+# Issue reports must carry a valid Turnstile token. Every web form sends one
+# since #955; remove this switch once the optional path is deleted.
+[vars]
+ISSUE_REQUIRE_TURNSTILE = "true"

@@ -1,11 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import {
+  addTaipeiDays,
+  differenceInTaipeiCalendarDays,
+  endOfTaipeiDay,
+  fromTaipeiCalendarDate,
   fromTaipeiDateKey,
   formatTaipei,
+  getTaipeiDay,
+  getRangeOfDays,
   getTaipeiAcademicCalendarQuery,
   getTaipeiDateKey,
+  getTaipeiMonthForDisplay,
   getTaipeiDateRange,
   getTaipeiWeek,
+  isSameTaipeiWeek,
+  isSameTaipeiMonth,
+  isTaipeiDateKey,
+  startOfTaipeiDay,
   setTaipeiWallClock,
   toAcademicCalendarBoundary,
   isTaipeiToday,
@@ -74,6 +85,83 @@ describe("Taipei academic date helpers", () => {
       start: "2026-09-06T00:00:00.000Z",
       end: "2026-09-13T00:00:00.000Z",
     });
+  });
+
+  test("uses Sunday-starting Taipei week boundaries for both edge days", () => {
+    const sunday = new Date("2026-09-06T00:00:00.000Z");
+    const saturday = new Date("2026-09-12T15:59:59.999Z");
+
+    expect(getTaipeiWeek(sunday).map(getTaipeiDateKey)).toEqual([
+      "2026-09-06",
+      "2026-09-07",
+      "2026-09-08",
+      "2026-09-09",
+      "2026-09-10",
+      "2026-09-11",
+      "2026-09-12",
+    ]);
+    expect(isSameTaipeiWeek(sunday, saturday)).toBe(true);
+  });
+
+  test("builds a complete month grid with Taipei-midnight instants", () => {
+    const month = getTaipeiMonthForDisplay(
+      new Date("2026-03-15T04:00:00.000Z"),
+    );
+
+    expect(month).toHaveLength(35);
+    expect(getTaipeiDateKey(month[0]!)).toBe("2026-03-01");
+    expect(getTaipeiDateKey(month.at(-1)!)).toBe("2026-04-04");
+    expect(month.every((date) => date.getUTCHours() === 16)).toBe(true);
+  });
+
+  test("advances ranges by Taipei calendar date rather than milliseconds", () => {
+    const start = fromTaipeiDateKey("2026-09-30");
+    const end = fromTaipeiDateKey("2026-10-02");
+
+    expect(getRangeOfDays(start, end).map(getTaipeiDateKey)).toEqual([
+      "2026-09-30",
+      "2026-10-01",
+      "2026-10-02",
+    ]);
+    expect(getTaipeiDateKey(addTaipeiDays(start, 1))).toBe("2026-10-01");
+  });
+
+  test("rejects malformed, impossible, and reversed date ranges", () => {
+    expect(isTaipeiDateKey("2026-02-29")).toBe(false);
+    expect(isTaipeiDateKey("2026-09-1")).toBe(false);
+    expect(getTaipeiDateRange("2026-09-16", "2026-09-14")).toBeNull();
+    expect(getTaipeiDateRange("not-a-date")).toBeNull();
+  });
+
+  test("compares dates and months using Taipei wall-clock fields", () => {
+    const lateUtc = new Date("2026-09-10T23:30:00.000Z");
+    const nextTaipeiDay = new Date("2026-09-11T00:30:00.000Z");
+
+    expect(differenceInTaipeiCalendarDays(nextTaipeiDay, lateUtc)).toBe(0);
+    expect(
+      differenceInTaipeiCalendarDays(
+        fromTaipeiDateKey("2026-09-12"),
+        fromTaipeiDateKey("2026-09-10"),
+      ),
+    ).toBe(2);
+    expect(isSameTaipeiMonth(lateUtc, nextTaipeiDay)).toBe(true);
+    expect(getTaipeiDay(fromTaipeiDateKey("2026-09-13"))).toBe(0);
+  });
+
+  test("returns Taipei day boundaries independent of the viewer timezone", () => {
+    const instant = new Date("2026-09-10T20:25:00.000Z");
+    expect(getTaipeiDateKey(startOfTaipeiDay(instant))).toBe("2026-09-11");
+    expect(getTaipeiDateKey(endOfTaipeiDay(instant))).toBe("2026-09-11");
+    expect(endOfTaipeiDay(instant).getTime()).toBe(
+      fromTaipeiDateKey("2026-09-12").getTime() - 1,
+    );
+  });
+
+  test("interprets date-picker fields as a Taipei calendar date", () => {
+    const pickerDate = new Date(2026, 8, 14, 12);
+    expect(getTaipeiDateKey(fromTaipeiCalendarDate(pickerDate))).toBe(
+      "2026-09-14",
+    );
   });
 });
 

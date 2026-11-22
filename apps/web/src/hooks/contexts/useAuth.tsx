@@ -8,6 +8,7 @@ import {
   hasAuthParams,
   useAuth,
 } from "react-oidc-context";
+import { consumePostSigninRedirect } from "@/lib/credentialStorage";
 
 const RefreshOnLoad = () => {
   const auth = useAuth();
@@ -36,7 +37,9 @@ const RefreshOnLoad = () => {
 
 const OidcAuthProvider = ({ children }: PropsWithChildren) => {
   const navigate = useNavigate();
-  const language: Language = useParams().lang === "en" ? "en" : "zh";
+  const routeLang = useParams().lang;
+  const language: Language =
+    routeLang === "en" || routeLang === "zh-cn" ? routeLang : "zh";
 
   const oidcConfig = useMemo(() => {
     return {
@@ -48,8 +51,7 @@ const OidcAuthProvider = ({ children }: PropsWithChildren) => {
       userStore: new WebStorageStateStore({ store: window.localStorage }),
       automaticSilentRenew: true,
       onSigninCallback(user) {
-        const redirectUri = localStorage.getItem("redirectUri");
-        navigate(redirectUri ?? "/");
+        navigate(consumePostSigninRedirect());
       },
       ui_locales: language,
       post_logout_redirect_uri: window.location.origin,

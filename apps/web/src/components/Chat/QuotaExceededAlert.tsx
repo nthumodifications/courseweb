@@ -1,6 +1,5 @@
 import { AlertCircle, Settings, X } from "lucide-react";
-import { Button } from "@courseweb/ui";
-import { Alert, AlertDescription, AlertTitle } from "@courseweb/ui";
+import { Button, Alert, AlertDescription, AlertTitle } from "@courseweb/ui";
 import { AISettingsDialog } from "./AISettingsDialog";
 import useDictionary from "@/dictionaries/useDictionary";
 
@@ -12,7 +11,7 @@ interface QuotaExceededAlertProps {
 export function QuotaExceededAlert({
   retryAfter,
   onDismiss,
-}: QuotaExceededAlertProps) {
+}: Readonly<QuotaExceededAlertProps>) {
   const dict = useDictionary();
 
   return (
@@ -21,6 +20,7 @@ export function QuotaExceededAlert({
         <Button
           variant="ghost"
           size="icon"
+          aria-label={dict.a11y.close}
           className="absolute right-2 top-2 h-6 w-6"
           onClick={onDismiss}
         >

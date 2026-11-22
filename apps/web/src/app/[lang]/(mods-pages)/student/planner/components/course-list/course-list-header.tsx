@@ -2,7 +2,6 @@ import { Button } from "@courseweb/ui";
 import { FolderDocType } from "@/app/[lang]/(mods-pages)/student/planner/rxdb";
 import { Plus, Search } from "lucide-react";
 import { CreateCourseDialog } from "../dialogs/create-course-dialog";
-import { CourseStatus } from "../../types";
 import useDictionary from "@/dictionaries/useDictionary";
 
 interface CourseListHeaderProps {
@@ -34,7 +33,7 @@ export function CourseListHeader({
     <div className="p-4 border-b border-border flex justify-between items-center">
       <div>
         <h2 className="text-lg font-bold">{folderTitle}</h2>
-        <p className="text-sm text-neutral-400">
+        <p className="text-sm text-muted-foreground">
           {selectedFolder != undefined
             ? dict.planner.courseList.courseCount.replace(
                 "{count}",

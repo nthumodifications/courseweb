@@ -1,9 +1,26 @@
+import type { ChangelogVisualId } from "@/components/Changelog/previewRegistry";
+
 export type ChangelogEntryType = "feature" | "improvement" | "fix";
+
+export type ChangelogActionKey =
+  | "bus"
+  | "modules"
+  | "prerequisites"
+  | "search"
+  | "timetable"
+  | "usage"
+  | "youbike";
+
+export type ChangelogVisual =
+  | { kind: "component"; id: ChangelogVisualId }
+  | { kind: "image"; src: string; alt: string; width: number; height: number };
 
 export interface ChangelogItem {
   type: ChangelogEntryType;
   title: { zh: string; en: string };
   description?: { zh: string; en: string };
+  action?: { href: string; key: ChangelogActionKey };
+  visual?: ChangelogVisual;
 }
 
 export interface ChangelogRelease {
@@ -20,9 +37,187 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "2026.10.2",
+    date: "2026-10-10",
+    title: {
+      zh: "課程、課表與儀表板更新",
+      en: "Courses, timetable & dashboard updates",
+    },
+    items: [
+      {
+        type: "feature",
+        title: {
+          zh: "分享與查看課程成績統計",
+          en: "Share and view course grade statistics",
+        },
+        description: {
+          zh: "依照引導分享課程平均與標準差資料；課程詳細頁現在也會顯示歷年成績統計與整體成績摘要。",
+          en: "Share course average and standard-deviation data with a guided walkthrough, then see historical statistics and an overall grade summary on course details.",
+        },
+        action: { href: "/courses", key: "search" },
+      },
+      {
+        type: "feature",
+        title: { zh: "訂閱課表到你的日曆", en: "Subscribe to your timetable" },
+        description: {
+          zh: "在課表中用 Google、Apple 或 Outlook 訂閱，或直接複製訂閱連結。",
+          en: "Subscribe with Google Calendar, Apple Calendar, or Outlook, or copy the subscription link from your timetable.",
+        },
+        action: { href: "/timetable", key: "timetable" },
+      },
+      {
+        type: "improvement",
+        title: {
+          zh: "下一堂課的公車建議",
+          en: "Bus suggestions for your next class",
+        },
+        description: {
+          zh: "今日頁面會建議下一堂課前該搭哪班校園公車；跨校區移動時也會提醒是否來得及。",
+          en: "Today can suggest the campus bus to catch for your next class and warn when a cross-campus transfer is too short.",
+        },
+      },
+      {
+        type: "feature",
+        title: { zh: "教師頁面與連結", en: "Instructor pages and links" },
+        description: {
+          zh: "從課程中的教師連結開啟教師頁面，查看該教師跨學期授課的課程。",
+          en: "Open an instructor's page from course links to browse their courses across semesters.",
+        },
+        action: { href: "/courses", key: "search" },
+      },
+      {
+        type: "feature",
+        title: { zh: "選課階段提醒", en: "Course-selection phase reminders" },
+        description: {
+          zh: "用顏色與日期查看各選課階段，頂端提醒也會顯示目前或下一個階段。",
+          en: "See course-selection phases with colours and dates, plus a top-bar reminder for the current or next phase.",
+        },
+        action: { href: "/courses", key: "search" },
+      },
+      {
+        type: "feature",
+        title: { zh: "更多儀表板小工具", en: "More dashboard widgets" },
+        description: {
+          zh: "可在儀表板加入目前營業中的店家、即將到來的活動與成績，也能查看圖書館、洗衣房、體育場館和 YouBike。",
+          en: "Add shops open now, upcoming events, and grades to your dashboard, along with library, laundry, sports venue, and YouBike widgets.",
+        },
+      },
+      {
+        type: "improvement",
+        title: {
+          zh: "更完整的問題回報診斷資料",
+          en: "Richer diagnostics for issue reports",
+        },
+        description: {
+          zh: "回報問題時可選擇附上更完整的匿名診斷資料，協助我們排查問題。",
+          en: "Choose whether to attach richer anonymous diagnostics when reporting an issue to help with troubleshooting.",
+        },
+      },
+      {
+        type: "improvement",
+        title: { zh: "更快、更好用", en: "Faster and more accessible" },
+        description: {
+          zh: "首次載入更快，更多控制項也能使用螢幕閱讀器。",
+          en: "First load is faster, and more controls now have accessible names.",
+        },
+      },
+      {
+        type: "fix",
+        title: {
+          zh: "介面文字跟隨語言",
+          en: "Interface text follows your language",
+        },
+        description: {
+          zh: "更多介面文字會跟隨你選擇的語言顯示。",
+          en: "More interface text now follows the language you choose.",
+        },
+      },
+    ],
+  },
+  {
+    version: "2026.10.1",
+    date: "2026-10-07",
+    highlight: true,
+    title: {
+      zh: "公車、YouBike、課程與課表更新",
+      en: "Buses, YouBike, courses & timetable",
+    },
+    items: [
+      {
+        type: "feature",
+        title: { zh: "市區公車", en: "City buses" },
+        description: {
+          zh: "挑選常搭路線，把「我的公車」放在最上方；現在也能查看 29 條新竹市區路線與城際公車的路線詳情。",
+          en: "Pick your lines and keep My buses at the top. Browse 29 Hsinchu city routes plus intercity buses, with a detail page for each line.",
+        },
+        action: { href: "/bus?tab=city", key: "bus" },
+        visual: { kind: "component", id: "city-buses" },
+      },
+      {
+        type: "feature",
+        title: { zh: "YouBike 車量", en: "YouBike availability" },
+        description: {
+          zh: "即時查看清大校本部與南大校區的可借車輛與可還空位。",
+          en: "Check available bikes and empty docks around NTHU's Main and Nanda campuses.",
+        },
+        action: { href: "/youbike", key: "youbike" },
+        visual: { kind: "component", id: "youbike" },
+      },
+      {
+        type: "feature",
+        title: { zh: "課程模組", en: "Course modules" },
+        description: {
+          zh: "跨學期查看開課情況、滿班率、平均成績、授課教師與選課熱度。",
+          en: "See when a course runs, its fill rate, average grade, instructors, and demand across semesters.",
+        },
+        action: { href: "/courses/modules", key: "modules" },
+        visual: { kind: "component", id: "course-module" },
+      },
+      {
+        type: "feature",
+        title: { zh: "先修課程圖", en: "Prerequisite graph" },
+        description: {
+          zh: "查看課程需要先修哪些科目，以及修完後會解鎖哪些課程。",
+          en: "See required prerequisites for a course and which courses they unlock next.",
+        },
+        action: { href: "/courses/module/CS%3A2104", key: "prerequisites" },
+        visual: { kind: "component", id: "prerequisite-graph" },
+      },
+      {
+        type: "improvement",
+        title: { zh: "搜尋更穩", en: "More reliable search" },
+        description: {
+          zh: "搜尋索引載入時會顯示載入中；即使離線，也會繼續使用快取的索引。",
+          en: "Search keeps using its cached index offline and shows loading while a fresh index is unavailable.",
+        },
+        action: { href: "/courses", key: "search" },
+        visual: { kind: "component", id: "search-states" },
+      },
+      {
+        type: "fix",
+        title: { zh: "課表更安全", en: "Safer timetables" },
+        description: {
+          zh: "依學分排序不會再刪掉課程；暫時無法載入的課程也會保留在課表中。",
+          en: "Sorting by credits no longer deletes courses, and courses that cannot load are kept in your timetable.",
+        },
+        action: { href: "/timetable", key: "timetable" },
+        visual: { kind: "component", id: "timetable-safe" },
+      },
+      {
+        type: "improvement",
+        title: { zh: "另外幾個小更新", en: "A few smaller updates" },
+        description: {
+          zh: "健身房與圖書館現在會預測各時段人潮；課程詳細頁的標題間距也更整齊。",
+          en: "The gym and library now forecast how busy each hour gets, and course detail headers keep even spacing.",
+        },
+        action: { href: "/sports-venues", key: "usage" },
+        visual: { kind: "component", id: "smaller-updates" },
+      },
+    ],
+  },
+  {
     version: "2026.09.1",
     date: "2026-09-10",
-    highlight: true,
     title: { zh: "搜尋與穩定性更新", en: "Search & stability" },
     items: [
       {

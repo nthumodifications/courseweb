@@ -6,11 +6,16 @@ import {
   useContext,
   useMemo,
   useLayoutEffect,
+  useRef,
 } from "react";
 import { CourseDefinition } from "@/config/supabase";
 import { RawCourseID } from "@/types/courses";
-import { lastSemester, timetableColors } from "@courseweb/shared";
+import { getDefaultSemester, timetableColors } from "@courseweb/shared";
 import { getSemesterFromID } from "@/helpers/courses";
+import {
+  getUnresolvedCourseIds,
+  migrateLegacySemesterCourses,
+} from "@/helpers/timetable";
 import { event } from "@/lib/gtag";
 
 import { useQuery } from "@tanstack/react-query";
@@ -19,10 +24,17 @@ import {
   mergeCourseStorage,
   mergeCustomTimetableStorage,
   mergeStringArray,
+  normalizeCustomTimetableStorage,
+  valuesEqual,
 } from "../syncedStorage";
 import client from "@/config/api";
 import { CustomTimetableItem, CustomTimetableStorage } from "@/types/timetable";
-import { normalizeCustomTimetableStorage, valuesEqual } from "../syncedStorage";
+import {
+  HiddenCourseMap,
+  normalizeHiddenCourses,
+  pruneHiddenCourses,
+} from "@/helpers/timetableVisibility";
+import { useDefaultSemesterId } from "@/hooks/useSemesters";
 
 export type TimetableFieldKey =
   | "code"
@@ -42,6 +54,7 @@ export const DEFAULT_FIELD_ORDER: TimetableFieldKey[] = [
 ];
 
 export type TimetableFontSize = "xs" | "sm" | "base" | "lg";
+export type TimetableTitleBehavior = "fit" | "1" | "2";
 export type TimetableFontFamily =
   // Chinese-capable options first — slot text is mostly Chinese course names.
   | "system"
@@ -58,6 +71,13 @@ export const TIMETABLE_FONT_SIZE_CLASSES: Record<TimetableFontSize, string> = {
   sm: "text-xs",
   base: "text-sm",
   lg: "text-base",
+};
+
+export const TIMETABLE_FONT_SIZE_PIXELS: Record<TimetableFontSize, number> = {
+  xs: 10,
+  sm: 12,
+  base: 14,
+  lg: 16,
 };
 
 // Traditional Chinese (Taiwan) system faces. No download: PingFang TC on Apple
@@ -82,6 +102,7 @@ export interface TimetableDisplayPreferences {
   align: "left" | "center" | "right";
   verticalAlign: "top" | "center" | "bottom";
   fontSize: TimetableFontSize;
+  titleBehavior: TimetableTitleBehavior;
   fontFamily: TimetableFontFamily;
   display: {
     title: boolean;
@@ -92,6 +113,7 @@ export interface TimetableDisplayPreferences {
     credits: boolean;
   };
   fieldOrder: TimetableFieldKey[];
+  hiddenCourses: HiddenCourseMap;
 }
 
 export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences =
@@ -100,6 +122,7 @@ export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences 
     align: "center",
     verticalAlign: "top",
     fontSize: "sm",
+    titleBehavior: "fit",
     fontFamily: "system",
     display: {
       title: true,
@@ -110,34 +133,49 @@ export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences 
       credits: false,
     },
     fieldOrder: DEFAULT_FIELD_ORDER,
+    hiddenCourses: {},
   };
 
-const normalizeTimetableDisplayPreferences = (
+export const normalizeTimetableDisplayPreferences = (
   value: Partial<TimetableDisplayPreferences> | undefined,
 ): TimetableDisplayPreferences => ({
   ...DEFAULT_TIMETABLE_DISPLAY_PREFERENCES,
   ...value,
   fontSize: value?.fontSize ?? DEFAULT_TIMETABLE_DISPLAY_PREFERENCES.fontSize,
+  titleBehavior:
+    value?.titleBehavior === "1" || value?.titleBehavior === "2"
+      ? value.titleBehavior
+      : DEFAULT_TIMETABLE_DISPLAY_PREFERENCES.titleBehavior,
   fontFamily:
     value?.fontFamily ?? DEFAULT_TIMETABLE_DISPLAY_PREFERENCES.fontFamily,
   display: {
     ...DEFAULT_TIMETABLE_DISPLAY_PREFERENCES.display,
-    ...(value?.display ?? {}),
+    ...value?.display,
   },
   fieldOrder:
     value?.fieldOrder?.filter((field) => DEFAULT_FIELD_ORDER.includes(field))
       .length === DEFAULT_FIELD_ORDER.length
       ? value.fieldOrder
       : DEFAULT_FIELD_ORDER,
+  hiddenCourses: normalizeHiddenCourses(value?.hiddenCourses),
 });
 
 export type CourseLocalStorage = { [sem: string]: RawCourseID[] };
+
+const LEGACY_SEMESTER_MIGRATED_KEY = "semester_1121_migrated";
 
 const userTimetableContext = createContext<
   ReturnType<typeof useUserTimetableProvider>
 >({
   getSemesterCourses: () => [],
+  getSemesterUnresolvedCourseIds: () => [],
   timetableDataReady: false,
+  timetableSyncError: false,
+  timetableSyncStatus: {
+    uploading: false,
+    uploadFailed: false,
+    lastSyncedAt: null,
+  },
   customItemsDataReady: false,
   semesterCourses: [],
   timetableTheme: Object.keys(timetableColors)[0],
@@ -152,6 +190,7 @@ const userTimetableContext = createContext<
   setHoverCourse: () => {},
   colorMap: {},
   setCourses: () => {},
+  restoreCourses: () => {},
   clearCourses: () => {},
   deleteCourse: () => {},
   setColorMap: () => {},
@@ -165,8 +204,9 @@ const userTimetableContext = createContext<
   setCustomItemColor: () => {},
   isCourseSelected: () => false,
   isLoading: true,
+  isFetchingCourses: false,
   error: null,
-  semester: lastSemester.id,
+  semester: getDefaultSemester().id,
   isCoursesEmpty: true,
   setSemester: () => {},
   preferences: {
@@ -174,6 +214,7 @@ const userTimetableContext = createContext<
     align: "center",
     verticalAlign: "top",
     fontSize: "sm",
+    titleBehavior: "fit",
     fontFamily: "system",
     display: {
       title: true,
@@ -184,6 +225,7 @@ const userTimetableContext = createContext<
       credits: false,
     },
     fieldOrder: DEFAULT_FIELD_ORDER,
+    hiddenCourses: {},
   },
   setPreferences: () => {},
   favourites: [],
@@ -191,8 +233,14 @@ const userTimetableContext = createContext<
 });
 
 const useUserTimetableProvider = (loadCourse = true) => {
-  const [courses, setCourses, coursesSyncReady] =
-    useSyncedStorage<CourseLocalStorage>("courses", {}, mergeCourseStorage);
+  const defaultSemesterId = useDefaultSemesterId();
+  const [
+    courses,
+    setStoredCourses,
+    coursesSyncReady,
+    coursesSyncError,
+    coursesSyncStatus,
+  ] = useSyncedStorage<CourseLocalStorage>("courses", {}, mergeCourseStorage);
   const [hoverCourse, setHoverCourse] = useState<CourseDefinition | null>(null);
   const [colorMap, setColorMap, colorMapSyncReady] = useSyncedStorage<{
     [courseID: string]: string;
@@ -214,13 +262,38 @@ const useUserTimetableProvider = (loadCourse = true) => {
     [storedPreferences],
   );
   useEffect(() => {
-    if (
-      !Object.prototype.hasOwnProperty.call(storedPreferences, "fontSize") ||
-      !Object.prototype.hasOwnProperty.call(storedPreferences, "fontFamily")
-    ) {
+    if (!valuesEqual(storedPreferences, preferences)) {
       setStoredPreferences(preferences);
     }
   }, [preferences, setStoredPreferences, storedPreferences]);
+  const setCourses = useCallback(
+    (
+      nextCourses:
+        | CourseLocalStorage
+        | ((previous: CourseLocalStorage) => CourseLocalStorage),
+    ) => {
+      setStoredCourses((previousCourses) => {
+        const updatedCourses =
+          typeof nextCourses === "function"
+            ? nextCourses(previousCourses)
+            : nextCourses;
+        setStoredPreferences((previousPreferences) => {
+          const normalized =
+            normalizeTimetableDisplayPreferences(previousPreferences);
+          const hiddenCourses = pruneHiddenCourses(
+            normalized.hiddenCourses,
+            updatedCourses,
+          );
+          if (valuesEqual(hiddenCourses, normalized.hiddenCourses)) {
+            return previousPreferences;
+          }
+          return { ...normalized, hiddenCourses };
+        });
+        return updatedCourses;
+      });
+    },
+    [setStoredCourses, setStoredPreferences],
+  );
   const setPreferences = useCallback(
     (
       nextPreferences:
@@ -277,7 +350,17 @@ const useUserTimetableProvider = (loadCourse = true) => {
     [],
     mergeStringArray,
   );
-  const [semester, setSemester] = useState<string>(lastSemester.id);
+  const [semester, setSemesterState] = useState<string>(defaultSemesterId);
+  const hasManuallySelectedSemester = useRef(false);
+  const setSemester = useCallback((nextSemester: string) => {
+    hasManuallySelectedSemester.current = true;
+    setSemesterState(nextSemester);
+  }, []);
+  useEffect(() => {
+    if (!hasManuallySelectedSemester.current) {
+      setSemesterState(defaultSemesterId);
+    }
+  }, [defaultSemesterId]);
   const setTimetableTheme = useCallback(
     (theme: string) => {
       //if theme updated, remap colors and override all
@@ -288,11 +371,15 @@ const useUserTimetableProvider = (loadCourse = true) => {
 
       const coursesCopy = { ...courses };
 
+      // Persist the selection even before a course has been added. The
+      // settings row is also responsible for healing the old default key.
+      _setTimetableTheme(theme);
+
       // Check and confirm if coursesCopy is traversable
       if (Object.keys(coursesCopy).length === 0) return;
-      if (Object.keys(coursesCopy).find((sem) => sem.length !== 5)) return;
+      if (Object.keys(coursesCopy).some((sem) => sem.length !== 5)) return;
       if (
-        Object.keys(coursesCopy).find((sem) => !Array.isArray(coursesCopy[sem]))
+        Object.keys(coursesCopy).some((sem) => !Array.isArray(coursesCopy[sem]))
       )
         return;
 
@@ -301,9 +388,8 @@ const useUserTimetableProvider = (loadCourse = true) => {
           newColorMap[courseID] = newColors[i % newColors.length];
         });
       });
-      setColorMap(newColorMap);
+      setColorMap((colorMap) => ({ ...colorMap, ...newColorMap }));
       setUserDefinedColors({});
-      _setTimetableTheme(theme);
     },
     [courses],
   );
@@ -329,12 +415,22 @@ const useUserTimetableProvider = (loadCourse = true) => {
     data: user_courses_data = [],
     error,
     isLoading,
+    isFetching,
   } = useQuery({
-    queryKey: ["courses", [...Object.values(courses).flat()].sort()],
+    queryKey: [
+      "courses",
+      Object.values(courses)
+        .flat()
+        .sort((left, right) => left.localeCompare(right)),
+    ],
     queryFn: async () => {
       if (Object.values(courses).flat().length == 0) return [];
       const res = await client.course.$get({
-        query: { courses: [...Object.values(courses).flat()].sort() },
+        query: {
+          courses: Object.values(courses)
+            .flat()
+            .sort((left, right) => left.localeCompare(right)),
+        },
       });
 
       const data = await res.json();
@@ -361,32 +457,22 @@ const useUserTimetableProvider = (loadCourse = true) => {
           (courseID) =>
             semesterFilteredCourses.find((c) => c.raw_id == courseID)!,
         )
-        .filter((c) => c);
+        .filter(Boolean);
       return sortedCourses;
     },
     [courses, user_courses_data],
   );
 
-  //migration from old localStorage key "semester_1121"
-  useEffect(() => {
-    //check if the old localStorage key "semester_1121" exists
-    if (typeof window == "undefined") return;
-    const oldCourses = window.localStorage.getItem("semester_1121");
-    if (!oldCourses) return;
-
-    //migrate old data to new data format
-    const oldCoursesArray = JSON.parse(oldCourses) as RawCourseID[];
-    oldCoursesArray.forEach(addCourse);
-
-    setCourses((courses) => {
-      const newCourses = { ...courses };
-      delete newCourses["11210"];
-      return newCourses;
-    });
-
-    //remove old data
-    window.localStorage.removeItem("semester_1121");
-  }, []);
+  const getSemesterUnresolvedCourseIds = useCallback(
+    (semesterId: keyof CourseLocalStorage | undefined) => {
+      if (!semesterId) return [];
+      return getUnresolvedCourseIds(
+        courses[semesterId] ?? [],
+        getSemesterCourses(semesterId),
+      );
+    },
+    [courses, getSemesterCourses],
+  );
 
   //handlers for courses
   const addCourse = (courseID: string | string[]) => {
@@ -422,6 +508,25 @@ const useUserTimetableProvider = (loadCourse = true) => {
       return oldCourses;
     });
   };
+
+  // One-time import of the pre-2023 "semester_1121" list. The old key is left
+  // in place and a marker records that it was imported, so nothing is lost if
+  // a write fails. (This used to delete the semester it had just imported.)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (window.localStorage.getItem(LEGACY_SEMESTER_MIGRATED_KEY)) return;
+      const migrated = migrateLegacySemesterCourses(
+        window.localStorage.getItem("semester_1121"),
+      );
+      if (!migrated) return;
+      addCourse(Object.values(migrated).flat());
+      window.localStorage.setItem(LEGACY_SEMESTER_MIGRATED_KEY, "1");
+    } catch {
+      // Storage unavailable: leave the legacy list for a later visit.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const deleteCourse = (courseID: string | string[]) => {
     const courseIDs = Array.isArray(courseID) ? courseID : [courseID];
@@ -567,13 +672,44 @@ const useUserTimetableProvider = (loadCourse = true) => {
     return colors[timetableTheme];
   }, [timetableTheme, userDefinedColors]);
 
+  const restoreCourses = useCallback(
+    (nextCourses: CourseLocalStorage) => {
+      setCourses(nextCourses);
+      setColorMap((existingColors) => {
+        const nextColors = { ...existingColors };
+        let changed = false;
+
+        Object.values(nextCourses).forEach((semesterCourses) => {
+          semesterCourses.forEach((courseID, index) => {
+            if (
+              nextColors[courseID] !== undefined ||
+              currentColors.length === 0
+            ) {
+              return;
+            }
+            nextColors[courseID] = currentColors[index % currentColors.length];
+            changed = true;
+          });
+        });
+
+        return changed ? nextColors : existingColors;
+      });
+    },
+    [currentColors, setColorMap, setCourses],
+  );
+
   const isCoursesEmpty = useMemo(() => {
     return Object.keys(courses).length == 0;
   }, [courses]);
 
   return {
     getSemesterCourses,
+    getSemesterUnresolvedCourseIds,
     timetableDataReady: coursesSyncReady && colorMapSyncReady,
+    // True while the last read of the account's course list failed, i.e. the
+    // local list may be missing courses that exist remotely.
+    timetableSyncError: Boolean(coursesSyncError),
+    timetableSyncStatus: coursesSyncStatus,
     colorMap,
     semester,
     timetableTheme,
@@ -582,6 +718,7 @@ const useUserTimetableProvider = (loadCourse = true) => {
     setSemester,
     semesterCourses,
     setCourses,
+    restoreCourses,
     setColorMap,
     addCourse,
     deleteCourse,
@@ -591,6 +728,7 @@ const useUserTimetableProvider = (loadCourse = true) => {
     setUserDefinedColors,
     setColor,
     isLoading,
+    isFetchingCourses: isFetching,
     isCoursesEmpty,
     error,
     courses,

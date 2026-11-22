@@ -1,4 +1,34 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, spyOn, mock, setSystemTime } from "bun:test";
+import { semesterInfo as canonicalSemesterInfo } from "../../../packages/shared/src/constants/semester";
+import { createSupabaseServerMock } from "./test-helpers/module-mocks";
+
+const queriedCourseIds: string[][] = [];
+
+mock.module("./config/supabase_server", () =>
+  createSupabaseServerMock(() => ({
+    from: () => ({
+      select: () => ({
+        in: mock(async (_column: string, ids: string[]) => {
+          queriedCourseIds.push(ids);
+          return {
+            data: ids.map((raw_id) => ({
+              raw_id,
+              name_zh: null,
+              name_en: raw_id,
+              times: ["M1"],
+              venues: ["Room 101"],
+              teacher_zh: [],
+              teacher_en: [],
+            })),
+            error: null,
+          };
+        }),
+      }),
+    }),
+  })),
+);
+
+const { default: timetableIcsApp } = await import("./timetable-ics");
 import {
   generateTimetableIcs,
   courseToEvents,
@@ -9,6 +39,7 @@ import {
   firstOccurrence,
   pad,
   EMPTY_CALENDAR,
+  CALENDAR_HEADERS,
   SCHEDULE_TIME_SLOTS,
   SEMESTER_INFO,
   type CourseRow,
@@ -44,6 +75,14 @@ function extractVEvents(ics: string): string[][] {
     }
   }
   return events;
+}
+
+/** Extract complete raw VEVENT blocks, retaining RFC 5545 line folding. */
+function extractVEventBlocks(ics: string): string[] {
+  return Array.from(
+    ics.matchAll(/BEGIN:VEVENT\r\n[\s\S]*?END:VEVENT/g),
+    ([block]) => block!,
+  );
 }
 
 /**
@@ -153,6 +192,22 @@ function validateIcs(ics: string): string[] {
       }
     }
 
+    const exdateValues = propMap.get("EXDATE") ?? [];
+    for (const exdate of exdateValues) {
+      if (!/^\d{8}T\d{6}Z$/.test(exdate)) {
+        errors.push(
+          `${label}: EXDATE value "${exdate}" is not a valid UTC datetime`,
+        );
+      } else if (
+        dtstartValues?.[0] &&
+        exdate.slice(9) !== dtstartValues[0].slice(9)
+      ) {
+        errors.push(
+          `${label}: EXDATE value "${exdate}" does not use DTSTART time-of-day "${dtstartValues[0].slice(9)}"`,
+        );
+      }
+    }
+
     // DTEND (not strictly required by RFC but expected for timetable events)
     const dtendValues = propMap.get("DTEND");
     if (dtendValues && dtendValues.length > 0) {
@@ -196,7 +251,9 @@ function validateIcs(ics: string): string[] {
     if (line.startsWith("BEGIN:")) depth++;
     if (line.startsWith("END:")) depth--;
     if (depth < 0) {
-      errors.push("Unbalanced BEGIN/END: encountered END without matching BEGIN");
+      errors.push(
+        "Unbalanced BEGIN/END: encountered END without matching BEGIN",
+      );
       break;
     }
   }
@@ -210,9 +267,20 @@ function validateIcs(ics: string): string[] {
 // ─── Test data ───────────────────────────────────────────────────────────────
 
 const SEMESTER_11320 = SEMESTER_INFO.find((s) => s.id === "11320")!;
+const SEMESTER_11510 = SEMESTER_INFO.find((s) => s.id === "11510")!;
 
 const SAMPLE_COURSE: CourseRow = {
   raw_id: "11320CS 135700",
+  name_zh: "資料結構",
+  name_en: "Data Structures",
+  times: ["M3M4"],
+  venues: ["台達館105"],
+  teacher_zh: ["王大明"],
+  teacher_en: ["Da-Ming Wang"],
+};
+
+const SNAPSHOT_COURSE_11510: CourseRow = {
+  raw_id: "11510CS 101000",
   name_zh: "資料結構",
   name_en: "Data Structures",
   times: ["M3M4"],
@@ -416,14 +484,14 @@ describe("generateTimetableIcs – event count", () => {
     const ics = generateTimetableIcs([SAMPLE_COURSE], SEMESTER_11320);
     const vevents = extractVEvents(ics);
     // M3M4 = one block on Monday
-    expect(vevents.length).toBe(1);
+    expect(vevents).toHaveLength(1);
   });
 
   it("produces 2 events for a course with 2 separate time strings", () => {
     const ics = generateTimetableIcs([MULTI_DAY_COURSE], SEMESTER_11320);
     const vevents = extractVEvents(ics);
     // T1T2 and R1R2 = 2 events (Tuesday + Thursday)
-    expect(vevents.length).toBe(2);
+    expect(vevents).toHaveLength(2);
   });
 
   it("produces correct total events for multiple courses", () => {
@@ -433,7 +501,18 @@ describe("generateTimetableIcs – event count", () => {
     );
     const vevents = extractVEvents(ics);
     // 1 + 2 + 1 = 4
-    expect(vevents.length).toBe(4);
+    expect(vevents).toHaveLength(4);
+  });
+
+  it("does not include academic selection periods in the timetable feed", () => {
+    const ics = Reflect.apply(generateTimetableIcs, null, [
+      [SAMPLE_COURSE],
+      SEMESTER_11320,
+      [{ id: "course-selection:add-drop" }],
+    ]);
+
+    expect(extractVEvents(ics)).toHaveLength(1);
+    expect(ics).not.toContain("course-selection:add-drop");
   });
 });
 
@@ -447,7 +526,17 @@ describe("generateTimetableIcs – RRULE recurrence", () => {
       expect(rrule).toContain("FREQ=WEEKLY");
       expect(rrule).toContain("INTERVAL=1");
       expect(rrule).toContain("UNTIL=");
+      expect(rrule).not.toContain("COUNT=");
     }
+  });
+
+  it("keeps recurrence within the semester end", () => {
+    const ics = generateTimetableIcs([SAMPLE_COURSE], SEMESTER_11320);
+    const rrule = extractVEvents(ics)[0]!.find((p) => p.startsWith("RRULE:"));
+
+    expect(rrule).toBe(
+      "RRULE:FREQ=WEEKLY;BYDAY=MO;INTERVAL=1;UNTIL=20250607T160000Z",
+    );
   });
 
   it("uses correct BYDAY abbreviation for Monday", () => {
@@ -464,6 +553,36 @@ describe("generateTimetableIcs – RRULE recurrence", () => {
     const bydays = rrules.map((r) => r.match(/BYDAY=(\w+)/)?.[1]);
     expect(bydays).toContain("TU");
     expect(bydays).toContain("TH");
+  });
+});
+
+describe("generateTimetableIcs – stable instants and UIDs", () => {
+  it("encodes Taipei timetable times as the correct UTC instants", () => {
+    const props = extractVEvents(
+      generateTimetableIcs([SAMPLE_COURSE], SEMESTER_11320),
+    )[0]!;
+
+    expect(props).toContain("DTSTART:20250217T021000Z");
+    expect(props).toContain("DTEND:20250217T040000Z");
+  });
+
+  it("keeps UIDs stable across fetches", () => {
+    const getUids = (ics: string) =>
+      extractVEvents(ics).map((props) =>
+        props.find((p) => p.startsWith("UID:")),
+      );
+
+    expect(
+      getUids(generateTimetableIcs([SAMPLE_COURSE], SEMESTER_11320)),
+    ).toEqual(getUids(generateTimetableIcs([SAMPLE_COURSE], SEMESTER_11320)));
+  });
+});
+
+describe("calendar response headers", () => {
+  it("allows short-lived public caching for feed subscribers", () => {
+    expect(CALENDAR_HEADERS["Cache-Control"]).toBe(
+      "public, max-age=300, s-maxage=300",
+    );
   });
 });
 
@@ -609,7 +728,8 @@ describe("foldLine", () => {
   });
 
   it("can be unfolded back to the original content", () => {
-    const original = "DESCRIPTION:" + "Test content with many characters. ".repeat(10);
+    const original =
+      "DESCRIPTION:" + "Test content with many characters. ".repeat(10);
     const folded = foldLine(original);
     const unfolded = unfold(folded);
     expect(unfolded).toBe(original);
@@ -672,7 +792,7 @@ describe("courseToEvents", () => {
 
   it("parses a single time block", () => {
     const events = courseToEvents(SAMPLE_COURSE);
-    expect(events.length).toBe(1);
+    expect(events).toHaveLength(1);
     expect(events[0]!.dayOfWeek).toBe(0); // M = Monday = index 0
     expect(events[0]!.venue).toBe("台達館105");
   });
@@ -686,7 +806,7 @@ describe("courseToEvents", () => {
 
   it("parses multiple time strings into separate events", () => {
     const events = courseToEvents(MULTI_DAY_COURSE);
-    expect(events.length).toBe(2);
+    expect(events).toHaveLength(2);
     // T = Tuesday = index 1, R = Thursday = index 3
     const days = events.map((e) => e.dayOfWeek).sort();
     expect(days).toEqual([1, 3]);
@@ -694,7 +814,7 @@ describe("courseToEvents", () => {
 
   it("handles evening slots", () => {
     const events = courseToEvents(EVENING_COURSE);
-    expect(events.length).toBe(1);
+    expect(events).toHaveLength(1);
     expect(events[0]!.dayOfWeek).toBe(2); // W = Wednesday = index 2
     // "a" is the evening slot at index 10
     expect(events[0]!.startTime).toBe(10);
@@ -708,7 +828,7 @@ describe("courseToEvents", () => {
       venues: ["", "Room A"],
     };
     const events = courseToEvents(course);
-    expect(events.length).toBe(1);
+    expect(events).toHaveLength(1);
     expect(events[0]!.venue).toBe("Room A");
   });
 });
@@ -735,13 +855,404 @@ describe("generateTimetableIcs – all semesters", () => {
     for (const sem of SEMESTER_INFO) {
       const ics = generateTimetableIcs([SAMPLE_COURSE], sem);
       const errors = validateIcs(ics);
-      if (errors.length > 0) {
-        // Provide a helpful failure message
-        throw new Error(
-          `Semester ${sem.id} produced invalid ICS:\n${errors.join("\n")}`,
-        );
-      }
+      expect(errors).toHaveLength(0);
     }
+  });
+});
+
+describe("generateTimetableIcs – no-class dates", () => {
+  const noClassDates = new Set(["2026-10-09", "2026-10-26", "2026-11-11"]);
+
+  it.each([
+    ["F3", "EXDATE:20261009T021000Z"],
+    ["M3", "EXDATE:20261026T021000Z"],
+    ["W3", "EXDATE:20261111T021000Z"],
+  ] as const)("adds an EXDATE for %s classes", (time, exdate) => {
+    const course = { ...SNAPSHOT_COURSE_11510, times: [time] };
+    const ics = generateTimetableIcs(
+      [course],
+      SEMESTER_11510,
+      noClassDates,
+      new Date(Date.UTC(2026, 9, 9, 12, 0, 0)),
+    );
+
+    expect(ics).toContain(exdate);
+    expect(validateIcs(ics)).toEqual([]);
+  });
+
+  it("does not exclude a Tuesday class when no Tuesday is a no-class date", () => {
+    const course = { ...SNAPSHOT_COURSE_11510, times: ["T3"] };
+    const ics = generateTimetableIcs(
+      [course],
+      SEMESTER_11510,
+      noClassDates,
+      new Date(Date.UTC(2026, 9, 9, 12, 0, 0)),
+    );
+
+    expect(ics).not.toContain("EXDATE:");
+  });
+
+  it("uses each VEVENT DTSTART time-of-day for every EXDATE", () => {
+    const course = { ...SNAPSHOT_COURSE_11510, times: ["M1M2", "W3"] };
+    const ics = generateTimetableIcs(
+      [course],
+      SEMESTER_11510,
+      new Set(["2026-10-26", "2026-11-11"]),
+      new Date(Date.UTC(2026, 9, 9, 12, 0, 0)),
+    );
+    const vevents = extractVEvents(ics);
+
+    expect(vevents).toHaveLength(2);
+    for (const props of vevents) {
+      const dtstart = props.find((line) => line.startsWith("DTSTART:"))!;
+      const exdates = props.filter((line) => line.startsWith("EXDATE:"));
+      expect(exdates).toHaveLength(1);
+      expect(exdates[0]!.slice(16)).toBe(dtstart.slice(17));
+      expect(exdates[0]).toMatch(/^EXDATE:\d{8}T\d{6}Z$/);
+    }
+    expect(validateIcs(ics)).toEqual([]);
+  });
+});
+
+describe("semester data", () => {
+  it("keeps the Worker mirror equal to the canonical shared table", () => {
+    const normalize = (semesters: typeof SEMESTER_INFO) =>
+      semesters.map(({ id, year, semester, begins, ends, hasCourses }) => ({
+        id,
+        year,
+        semester,
+        begins: begins.getTime(),
+        ends: ends.getTime(),
+        hasCourses,
+      }));
+
+    expect(normalize(SEMESTER_INFO)).toEqual(normalize(canonicalSemesterInfo));
+  });
+});
+
+describe("timetable ICS route", () => {
+  it.each([
+    [
+      "valid course selection",
+      "/calendar.ics?semester=11510&semester_11510=course-1",
+      200,
+    ],
+    [
+      "explicitly empty course selection",
+      "/calendar.ics?semester=11510&semester_11510=",
+      400,
+    ],
+    ["missing course selection", "/calendar.ics?semester=11510", 400],
+    ["missing semester", "/calendar.ics?semester_11510=course-1", 400],
+    [
+      "malformed oversized course id",
+      `/calendar.ics?semester=11510&semester_11510=${"x".repeat(101)}`,
+      400,
+    ],
+    [
+      "unknown semester",
+      "/calendar.ics?semester=11610&semester_11610=course-1",
+      400,
+    ],
+  ] as const)(
+    "keeps origin/main status for %s",
+    async (_name, url, expectedStatus) => {
+      const response = await timetableIcsApp.request(url);
+
+      expect(response.status).toBe(expectedStatus);
+    },
+  );
+
+  it("supports HEAD and conditional requests without changing the feed URL", async () => {
+    setSystemTime(new Date("2026-10-09T12:00:00Z"));
+    try {
+      const url = "/calendar.ics?semester=11510&semester_11510=course-1";
+      const first = await timetableIcsApp.request(url);
+      const etag = first.headers.get("ETag");
+
+      expect(first.status).toBe(200);
+      expect(etag).toMatch(/^W\/"[0-9a-f]{64}"$/);
+      expect(first.headers.get("Cache-Control")).toBe(
+        CALENDAR_HEADERS["Cache-Control"],
+      );
+      expect(first.headers.get("Vary")).toBe("Accept-Encoding");
+      expect(first.headers.get("Content-Disposition")).toBe(
+        "attachment; filename=timetable.ics",
+      );
+      expect((await first.text()).includes("BEGIN:VEVENT")).toBe(true);
+
+      const head = await timetableIcsApp.request(url, { method: "HEAD" });
+      expect(head.status).toBe(200);
+      expect(head.headers.get("Content-Type")).toBe(
+        "text/calendar; charset=utf-8",
+      );
+      expect(await head.text()).toBe("");
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  it("retries a failed academic fetch after five minutes and serves recovered EXDATEs", async () => {
+    const originalFetch = globalThis.fetch;
+    const originalCalendarApiKey = process.env.CALENDAR_API_KEY;
+    const url = "/calendar.ics?semester=11420&semester_11420=course-1";
+    let fetchCalls = 0;
+
+    try {
+      process.env.CALENDAR_API_KEY = "test-key";
+      setSystemTime(new Date("2026-03-01T12:00:00Z"));
+      globalThis.fetch = mock(async () => {
+        fetchCalls += 1;
+        if (fetchCalls === 1) throw new Error("academic calendar unavailable");
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: "holiday",
+                summary: "Holiday (no class)",
+                start: { date: "2026-03-02" },
+                end: { date: "2026-03-03" },
+              },
+            ],
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      }) as unknown as typeof fetch;
+
+      const failed = await timetableIcsApp.request(url);
+      expect(await failed.text()).not.toContain("EXDATE:");
+      expect(fetchCalls).toBe(1);
+
+      setSystemTime(new Date("2026-03-01T12:04:59Z"));
+      const beforeRetry = await timetableIcsApp.request(url);
+      expect(await beforeRetry.text()).not.toContain("EXDATE:");
+      expect(fetchCalls).toBe(1);
+
+      setSystemTime(new Date("2026-03-01T12:05:00Z"));
+      const recovered = await timetableIcsApp.request(url);
+      expect(await recovered.text()).toContain("EXDATE:20260302T000000Z");
+      expect(fetchCalls).toBe(2);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalCalendarApiKey === undefined) {
+        delete process.env.CALENDAR_API_KEY;
+      } else {
+        process.env.CALENDAR_API_KEY = originalCalendarApiKey;
+      }
+      setSystemTime();
+    }
+  });
+
+  it("serves the same feed when the academic calendar fetch fails", async () => {
+    setSystemTime(new Date("2026-10-09T12:00:00Z"));
+    const originalFetch = globalThis.fetch;
+    const originalCalendarApiKey = process.env.CALENDAR_API_KEY;
+    const url = "/calendar.ics?semester=11510&semester_11510=course-1";
+
+    try {
+      delete process.env.CALENDAR_API_KEY;
+      const today = await timetableIcsApp.request(url);
+      const todayBody = await today.text();
+
+      process.env.CALENDAR_API_KEY = "test-key";
+      globalThis.fetch = mock(async () => {
+        throw new Error("academic calendar unavailable");
+      }) as unknown as typeof fetch;
+      const fallback = await timetableIcsApp.request(url);
+
+      expect(fallback.status).toBe(200);
+      expect(await fallback.text()).toBe(todayBody);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalCalendarApiKey === undefined) {
+        delete process.env.CALENDAR_API_KEY;
+      } else {
+        process.env.CALENDAR_API_KEY = originalCalendarApiKey;
+      }
+      setSystemTime();
+    }
+  });
+
+  it("keeps unchanged timetable ETags stable across different DTSTAMP values", async () => {
+    setSystemTime(new Date("2026-10-09T12:00:00Z"));
+    try {
+      const url = "/calendar.ics?semester=11510&semester_11510=course-1";
+      const first = await timetableIcsApp.request(url);
+      const firstBody = await first.text();
+      const firstEtag = first.headers.get("ETag");
+
+      setSystemTime(new Date("2026-10-09T12:10:00Z"));
+      const second = await timetableIcsApp.request(url);
+      const secondBody = await second.text();
+      const secondEtag = second.headers.get("ETag");
+
+      expect(firstBody).not.toBe(secondBody);
+      expect(firstBody.match(/DTSTAMP:[^\r\n]+/)?.[0]).not.toBe(
+        secondBody.match(/DTSTAMP:[^\r\n]+/)?.[0],
+      );
+      expect(firstEtag).toBe(secondEtag);
+
+      const changed = await timetableIcsApp.request(
+        "/calendar.ics?semester=11510&semester_11510=course-2",
+      );
+      expect(changed.headers.get("ETag")).not.toBe(firstEtag);
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  it.each(["strong", "weak", "list", "wildcard"] as const)(
+    "returns 304 for %s If-None-Match validators",
+    async (kind) => {
+      setSystemTime(new Date("2026-10-09T12:00:00Z"));
+      try {
+        const url = "/calendar.ics?semester=11510&semester_11510=course-1";
+        const first = await timetableIcsApp.request(url);
+        const etag = first.headers.get("ETag")!;
+        const ifNoneMatch = {
+          strong: etag.slice(2),
+          weak: etag,
+          list: `"unrelated", ${etag}`,
+          wildcard: "*",
+        }[kind];
+
+        const response = await timetableIcsApp.request(url, {
+          headers: { "If-None-Match": ifNoneMatch },
+        });
+
+        expect(response.status).toBe(304);
+        expect(response.headers.get("ETag")).toBe(etag);
+        expect(await response.text()).toBe("");
+      } finally {
+        setSystemTime();
+      }
+    },
+  );
+
+  it("rejects an unsupported semester with a clear error and log", async () => {
+    const errorSpy = spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const response = await timetableIcsApp.request(
+        "/calendar.ics?semester=11610&semester_11610=11610-CS-101",
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.text()).toBe(
+        'Bad Request: unsupported semester "11610"; no calendar generated',
+      );
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[timetable-ics] Bad Request: unsupported semester "11610"; no calendar generated',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it.each([101, 250])(
+    "accepts %i course IDs and queries them in 100-ID chunks",
+    async (count) => {
+      queriedCourseIds.length = 0;
+      const courseIds = Array.from(
+        { length: count },
+        (_, index) => `course-${index}`,
+      );
+      const response = await timetableIcsApp.request(
+        `/calendar.ics?semester=11510&semester_11510=${courseIds.join(",")}`,
+      );
+
+      expect(response.status).toBe(200);
+      expect(queriedCourseIds.map((ids) => ids.length)).toEqual(
+        count === 101 ? [100, 1] : [100, 100, 50],
+      );
+      expect(extractVEvents(await response.text())).toHaveLength(count);
+    },
+  );
+});
+
+describe("generateTimetableIcs – 11510 compatibility", () => {
+  it("keeps the fixed 11510 feed byte-identical", () => {
+    const ics = generateTimetableIcs(
+      [SNAPSHOT_COURSE_11510],
+      SEMESTER_11510,
+      undefined,
+      new Date(Date.UTC(2026, 9, 9, 12, 0, 0)),
+    );
+
+    expect(ics).toBe(
+      [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//NTHUMods//Timetable//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "X-WR-CALNAME:NTHUMods",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT5M",
+        "X-PUBLISHED-TTL:PT5M",
+        "BEGIN:VEVENT",
+        "UID:11510CS 101000-0-2@nthumods.com",
+        "DTSTAMP:20261009T120000Z",
+        "DTSTART:20260907T021000Z",
+        "DTEND:20260907T040000Z",
+        "RRULE:FREQ=WEEKLY;BYDAY=MO;INTERVAL=1;UNTIL=20261226T160000Z",
+        "SUMMARY:資料結構",
+        "DESCRIPTION:Data Structures\\n王大明\\nDa-Ming Wang\\nhttps://nthumods.com/",
+        " courses/11510CS%20101000",
+        "LOCATION:台達館105",
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\r\n") + "\r\n",
+    );
+  });
+
+  it("keeps every realistic VEVENT block byte-identical to origin/main", () => {
+    const ics = generateTimetableIcs(
+      [SNAPSHOT_COURSE_11510, MULTI_DAY_COURSE],
+      SEMESTER_11510,
+      undefined,
+      new Date(Date.UTC(2026, 9, 9, 12, 0, 0)),
+    );
+    expect(extractVEventBlocks(ics)).toEqual([
+      [
+        "BEGIN:VEVENT",
+        "UID:11510CS 101000-0-2@nthumods.com",
+        "DTSTAMP:20261009T120000Z",
+        "DTSTART:20260907T021000Z",
+        "DTEND:20260907T040000Z",
+        "RRULE:FREQ=WEEKLY;BYDAY=MO;INTERVAL=1;UNTIL=20261226T160000Z",
+        "SUMMARY:資料結構",
+        "DESCRIPTION:Data Structures\\n王大明\\nDa-Ming Wang\\nhttps://nthumods.com/",
+        " courses/11510CS%20101000",
+        "LOCATION:台達館105",
+        "END:VEVENT",
+      ].join("\r\n"),
+      [
+        "BEGIN:VEVENT",
+        "UID:11320EE 230100-1-0@nthumods.com",
+        "DTSTAMP:20261009T120000Z",
+        "DTSTART:20260908T000000Z",
+        "DTEND:20260908T015000Z",
+        "RRULE:FREQ=WEEKLY;BYDAY=TU;INTERVAL=1;UNTIL=20261226T160000Z",
+        "SUMMARY:電路學",
+        "DESCRIPTION:Circuit Theory\\n李小華\\nXiao-Hua Li\\nhttps://nthumods.com/co",
+        " urses/11320EE%20230100",
+        "LOCATION:工程一館201",
+        "END:VEVENT",
+      ].join("\r\n"),
+      [
+        "BEGIN:VEVENT",
+        "UID:11320EE 230100-3-0@nthumods.com",
+        "DTSTAMP:20261009T120000Z",
+        "DTSTART:20260910T000000Z",
+        "DTEND:20260910T015000Z",
+        "RRULE:FREQ=WEEKLY;BYDAY=TH;INTERVAL=1;UNTIL=20261226T160000Z",
+        "SUMMARY:電路學",
+        "DESCRIPTION:Circuit Theory\\n李小華\\nXiao-Hua Li\\nhttps://nthumods.com/co",
+        " urses/11320EE%20230100",
+        "LOCATION:工程一館201",
+        "END:VEVENT",
+      ].join("\r\n"),
+    ]);
   });
 });
 
@@ -782,7 +1293,7 @@ describe("generateTimetableIcs – edge cases", () => {
     const errors = validateIcs(ics);
     expect(errors).toEqual([]);
     const vevents = extractVEvents(ics);
-    expect(vevents.length).toBe(20);
+    expect(vevents).toHaveLength(20);
   });
 
   it("handles a course spanning many consecutive slots", () => {
@@ -801,7 +1312,7 @@ describe("generateTimetableIcs – edge cases", () => {
     expect(errors).toEqual([]);
     const vevents = extractVEvents(ics);
     // Should be one continuous block
-    expect(vevents.length).toBe(1);
+    expect(vevents).toHaveLength(1);
   });
 
   it("VCALENDAR contains VERSION and PRODID", () => {

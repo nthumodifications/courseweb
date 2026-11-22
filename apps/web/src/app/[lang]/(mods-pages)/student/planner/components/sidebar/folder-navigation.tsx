@@ -1,23 +1,12 @@
-import { Button } from "@courseweb/ui";
-import { Input } from "@courseweb/ui";
-import { ScrollArea } from "@courseweb/ui";
-import { Progress } from "@courseweb/ui";
+import { Button, Input, Progress, ScrollArea } from "@courseweb/ui";
 import {
   FolderDocType,
   ItemDocType,
   PlannerDataDocType,
 } from "@/app/[lang]/(mods-pages)/student/planner/rxdb";
 import { FolderNavItem } from "../folder-nav/folder-nav-item";
-import {
-  GraduationCap,
-  FileText,
-  Search,
-  FolderTree,
-  Cog,
-  Inbox,
-} from "lucide-react";
+import { FileText, Search, FolderTree, Cog } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import useDictionary from "@/dictionaries/useDictionary";
 import { getStatusLabel } from "@/app/[lang]/(mods-pages)/student/planner/lib/status";
 
@@ -138,7 +127,7 @@ export function FolderNavigation({
             <Cog className="h-4 w-4" />
           </Button>
         </div>
-        <p className="text-sm text-neutral-400">
+        <p className="text-sm text-muted-foreground">
           {plannerInfo?.department || ""} {plannerInfo?.enrollmentYear || ""}{" "}
           {dict.planner.sidebar.enrollmentSuffix}
         </p>
@@ -146,7 +135,7 @@ export function FolderNavigation({
           <div className="w-3 h-3 rounded-full bg-green-500 mr-2"></div>
           <span className="font-medium text-green-500">{completedCredits}</span>
           <span className="text-yellow-500">+{inProgressCredits}</span>
-          <span className="text-neutral-400">+{plannedCredits}</span>
+          <span className="text-muted-foreground">+{plannedCredits}</span>
           <span className="mx-1">/</span>
           <span>{totalRequiredCredits}</span>
         </div>
@@ -154,7 +143,7 @@ export function FolderNavigation({
           <Progress
             value={completedPercentage}
             className="h-2 absolute bottom-0 w-full z-30 bg-transparent"
-            indicatorColor="bg-neutral-700 dark:bg-white"
+            indicatorColor="bg-muted"
           />
           <Progress
             value={inProgressPercentage}
@@ -164,11 +153,11 @@ export function FolderNavigation({
           <Progress
             value={plannedPercentage}
             className="h-2 absolute bottom-0 w-full z-10"
-            indicatorColor="bg-neutral-500"
+            indicatorColor="bg-muted-foreground"
           />
         </div>
         {/* Text legend so the credit summary isn't color-only */}
-        <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-neutral-400">
+        <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-green-500" />
             {getStatusLabel("completed", dict.planner.status)}
@@ -178,7 +167,7 @@ export function FolderNavigation({
             {getStatusLabel("in-progress", dict.planner.status)}
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-neutral-500" />
+            <span className="w-2 h-2 rounded-full bg-muted-foreground" />
             {getStatusLabel("planned", dict.planner.status)}
           </span>
         </div>
@@ -187,7 +176,7 @@ export function FolderNavigation({
       {/* Search */}
       <div className="p-2 border-b border-border">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-neutral-400" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={dict.planner.sidebar.searchPlaceholder}
             className="pl-10 border-border text-white"
@@ -218,7 +207,7 @@ export function FolderNavigation({
       <ScrollArea className="flex-1">
         <div className="p-2 space-y-1">
           {rootFolders.length === 0 && normalizedQuery ? (
-            <p className="text-sm text-neutral-400 text-center py-6">
+            <p className="text-sm text-muted-foreground text-center py-6">
               {dict.planner.sidebar.noSearchResults}
             </p>
           ) : (

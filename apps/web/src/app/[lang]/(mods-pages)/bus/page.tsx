@@ -1,156 +1,46 @@
 import { useSettings } from "@/hooks/contexts/settings";
 import { Helmet } from "react-helmet-async";
+import { serializeJsonLd } from "@/lib/seo";
 import { Tabs, TabsList, TabsTrigger } from "@courseweb/ui";
-import { FC, SVGProps, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useTime from "@/hooks/useTime";
 import { useQuery } from "@tanstack/react-query";
-import { getAllBusData, CompleteBusData } from "@/libs/bus";
-import {
-  addMinutes,
-  differenceInMinutes,
-  format,
-  isWeekend,
-  set,
-} from "date-fns";
-import { cn } from "@courseweb/ui";
-import { ChevronRight, Timer } from "lucide-react";
+import { getAllBusData } from "@/libs/bus";
+import { addMinutes, differenceInMinutes, format, isWeekend } from "date-fns";
 import { RedLineIcon } from "@/components/BusIcons/RedLineIcon";
 import { GreenLineIcon } from "@/components/BusIcons/GreenLineIcon";
-import { NandaLineIcon } from "@/components/BusIcons/NandaLineIcon";
 import { Route1LineIcon } from "@/components/BusIcons/Route1LineIcon";
 import { Route2LineIcon } from "@/components/BusIcons/Route2LineIcon";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getTimeOnDate } from "@/helpers/bus";
+import { formatNandaDestination, getTimeOnDate } from "@/helpers/bus";
 import useDictionary from "@/dictionaries/useDictionary";
+import { intlLocale } from "@/helpers/contentLanguage";
 import OpenCollectiveSponsorBanner from "@/components/Sponsorship/OpenCollectiveSponsorBanner";
-
-type BusListingItemProps = {
-  tab: string;
-  startTime: string;
-  refTime: Date;
-  Icon: FC<SVGProps<SVGSVGElement>>;
-  line: string;
-  direction: string;
-  title: string;
-  destination?: string;
-  notes?: string[];
-  arrival: string;
-};
-const BusListingItem = ({
-  tab,
-  startTime,
-  refTime,
-  Icon,
-  line,
-  title,
-  destination,
-  direction,
-  notes = [],
-  arrival,
-}: BusListingItemProps) => {
-  const { language } = useSettings();
-  const dict = useDictionary();
-
-  const displayTime = useMemo(() => {
-    // check if is time, else return as is
-    if (!arrival.match(/\d{2}:\d{2}/)) return arrival;
-    const time_arr = set(new Date(), {
-      hours: parseInt(arrival.split(":")[0]),
-      minutes: parseInt(arrival.split(":")[1]),
-    });
-    // if now - time < 1 minutes, display "即將發車"
-    if (time_arr.getTime() < refTime.getTime()) {
-      return dict.bus.departed;
-    } else if (time_arr.getTime() - refTime.getTime() < 2 * 60 * 1000) {
-      return dict.bus.departing;
-    }
-    // within 5 minutes, display relative time
-    else if (time_arr.getTime() - refTime.getTime() < 5 * 60 * 1000) {
-      return `${differenceInMinutes(time_arr, refTime)} min`;
-    }
-    return arrival;
-  }, [arrival, refTime, dict]);
-
-  const navigate = useNavigate();
-  const route =
-    line == "nanda" || line == "route1" || line == "route2" ? "nanda" : "main";
-
-  // index should start at 0 if is green/up and red/up, but when is down , green/down should start at 5 and red/down at 4
-  // if is nanda, both dir index should start at 0
-  const index =
-    direction == "up" ? 0 : line == "green" ? 5 : line == "red" ? 4 : 0;
-
-  const handleItemClick = () => {
-    navigate(
-      `/${language}/bus/${route}/${line == "nanda" || line == "route1" || line == "route2" ? `${line}_${direction}` : line}?return_url=/${language}/bus?tab=${tab}`,
-    );
-  };
-
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-4 py-4",
-        arrival == dict.bus.service_over ? "opacity-30" : "",
-      )}
-    >
-      <div
-        className={cn("flex flex-row items-center gap-4 cursor-pointer")}
-        onClick={handleItemClick}
-      >
-        <Icon className="h-7 w-7" />
-        <div className="flex flex-row flex-wrap gap-2">
-          <h3 className="text-foreground font-bold">
-            <span>{title}</span>
-            {destination && <span>-{destination}</span>}
-          </h3>
-        </div>
-        <div
-          className={cn(
-            "flex-1 text-right text-foreground font-bold whitespace-nowrap",
-            displayTime == dict.bus.departing ? "text-nthu-500" : "",
-          )}
-        >
-          {displayTime}
-        </div>
-        <div className="grid place-items-center">
-          <ChevronRight className="w-4 h-4" />
-        </div>
-      </div>
-      <div className="flex flex-row gap-2">
-        <div
-          className="justify-center items-center gap-2 inline-flex cursor-pointer"
-          onClick={() => navigate(`/${language}/bus/${route}`)}
-        >
-          <Timer className="w-4 h-4" />
-          <div className="text-center text-sm font-medium">
-            {dict.bus.schedule}
-          </div>
-        </div>
-        {notes.map((note) => (
-          <div
-            className="justify-center items-center gap-2 inline-flex"
-            key={note}
-          >
-            <div className="text-center text-sm font-medium">・{note}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
+import {
+  BusListingItem,
+  type BusListingItemProps,
+} from "@/features/bus/BusListingItem";
+import { normalizeBusTab, type BusTab } from "@/features/bus/busTab";
+import CityBusCatalogue, {
+  CityBusSelectedLines,
+} from "@/features/bus/CityBusCatalogue";
+import { useBusPins, type CampusBusPin } from "@/features/bus/busPins";
+import { selectedCampusBus } from "@/features/bus/selectedCampusBus";
+import { getSingleSearchParam } from "@/lib/deep-links/search-params";
 
 const BusPage = () => {
   const { language } = useSettings();
   const time = useTime();
   const dict = useDictionary();
   const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState("north_gate");
+  const [tab, setTab] = useState<BusTab>(() =>
+    normalizeBusTab(getSingleSearchParam(searchParams, "tab")),
+  );
   const navigate = useNavigate();
-
+  const stop = getSingleSearchParam(searchParams, "stop") ?? undefined;
+  const { pins, toggle: togglePin } = useBusPins();
   useEffect(() => {
-    if (searchParams.has("tab")) {
-      setTab(searchParams.get("tab") as string);
-    }
+    setTab(normalizeBusTab(getSingleSearchParam(searchParams, "tab")));
   }, [searchParams]);
 
   const weektype = isWeekend(time) ? "weekend" : "weekday";
@@ -163,14 +53,30 @@ const BusPage = () => {
     queryKey: ["all_bus_data"],
     queryFn: getAllBusData,
     staleTime: 5 * 60 * 1000, // 5 minutes
+    enabled: tab !== "city",
   });
+
+  const isCampusLoading = tab !== "city" && isLoading;
+  const campusError = tab !== "city" && error;
+
+  const selectedCampusBuses = useMemo(
+    () =>
+      busData
+        ? pins
+            .filter((pin): pin is CampusBusPin => pin.kind === "campus")
+            .map((pin) => ({
+              ...selectedCampusBus(pin, busData, time, weektype, dict),
+              isPinned: true,
+              onTogglePin: togglePin,
+            }))
+        : [],
+    [busData, dict, language, pins, time, togglePin, weektype],
+  );
 
   const displayBuses = useMemo(() => {
     if (!busData) return [];
 
-    const returnData: (Omit<BusListingItemProps, "refTime"> & {
-      line: "red" | "green" | "nanda" | "route1" | "route2" | "tld";
-    })[] = [];
+    const returnData: Omit<BusListingItemProps, "refTime">[] = [];
 
     const currentDayData =
       weektype === "weekend" ? busData.main.weekend : busData.main.weekday;
@@ -190,7 +96,7 @@ const BusPage = () => {
           const notes = [];
           if (bus.description) notes.push(bus.description);
           if (bus.dep_stop === "綜二 ")
-            notes.push(language == "zh" ? "綜二發車" : "Dep. from GEN II");
+            notes.push(dict.bus.departing_from_gen2);
           if (bus.line === "red") {
             if (returnData.some((bus) => bus.line === "red")) continue;
             returnData.push({
@@ -231,8 +137,7 @@ const BusPage = () => {
         if (returnData.some((bus) => bus.line === "route1")) continue;
         if (bus.description == "週五停駛" && time.getDay() === 5) continue;
         const notes = [];
-        if (bus.description.includes("83號"))
-          notes.push(language == "zh" ? "83號" : "Bus 83");
+        if (bus.description.includes("83號")) notes.push(dict.bus.line_83);
         returnData.push({
           tab: "north_gate",
           Icon: Route1LineIcon,
@@ -240,7 +145,7 @@ const BusPage = () => {
           line: "route1",
           direction: "up",
           title: dict.bus.route1_line,
-          destination: language == "zh" ? "往南大校區" : "To Nanda",
+          destination: formatNandaDestination(dict.bus),
           notes,
           arrival: bus.time,
         });
@@ -258,8 +163,7 @@ const BusPage = () => {
         if (returnData.some((bus) => bus.line === "route2")) continue;
         if (bus.description == "週五停駛" && time.getDay() === 5) continue;
         const notes = [];
-        if (bus.description.includes("83號"))
-          notes.push(language == "zh" ? "83號" : "Bus 83");
+        if (bus.description.includes("83號")) notes.push(dict.bus.line_83);
         returnData.push({
           tab: "north_gate",
           Icon: Route2LineIcon,
@@ -267,7 +171,7 @@ const BusPage = () => {
           line: "route2",
           direction: "up",
           title: dict.bus.route2_line,
-          destination: language == "zh" ? "往南大校區" : "To Nanda",
+          destination: formatNandaDestination(dict.bus),
           notes,
           arrival: bus.time,
         });
@@ -281,7 +185,7 @@ const BusPage = () => {
           const notes = [];
           if (bus.description) notes.push(bus.description);
           if (bus.dep_stop === "綜二 ")
-            notes.push(language == "zh" ? "綜二發車" : "Dep. from GEN II");
+            notes.push(dict.bus.departing_from_gen2);
           if (bus.line === "red") {
             if (returnData.some((bus) => bus.line === "red")) continue;
             returnData.push({
@@ -319,8 +223,7 @@ const BusPage = () => {
           if (returnData.some((bus) => bus.line === "route1")) continue;
           if (bus.description == "週五停駛" && time.getDay() === 5) continue;
           const notes = [];
-          if (bus.description.includes("83號"))
-            notes.push(language == "zh" ? "83號" : "Bus 83");
+          if (bus.description.includes("83號")) notes.push(dict.bus.line_83);
           returnData.push({
             tab: "tsmc",
             Icon: Route1LineIcon,
@@ -328,7 +231,7 @@ const BusPage = () => {
             line: "route1",
             direction: "up",
             title: dict.bus.route1_line,
-            destination: language == "zh" ? "往南大校區" : "To Nanda",
+            destination: formatNandaDestination(dict.bus),
             notes,
             arrival: format(
               addMinutes(getTimeOnDate(time, bus.time).getTime(), 7),
@@ -355,8 +258,7 @@ const BusPage = () => {
         if (returnData.some((bus) => bus.line === "route1")) continue;
         if (bus.description == "週五停駛" && time.getDay() === 5) continue;
         const notes = [];
-        if (bus.description.includes("83號"))
-          notes.push(language == "zh" ? "83號" : "Bus 83");
+        if (bus.description.includes("83號")) notes.push(dict.bus.line_83);
         returnData.push({
           tab: "nanda",
           Icon: Route1LineIcon,
@@ -364,7 +266,7 @@ const BusPage = () => {
           line: "route1",
           direction: "down",
           title: dict.bus.route1_line,
-          destination: language == "zh" ? "往校本部" : "To Main Campus",
+          destination: dict.bus.to_main_campus,
           notes,
           arrival: bus.time,
         });
@@ -379,8 +281,7 @@ const BusPage = () => {
         if (returnData.some((bus) => bus.line === "route2")) continue;
         if (bus.description == "週五停駛" && time.getDay() === 5) continue;
         const notes = [];
-        if (bus.description.includes("83號"))
-          notes.push(language == "zh" ? "83號" : "Bus 83");
+        if (bus.description.includes("83號")) notes.push(dict.bus.line_83);
         returnData.push({
           tab: "nanda",
           Icon: Route2LineIcon,
@@ -388,7 +289,7 @@ const BusPage = () => {
           line: "route2",
           direction: "down",
           title: dict.bus.route2_line,
-          destination: language == "zh" ? "往校本部" : "To Main Campus",
+          destination: dict.bus.to_main_campus,
           notes,
           arrival: bus.time,
         });
@@ -444,31 +345,36 @@ const BusPage = () => {
     return returnData;
   }, [tab, busData, weektype, dict, time, language]);
 
-  const handleTabChange = (tab: string) => {
-    setTab(tab);
-    navigate(`?tab=${tab}`, { replace: true });
+  const handleTabChange = (nextTab: string) => {
+    const validTab = normalizeBusTab(nextTab);
+    setTab(validTab);
+    const nextParams = new URLSearchParams({ tab: validTab });
+    const currentStop = getSingleSearchParam(searchParams, "stop");
+    if (currentStop !== null) {
+      nextParams.set("stop", currentStop);
+    }
+    navigate(`?${nextParams.toString()}`, { replace: true });
   };
 
   const busPageJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: "校車時刻表 | NTHUMods",
-    description:
-      "查看清華大學校車即時時刻表，包含校園巴士、南大區間車等路線資訊",
+    name: dict.bus.page_title,
+    description: dict.bus.page_description,
     url: `https://nthumods.com/${language}/bus`,
-    inLanguage: language === "en" ? "en-US" : "zh-TW",
+    inLanguage: intlLocale(language),
     isPartOf: { "@type": "WebSite", url: "https://nthumods.com" },
   };
 
   const seoHelmet = (
     <Helmet>
       <script type="application/ld+json">
-        {JSON.stringify(busPageJsonLd)}
+        {serializeJsonLd(busPageJsonLd)}
       </script>
     </Helmet>
   );
 
-  if (isLoading) {
+  if (isCampusLoading) {
     return (
       <>
         {seoHelmet}
@@ -479,14 +385,12 @@ const BusPage = () => {
     );
   }
 
-  if (error) {
+  if (campusError) {
     return (
       <>
         {seoHelmet}
         <div className="flex justify-center items-center min-h-[200px]">
-          <div className="text-red-500">
-            {dict.bus.load_error}
-          </div>
+          <div className="text-red-500">{dict.bus.load_error}</div>
         </div>
       </>
     );
@@ -495,27 +399,50 @@ const BusPage = () => {
   return (
     <div className="flex flex-col px-4">
       {seoHelmet}
+      {pins.length > 0 && (
+        <section className="mb-4 flex flex-col">
+          <h2 className="px-2 font-bold">{dict.bus.my_buses}</h2>
+          <div className="flex flex-col px-2 divide-y divide-border">
+            {selectedCampusBuses.map((bus, index) => (
+              <BusListingItem
+                key={`${bus.line}:${bus.direction}:${index}`}
+                {...bus}
+                stop={stop}
+                refTime={time}
+              />
+            ))}
+            <CityBusSelectedLines refTime={time} />
+          </div>
+        </section>
+      )}
       <Tabs
         defaultValue="north_gate"
         value={tab}
         onValueChange={handleTabChange}
       >
-        <TabsList className="w-full justify-evenly mb-4">
-          <TabsTrigger className="flex-1" value="north_gate">
+        <TabsList className="w-full justify-start overflow-x-auto mb-4">
+          <TabsTrigger className="flex-1 shrink-0" value="north_gate">
             {dict.bus.north_gate}
           </TabsTrigger>
-          <TabsTrigger className="flex-1" value="tsmc">
+          <TabsTrigger className="flex-1 shrink-0" value="tsmc">
             {dict.bus.tsmc}
           </TabsTrigger>
-          <TabsTrigger className="flex-1" value="nanda">
+          <TabsTrigger className="flex-1 shrink-0" value="nanda">
             {dict.bus.nanda}
           </TabsTrigger>
+          <TabsTrigger className="flex-1 shrink-0" value="city">
+            {dict.bus.add_line}
+          </TabsTrigger>
         </TabsList>
-        <div className="flex flex-col px-2 divide-y divide-border">
-          {displayBuses.map((bus, index) => (
-            <BusListingItem key={index} {...bus} refTime={time} />
-          ))}
-        </div>
+        {tab === "city" ? (
+          <CityBusCatalogue />
+        ) : (
+          <div className="flex flex-col px-2 divide-y divide-border">
+            {displayBuses.map((bus, index) => (
+              <BusListingItem key={index} {...bus} stop={stop} refTime={time} />
+            ))}
+          </div>
+        )}
       </Tabs>
       <div className="h-6"></div>
       <OpenCollectiveSponsorBanner />

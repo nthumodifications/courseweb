@@ -1,4 +1,41 @@
 {
+  "a11y": {
+    "close": "關閉",
+    "clear": "清除",
+    "search": "搜尋",
+    "refresh": "重新整理",
+    "previous": "上一個",
+    "next": "下一個",
+    "remove": "移除",
+    "delete": "刪除",
+    "copy": "複製",
+    "open": "開啟",
+    "add_to_timetable": "將課程加入課表",
+    "view_course_details": "檢視課程詳細資料",
+    "view_semester_details": "檢視學期詳細資料",
+    "expand": "展開",
+    "collapse": "收合",
+    "settings": "設定",
+    "favorite": "加入我的最愛",
+    "unfavorite": "從我的最愛移除",
+    "send": "傳送",
+    "cancel": "取消",
+    "toggle": "切換",
+    "calendar": "行事曆",
+    "color_picker": "選擇顏色",
+    "course_search": "課程搜尋",
+    "course_filters": "課程篩選",
+    "map_legend": "地圖圖例",
+    "map_search": "地圖搜尋",
+    "help": "說明",
+    "login": "登入",
+    "install_app": "安裝應用程式",
+    "date_contribution": "貢獻課程日期",
+    "apps": "應用程式",
+    "grades": "成績",
+    "timetable_course": "課程選項",
+    "course_picker": "課程選擇器"
+  },
   "today": {
     "schedule_title": "今日課程",
     "noclass": "今天沒有課",
@@ -37,9 +74,27 @@
       "semester_ended": "學期已結束",
       "days_left": "距離學期結束還有",
       "no_data": "無法取得學期資訊"
+    },
+    "current_semester": {
+      "in_semester": "{year}-{semester} 學期, 第{week}週",
+      "holiday": "假期"
     }
   },
   "timetable": {
+    "course_changes": {
+      "summary": "課表中有 {count} 門課有異動",
+      "summary_singular": "課表中有 {count} 門課有異動",
+      "dismiss": "知道了",
+      "removed": "已從課程資料中移除",
+      "reappeared": "重新出現在課程資料中",
+      "change_separator": " ・ ",
+      "detail_date_separator": "，"
+    },
+    "seo": {
+      "application_name": "NTHUMods 課表系統",
+      "page_title": "課表管理 | NTHUMods",
+      "page_description": "智慧排課系統，輕鬆管理清華大學課程時間表"
+    },
     "actions": {
       "download": "下載",
       "share": "分享/同步",
@@ -48,14 +103,18 @@
       "more_options": "更多",
       "sync_ccxp": "同步校務系統",
       "group_dept": "依系所分顏色",
+      "group_dept_short": "系所配色",
       "sort_by_credits": "依學分排序"
     },
     "course_actions": {
       "course_location": "開課地點",
-      "location_unavailable": "這門課沒有可定位的開課地點"
+      "location_unavailable": "這門課沒有可定位的開課地點",
+      "hide_course": "從課表隱藏課程",
+      "show_course": "顯示課程"
     },
     "credits": "總學分",
     "course": "課",
+    "semester_suffix": "學期",
     "display_settings": "顯示設定",
     "priority": "志願序",
     "conflict": "時間衝堂",
@@ -75,15 +134,38 @@
     "lock_order": "鎖定課程順序",
     "reset_default": "恢復預設值",
     "no_courses": "尚未新增課程",
+    "no_courses_added": "尚未加入課程",
+    "course_data_loading": "正在載入已儲存的課程⋯",
+    "course_data_error": "無法載入已儲存的課程資訊，但課程仍會保留。",
+    "unresolved_courses": "有 {count} 門課程無法載入，仍會保留在課表中。",
     "all_courses": "所有課程",
     "view": {
       "import_title": "要將課程匯入此裝置嗎？",
-      "import_description": "匯入課程會覆蓋目前所有課程。",
+      "import_description": "匯入這些課程時不會移除其他學期的課程。",
       "import_semester": "匯入本學期",
       "import_all": "匯入全部",
       "no_venue": "無上課地點",
       "courses_unit": "門課",
-      "total_credits": "總學分"
+      "total_credits": "總學分",
+      "ccxp_summary": "從 CCXP 匯入 {semester} 學期・新增 {added} 門・{already} 門已在課表",
+      "ccxp_status_new": "新增",
+      "ccxp_status_already": "已在課表",
+      "ccxp_status_removed": "取代時移除",
+      "ccxp_merge": "合併到我的課表",
+      "ccxp_replace": "取代本學期課表",
+      "ccxp_replace_title": "取代本學期課表？",
+      "ccxp_replace_description": "將移除 {count} 門課。",
+      "ccxp_replace_confirm": "取代",
+      "ccxp_unknown_title": "以下課程未匯入",
+      "ccxp_unknown_more": "以及其他 {count} 門",
+      "ccxp_load_error": "無法載入課程資料，未變更任何內容。",
+      "ccxp_syncing": "正在等待課表資料完成同步。",
+      "ccxp_unknown_reasons": {
+        "malformed": "課號格式不正確",
+        "semester": "不屬於這個學期",
+        "unknown": "找不到這門課",
+        "limit": "超過上限"
+      }
     },
     "sidebar": {
       "groups": "群組",
@@ -92,6 +174,7 @@
       "member": "位成員",
       "members": "位成員",
       "download_export": "下載／匯出",
+      "subscribe_calendar": "訂閱行事曆",
       "share_timetable": "分享課表",
       "customizations": "自訂項目",
       "community": "社群"
@@ -146,11 +229,33 @@
       "found": "找到",
       "search_placeholder": "尋找你要的課程..."
     },
+    "seo": {
+      "title": "清華大學{department}課程列表 | NTHUMods",
+      "description": "瀏覽清華大學{department}所有課程，搜尋選課資訊。",
+      "home": "首頁",
+      "course_breadcrumb": "課程",
+      "page_description": "瀏覽清華大學{department}所有課程"
+    },
     "search": {
       "limited_mode": "搜尋目前處於有限模式，部分篩選和排序功能可能無法使用。",
       "dismiss_limited_mode": "關閉有限搜尋模式提示",
       "no_more_results": "沒有更多結果",
       "no_results": "找不到符合的課程",
+      "views": {
+        "label": "課程顯示方式",
+        "list": "列表",
+        "table": "表格",
+        "grid": "卡片",
+        "columns": {
+          "code": "科號",
+          "title": "課名",
+          "time_location": "時間地點",
+          "credits": "學分",
+          "enrollment": "人數",
+          "language": "語言",
+          "actions": "操作"
+        }
+      },
       "ai_search": {
         "toggle": "啟用 AI 搜尋",
         "toggle_off": "停用 AI 搜尋",
@@ -171,10 +276,65 @@
     "timetable": {
       "title": "時間表"
     },
+    "selection_period": {
+      "title": "選課時程",
+      "schedule_title": "{semester} 選課時程",
+      "dialog_description": "依日期排列的選課階段。",
+      "starts_in_days": "{days} 天後開始",
+      "starts_tomorrow": "明天開始",
+      "starts_today": "今天開始",
+      "in_progress": "進行中",
+      "finished": "已結束",
+      "bar_in_progress_until": "進行中・至 {date}",
+      "bar_in_progress_until_compact": "進行中・{date}",
+      "bar_starts_in_days": "{days} 天後開始・{date}",
+      "bar_starts_in_days_compact": "{days}天後・{date}",
+      "bar_starts_tomorrow": "明天開始・{date}",
+      "bar_starts_tomorrow_compact": "明天・{date}",
+      "bar_starts_today": "今天開始・{date}",
+      "bar_starts_today_compact": "今天・{date}",
+      "bar_link": "選課時程",
+      "bar_link_compact": "選課時程",
+      "view_schedule": "查看完整時程",
+      "current": "目前",
+      "next": "下一階段",
+      "open_now": "在公告日期內",
+      "opens_today": "今天開始",
+      "opens_in": "{days} 天後開始",
+      "date_format": "M月d日",
+      "date_format_short": "M/d",
+      "date_format_bar": "M/d",
+      "date_weekday_template": "{date}（{weekday}）",
+      "date_weekday_prefix": "週",
+      "no_data": "目前沒有選課日期",
+      "phases": {
+        "round-1": "第一次選課",
+        "round-2": "第二次選課",
+        "round-3": "第三次選課",
+        "new-students": "新生、轉學生選課",
+        "add-drop": "加退選",
+        "inter-school": "校際選課",
+        "withdrawal": "課程停修"
+      },
+      "bar_phases": {
+        "round-1": "第一階段",
+        "round-2": "第二階段",
+        "round-3": "第三階段",
+        "new-students": "新生選課",
+        "add-drop": "加退選",
+        "inter-school": "校際選課",
+        "withdrawal": "停修"
+      },
+      "audience": {
+        "new-students": "新生、轉學生",
+        "inter-school": "校際選課學生"
+      }
+    },
     "refine": {
       "title": "篩選",
       "semester": "學期",
       "level": "課程對象",
+      "course_level": "課程等級",
       "language": "授課語言",
       "department": "開課系所",
       "specialization": "一二專選課",
@@ -192,6 +352,8 @@
       "16_weeks": "16 週課程",
       "others": "其他",
       "clear": "清除",
+      "clear_section": "清除",
+      "more_filters": "更多篩選",
       "special_tags": "特殊標籤",
       "ge_filters": "通識篩選",
       "timetable_empty": "找沒課的時間",
@@ -213,16 +375,53 @@
     },
     "details": {
       "semester": "學期",
+      "past_grade_statistics": "歷年成績統計",
+      "past_grade_statistics_gpa": "GPA／4.3",
+      "past_grade_statistics_percent": "百分比",
+      "past_grade_statistics_contributed": "資料由本校學生透過校務系統貢獻。",
+      "overall_grade_summary": "整體成績摘要",
+      "overall_grade_summary_enrollment": "{count} 人次，涵蓋 {semesters} 個學期",
+      "overall_grade_summary_trend_up": "較 {semester} 上升 {difference}",
+      "overall_grade_summary_trend_down": "較 {semester} 下降 {difference}",
+      "overall_grade_summary_trend_flat": "與 {semester} 持平",
+      "overall_grade_summary_source": "資料依據學生透過校務系統貢獻的歷年成績統計。",
       "language": "授課語言",
       "reserved": "新生保留",
       "capacity": "名額",
+      "enrollment": "修課人數",
       "venue_time": "時間地點",
       "class": "系班",
       "brief": "簡介",
       "remarks": "備註",
       "description": "課程大綱",
       "restrictions": "課程限制",
+      "changes": {
+        "title": "變更紀錄",
+        "fields": {
+          "times": "時間",
+          "venues": "教室",
+          "teacher": "授課教師",
+          "teacher_zh": "授課教師",
+          "teacher_en": "授課教師",
+          "capacity": "人數限制",
+          "reserve": "保留名額",
+          "credits": "學分",
+          "closed_mark": "開課狀態",
+          "no_extra_selection": "不開放加選",
+          "note": "備註",
+          "restrictions": "課程限制",
+          "course": "課程"
+        },
+        "removed": "已從課程資料中移除",
+        "reappeared": "重新出現在課程資料中",
+        "feed_link": "查看本系所有變更",
+        "empty": "無",
+        "true_value": "是",
+        "false_value": "否",
+        "value_separator": "、"
+      },
       "prerequesites": "擋修",
+      "prerequisite_based_on_offering": "依 {semester} 開課資料",
       "timetable": "時間表",
       "course_list": "課程清單",
       "no_venues": "無上課地點",
@@ -231,10 +430,62 @@
       "dialog_title": "課程詳細資訊",
       "open_new_tab": "在新分頁開啟",
       "missing_time": "無上課時間",
+      "favourite_unavailable": "此收藏課程在目前學期已無法使用",
       "no_favourites": "尚未新增收藏課程",
       "taken": "已修課",
       "restriction_prefix": "限制：",
       "note_prefix": "備註：",
+      "audience_tags": {
+        "title": "適用對象",
+        "year_grade": {
+          "year-1": "一年級",
+          "year-2": "二年級",
+          "year-3": "三年級",
+          "year-4": "四年級"
+        },
+        "scoped_years": {
+          "undergraduate": {
+            "year-1": "大一",
+            "year-2": "大二",
+            "year-3": "大三",
+            "year-4": "大四"
+          },
+          "graduate": {
+            "year-1": "研究所一年級",
+            "year-2": "研究所二年級",
+            "year-3": "研究所三年級",
+            "year-4": "研究所四年級"
+          },
+          "master": {
+            "year-1": "碩一",
+            "year-2": "碩二",
+            "year-3": "碩三",
+            "year-4": "碩四"
+          },
+          "doctoral": {
+            "year-1": "博一",
+            "year-2": "博二",
+            "year-3": "博三",
+            "year-4": "博四"
+          }
+        },
+        "undergraduate": "大學部",
+        "graduate": "研究所",
+        "master": "碩士班",
+        "doctoral": "博士班",
+        "own_department": "本系",
+        "male": "男生",
+        "female": "女生",
+        "international": "外籍生",
+        "restriction_suffix": "限定",
+        "exclusion_prefix": "排除",
+        "priority_suffix": "優先",
+        "groups": {
+          "restriction": "限定",
+          "exclusion": "排除",
+          "priority": "優先"
+        }
+      },
       "prerequisites_available": "有擋修",
       "semester_time_venue": "學期／時間地點",
       "instructor": "授課教師",
@@ -249,7 +500,6 @@
         "gpa": "GPA",
         "percent": "百分比"
       },
-      "ptt": "PTT 心得",
       "comments_signin_title": "登入後即可檢視和發表評價。",
       "comments_signin_description": "分享你的修課經驗，幫助其他同學做決定。",
       "review_terms": {
@@ -266,13 +516,110 @@
       "review_suffix": "的心得",
       "compulsory": "必修",
       "elective": "選修",
-      "cross_discipline": "跨領域",
+      "cross_discipline": "跨領域學程",
       "first_specialization": "一專",
       "second_specialization": "二專",
-      "ptt_title": "PTT 心得",
       "ptt_disclaimer": "PTT 心得來自 NTHU_Course 版，並非由 NTHUMods 審核。心得不代表 NTHUMods 的立場。若您發現任何不當內容，請向 PTT 版檢舉。",
+      "native_reviews": {
+        "title": "課程評價",
+        "count": "{count} 則評價",
+        "average_coolness": "涼度",
+        "average_sweetness": "甜度",
+        "average_learning": "學習收穫",
+        "not_enough_for_average": "至少需要 3 則評價才會顯示平均值。",
+        "empty": "還沒有評價。分享你的修課經驗，幫助其他同學選課。",
+        "sign_in": "登入後分享修課經驗",
+        "sign_in_prompt": "登入以撰寫評價",
+        "anonymous_note": "評價會匿名顯示。",
+        "write": "撰寫評價",
+        "review_past": "評價以前的課",
+        "unlock_prompt": "評價一門以前修過的課，就能看所有心得",
+        "unlock_sign_in": "登入並評價以前修過的課，就能看所有心得",
+        "source_link": "原文",
+        "edit": "編輯",
+        "delete": "刪除",
+        "report": "檢舉",
+        "report_title": "檢舉這則評價",
+        "report_reason": "原因",
+        "report_note": "補充說明（選填）",
+        "report_submit": "送出檢舉",
+        "report_success": "已收到檢舉。",
+        "report_personal_attack": "人身攻擊",
+        "report_exam_leak": "考試洩題",
+        "report_spam": "垃圾內容",
+        "report_off_topic": "離題",
+        "report_other": "其他",
+        "course": "課程",
+        "instructor": "授課教師",
+        "semester": "修課學期",
+        "coolness": "涼度",
+        "coolness_low": "硬",
+        "coolness_high": "涼",
+        "sweetness": "甜度",
+        "sweetness_low": "嚴",
+        "sweetness_high": "甜",
+        "learning": "學習收穫",
+        "learning_low": "少",
+        "learning_high": "多",
+        "attendance": "點名",
+        "exam_style": "評量方式",
+        "body": "心得",
+        "attendance_none": "不點名",
+        "attendance_sometimes": "偶爾點名",
+        "attendance_every_class": "每堂點名",
+        "exam_written": "筆試",
+        "exam_oral": "口試",
+        "exam_project": "專案",
+        "exam_report": "報告",
+        "exam_none": "無考試或作業",
+        "form_create_title": "分享你的修課經驗",
+        "form_edit_title": "編輯評價",
+        "save": "儲存評價",
+        "cancel": "取消",
+        "characters": "{count}/3000 字",
+        "body_hint": "可只評分，或寫 30 字以上心得",
+        "required": "請完成所有欄位。",
+        "body_too_short": "心得至少需要 30 字。",
+        "body_too_long": "心得不可超過 3000 字。",
+        "rating_required": "請為三項評分。",
+        "rating_placeholder": "1–5",
+        "select_instructor": "選擇授課教師",
+        "all_instructors": "所有授課教師",
+        "edited": "已編輯",
+        "error_already_reviewed": "你已經評價過這門課和這位老師。",
+        "error_rate_limited": "過去 24 小時內新增的評價已達上限，請稍後再試。",
+        "error_rate_limited_hours": "過去 24 小時內新增的評價已達上限，約 {count} 小時後可再新增。",
+        "error_rate_limited_minutes": "過去 24 小時內新增的評價已達上限，約 {count} 分鐘後可再新增。",
+        "error_report_rate_limited": "過去 24 小時內的檢舉已達上限，請稍後再試。",
+        "error_banned": "目前無法新增評價。",
+        "error_removed": "這則評價已被移除，無法編輯。",
+        "error_generic": "評價送出失敗，請稍後再試。",
+        "error_delete_not_found": "這則評價已不存在。",
+        "error_delete_generic": "評價刪除失敗，請稍後再試。",
+        "delete_confirm": "確定要刪除這則評價嗎？",
+        "prompt": {
+          "title": "這學期修的課還記得嗎？",
+          "description": "花幾分鐘幫學弟妹評價（{count} 門尚未評價）",
+          "cta": "去評價",
+          "snooze": "稍後"
+        },
+        "past_page": {
+          "title": "評價以前的課",
+          "sign_in": "登入後評價以前修過的課。",
+          "empty": "課表裡沒有以前修過的課。",
+          "reviewed": "已評價",
+          "edit": "編輯",
+          "save": "儲存",
+          "saved": "已儲存",
+          "add_body": "補充心得",
+          "remove_body": "收起心得",
+          "body_placeholder": "選填：可寫 30 字以上心得。",
+          "error": "評價儲存失敗，請稍後再試。"
+        }
+      },
       "important_dates": "重要日期",
       "view_ccxp_syllabus": "瀏覽校務系統大綱網頁",
+      "module_history": "歷年開課",
       "ai_summary": {
         "generate": "產生 AI 摘要",
         "title": "AI 課程摘要",
@@ -283,8 +630,245 @@
         "unavailable": "AI 摘要服務暫時無法使用。",
         "workload": "負擔",
         "difficulty": "難度"
-      }
+      },
+      "structured_comment": {
+        "separator": "：",
+        "attendance": "有點名",
+        "past_materials": "有考古",
+        "extra_selection": "加簽",
+        "prerequisite": "建議先修課程",
+        "method": "上課方式",
+        "grading": "給分",
+        "exam_type": "考試作業型態",
+        "instructor_personality": "老師的喜好、個性",
+        "additional": "補充",
+        "yes_no_placeholder": "是/否，補充~",
+        "prerequisite_placeholder": "建議先修課程",
+        "method_placeholder": "上課方式",
+        "grading_placeholder": "給分",
+        "exam_type_placeholder": "考試作業型態",
+        "instructor_personality_placeholder": "老師的喜好、個性",
+        "additional_placeholder": "補充",
+        "yes": "有",
+        "no": "沒有"
+      },
+      "seo": {
+        "course_description": "清大 {department} {course} 課程",
+        "provider_alternate_name": "國立清華大學",
+        "instructor_separator": "、",
+        "home": "首頁",
+        "course_breadcrumb": "課程",
+        "page_description": "清大 {semester} {course} 課程資訊",
+        "title": "{course} {instructors} - {semester} 清大{department}課程 | NTHUMods",
+        "description": "清大 {semester} {course}（{courseEn}）課程資訊，{instructors} 授課。查看課程大綱、歷年評分記錄與學生心得。",
+        "open_graph_description": "清大 {course}（{courseEn}），{instructors} 授課，{semester} 學期。查看課程大綱與歷年資訊。",
+        "twitter_description": "清大 {course}，{instructors} 授課，{semester} 學期。",
+        "open_graph_title": "{course} - {department} | NTHUMods"
+      },
+      "prerequisite_original": "查看原始文字",
+      "prerequisite_applies_to": "適用對象：",
+      "prerequisite_all_students": "全校學生",
+      "prerequisite_grade_above": "以上",
+      "prerequisite_not_taken_prefix": "未修過",
+      "prerequisite_and": "而且",
+      "prerequisite_requires": "需要",
+      "prerequisite_unlocks": "修完可修",
+      "prerequisite_group_any": "任一即可",
+      "prerequisite_group_all": "都需要",
+      "prerequisite_group_not_taken": "不可修過",
+      "prerequisite_aria_any": "任一",
+      "prerequisite_aria_all": "全部",
+      "prerequisite_aria_not_taken": "未修過",
+      "prerequisite_aria_separator": "、",
+      "prerequisite_aria_group_separator": "；且",
+      "prerequisite_aria_requires_separator": "",
+      "prerequisite_aria_unlock_separator": " ",
+      "prerequisite_aria_sentence_end": "。",
+      "prerequisite_show_more": "展開另外 {count} 門課程"
+    },
+    "module": {
+      "title": "課程模組",
+      "history": "開課紀錄",
+      "offering_history": "歷年開課",
+      "offering_details": "各學期開課",
+      "variant_count_prefix": "這個課號有",
+      "variant_count_suffix": "個課名",
+      "variant_picker": "選擇課名",
+      "semester": "個學期",
+      "semesters_count": "個學期",
+      "instructors": "授課教師",
+      "show_all": "顯示全部",
+      "show_fewer": "收起",
+      "clear_instructor_filter": "清除教師篩選",
+      "capacity": "名額",
+      "credits_unit": "學分",
+      "view_offering": "查看開課",
+      "default_section": "一般班",
+      "not_available": "—",
+      "recent_offering": "最近開課",
+      "filters": {
+        "department": "系所",
+        "credits": "學分",
+        "language": "授課語言",
+        "languageOptions": {
+          "english": "英文授課",
+          "chinese": "中文授課",
+          "bilingual": "中英雙語",
+          "other": "其他"
+        },
+        "termOffered": "開課學期",
+        "termOptions": {
+          "fall": "上學期",
+          "spring": "下學期",
+          "both": "上下學期"
+        },
+        "recentlyOffered": "近期開課",
+        "recentOptions": {
+          "latest": "最近學期",
+          "3": "近 3 個學期",
+          "6": "近 6 個學期",
+          "10": "近 10 個學期"
+        },
+        "level": "課程年級",
+        "levelOptions": {
+          "1000": "1000 級",
+          "2000": "2000 級",
+          "3000": "3000 級",
+          "4000": "4000 級",
+          "5000": "5000 級以上"
+        },
+        "englishTaught": "英語授課",
+        "englishTaughtOptions": {
+          "yes": "是"
+        }
+      },
+      "sort": {
+        "label": "排序方式",
+        "relevance": "相關性",
+        "courseCode": "課號",
+        "mostRecent": "最近開課",
+        "timesOffered": "開課次數",
+        "fillRate": "近四學期滿班率"
+      },
+      "search_title": "搜尋課程模組",
+      "search_description": "跨學期搜尋同一門課的開課紀錄。",
+      "search_placeholder": "搜尋課號、課名或教師……",
+      "search_prompt": "輸入課號、課名或教師，尋找歷年開課紀錄。",
+      "search_examples": ["微積分", "程式", "CS 1355"],
+      "search_no_results": "找不到符合的課程模組",
+      "search_results": "個課程模組",
+      "search_other_modules": "搜尋其他課程",
+      "no_offerings": "找不到開課資料",
+      "invalid_key": "此課程模組連結無效。",
+      "availability": {
+        "terms": {
+          "fall": "上學期",
+          "spring": "下學期",
+          "summer": "暑期"
+        },
+        "status": {
+          "every_year": "每年開",
+          "most_years": "多數年開",
+          "some_years": "偶爾開",
+          "once": "開過一次",
+          "stopped": "已停開",
+          "never": "未開過"
+        }
+      },
+      "academic_years": "學年度",
+      "view_all_semesters": "查看各學期開課",
+      "demand": {
+        "title": "選課熱度",
+        "caption": "各學期選上人數佔名額的比例，超過 100% 代表加簽後超收。",
+        "full": "額滿",
+        "seats": "人"
+      },
+      "stats": {
+        "recent_fill": "近期滿班率",
+        "recent_fill_hint": "近四個學期，選上人數佔名額",
+        "average_score": "歷年平均成績",
+        "percent_scale": "百分制",
+        "gpa_scale": "等級制",
+        "classes": "個班",
+        "usual_time": "最常開課時段",
+        "language": "授課語言"
+      },
+      "brief": "課程簡介",
+      "brief_from": "取自 {semester} 課程大綱",
+      "average_short": "平均"
+    },
+    "instructor": {
+      "title": "授課教師",
+      "description": "歷年開課資料。",
+      "departments": "授課系所",
+      "offerings": "開課資料",
+      "grades": "成績紀錄",
+      "average_grade": "平均成績",
+      "namesake_notice": "此姓名可能由多位教師共用。資料中出現的英文姓名：",
+      "research_portal": "搜尋清華研究人才資料庫"
     }
+  },
+  "course_changes": {
+    "meta_title": "課程變更",
+    "meta_description": "依系所與課程查看清大近期的課程變更。",
+    "title": "課程變更",
+    "days_label": "近期變更",
+    "days_7": "7 天",
+    "days_14": "14 天",
+    "days_30": "30 天",
+    "department_label": "系所",
+    "all_departments": "所有系所",
+    "no_results": "這段期間沒有課程變更。",
+    "course_fallback": "無法取得課程資料"
+  },
+  "course_insights": {
+    "title": "課程洞察",
+    "at_a_glance": "本學期概況",
+    "semester_label": "學期",
+    "modules_sections": "課程／班次",
+    "departments": "系所",
+    "seats": "名額",
+    "english_share": "英語授課占比",
+    "change_vs_last_year": "與去年同學期比較",
+    "percentage_points": "{value} 個百分點",
+    "fullest_sections": "最滿的班次",
+    "course": "課程",
+    "section": "班次",
+    "enrolled_capacity": "選課人數／名額",
+    "fill_rate": "滿額率",
+    "department_demand": "系所需求",
+    "show_all_departments": "顯示全部 {count} 個系所",
+    "show_fewer_departments": "收合至前 20 個系所",
+    "show_all_buildings": "顯示全部 {count} 棟校舍",
+    "show_fewer_buildings": "收合至前 10 棟校舍",
+    "when_classes_meet": "上課時段",
+    "schedule_table_label": "各星期與節次的班次數",
+    "schedule_cell_label": "星期{day}第{period}節：{count} 班",
+    "new_modules": "本學期新開課",
+    "new_lookback": "前 {count} 個學期未開課",
+    "show_more": "顯示更多",
+    "show_less": "收合",
+    "prior_history_unavailable": "沒有足夠的過往學期資料",
+    "no_new_modules": "沒有符合條件的課程",
+    "discontinued_modules": "本學期未開課",
+    "no_discontinued_modules": "沒有符合條件的課程",
+    "semester_trends": "歷年趨勢",
+    "modules": "課程",
+    "average_class_size": "平均選課人數",
+    "busiest_buildings": "開課最多的校舍",
+    "building": "校舍",
+    "sections": "班次",
+    "no_course_data": "這個學期沒有課程資料",
+    "no_fullness_data": "沒有同時提供選課人數與名額的班次",
+    "no_schedule_data": "沒有上課時段資料",
+    "no_building_data": "沒有可辨識的校舍資料",
+    "weekday_monday": "一",
+    "weekday_tuesday": "二",
+    "weekday_wednesday": "三",
+    "weekday_thursday": "四",
+    "weekday_friday": "五",
+    "weekday_saturday": "六",
+    "weekday_sunday": "日"
   },
   "navigation": {
     "today": "今日",
@@ -295,7 +879,27 @@
     "bus": "校車",
     "laundry": "宿舍洗衣機",
     "apps": "應用程式",
-    "admin": "管理中心"
+    "admin": "管理中心",
+    "youbike": "YouBike 2.0"
+  },
+  "admin_short_names": {
+    "title": "課程簡稱",
+    "empty": "目前沒有課程簡稱。",
+    "locked": "已鎖定",
+    "lock": "鎖定",
+    "unlock": "解除鎖定",
+    "revert": "還原",
+    "reason": "請填寫原因",
+    "revision": "版本",
+    "editor": "編輯者",
+    "updated": "更新於",
+    "identity_module": "課程模組",
+    "identity_course_code": "課程代碼",
+    "language_zh": "中文",
+    "language_en": "英文",
+    "edit_action": "編輯",
+    "revert_action": "還原",
+    "action_failed": "無法儲存變更。"
   },
   "command_palette": {
     "placeholder": "輸入指令…",
@@ -391,7 +995,62 @@
     "load_error": "無法載入圖書館座位即時資料",
     "try_again": "重新嘗試",
     "data_source": "資料來源：",
-    "source_name": "國立清華大學圖書館座位管理系統 (libsms)"
+    "source_name": "國立清華大學圖書館座位管理系統 (libsms)",
+    "lost_found_title": "失物招領",
+    "lost_found_search_placeholder": "搜尋物品、日期或地點",
+    "lost_found_show_more": "顯示更多",
+    "lost_found_filter_type": "依物品類型篩選",
+    "lost_found_all_types": "全部物品類型",
+    "lost_found_no_results": "找不到符合的失物",
+    "lost_found_refresh": "重新整理失物招領",
+    "lost_found_load_error": "目前無法取得失物招領資料",
+    "lost_found_data_source": "失物招領資料來源：",
+    "lost_found_source_name": "國立清華大學圖書館失物招領系統"
+  },
+  "directory": {
+    "title": "校園通訊錄",
+    "meta_title": "校園通訊錄",
+    "meta_description": "查詢清華各單位電話、分機與電子郵件。",
+    "search_placeholder": "搜尋單位名稱",
+    "extension": "分機",
+    "copy": "複製",
+    "website": "單位網站",
+    "refresh": "重新整理",
+    "load_error": "無法取得校園通訊錄",
+    "try_again": "重新嘗試",
+    "no_results": "找不到符合的單位",
+    "data_source": "資料來源：",
+    "source_name": "清華通訊錄"
+  },
+  "usage_forecast": {
+    "learning": "正在學習這些空間平常有多忙——累積約兩週（含兩個週末）資料後會顯示預測。",
+    "verdict_quieter": "比平常人少",
+    "verdict_usual": "和平常差不多",
+    "verdict_busier": "比平常人多",
+    "verdict_unexpected_closed": "異常冷清",
+    "verdict_stale": "人數可能未更新",
+    "sentence_busy_until": "通常到 {time} 都很多人",
+    "sentence_gets_busy_around": "通常 {time} 左右開始變多人",
+    "sentence_usually_quietest": "通常 {window} 最少人",
+    "sentence_forecast": "一小時後約 {value}{unit}",
+    "details": "查看忙碌時段詳情",
+    "day_picker": "選擇星期",
+    "today": "今天",
+    "typical": "平常",
+    "observed": "已觀測",
+    "predicted": "預測",
+    "now": "現在",
+    "chart_summary": "平常忙碌程度為 {start} 至 {end}；目前時段為 {current}",
+    "chart_summary_day": "平常忙碌程度為 {start} 至 {end}",
+    "peak_reference_people": "尖峰時約 {value} 人",
+    "peak_reference_vacancy": "尖峰時約 {value} 個座位使用中",
+    "busiest_label": "最多人：",
+    "quietest_label": "最少人：",
+    "no_pattern": "這一天目前還沒有可用的平常模式。",
+    "accuracy": "通常誤差在 ±{value}{unit} 內",
+    "people_unit": "人",
+    "space_unit": "個座位",
+    "free_seats_unit": "個空位"
   },
   "laundry": {
     "title": "宿舍洗衣機",
@@ -436,11 +1095,53 @@
     "machine_number": "{type} {number}",
     "progress": "洗程進度"
   },
+  "announcements": {
+    "meta_title": "校園公告",
+    "meta_description": "追蹤清大各處室與系所，掌握校園公告與重要時限。",
+    "search_placeholder": "搜尋公告標題",
+    "followed_tab": "追蹤來源",
+    "matches_tab": "符合項目",
+    "filter_source": "依追蹤來源篩選",
+    "all_followed": "所有追蹤來源",
+    "manage_follows": "管理追蹤",
+    "manage_follows_description": "選擇要顯示在公告列表中的校園來源。",
+    "manage_keywords": "管理關鍵字",
+    "manage_keywords_description": "在所有校園來源中尋找符合的公告。",
+    "keyword_placeholder": "新增關鍵字",
+    "add_keyword": "新增",
+    "remove_keyword": "移除關鍵字",
+    "keyword_suggestions": "建議關鍵字",
+    "suggested_keywords": ["獎學金", "交換", "實習", "徵才"],
+    "source_search_placeholder": "搜尋來源",
+    "source_language": {
+      "zh_tw": "中文",
+      "en": "英文"
+    },
+    "load_error": "目前無法取得校園公告",
+    "try_again": "再試一次",
+    "no_results": "沒有符合的追蹤公告",
+    "no_keyword_matches": "沒有符合關鍵字的公告",
+    "no_keywords": "尚未設定關鍵字",
+    "new_matches_count": "上次造訪後新增 {count} 則符合公告",
+    "show_more": "顯示更多",
+    "attribution_prefix": "資料來源：",
+    "attribution_name": "NTHU-SA 清大學生會 NTHU-Data-API"
+  },
   "bus": {
     "north_gate": "北校門口",
     "tsmc": "台積館",
     "nanda": "南大校區",
+    "to_tsmc": "往台積館",
+    "to_north_gate": "往北校門口",
+    "to_nanda": "往南大校區",
+    "to_main_campus": "往校本部",
     "main_campus": "校本部",
+    "leave_by": "請於 {time} 前出發",
+    "campus_transfer": "校區轉乘：{from} → {to} — 請於 {departure} 搭乘{line}（預計 {arrival} 抵達）。",
+    "campus_transfer_too_short": "校區轉乘：{from} → {to} — 時間太短，沒有任何校園公車能趕上。",
+    "campus_transfer_no_bus": "校區轉乘：{from} → {to} — 這段轉乘已沒有可用的校園公車班次。",
+    "next_class": "下堂課：{name}",
+    "next_class_venue": "上課地點：{venue}",
     "service_over": "末班車已過",
     "red_line": "紅線",
     "green_line": "綠線",
@@ -456,17 +1157,96 @@
     "weekdays": "平日",
     "weekends": "假日",
     "to": "往",
+    "departing_from_gen2": "綜二發車",
+    "line_83": "83號",
+    "campus_bus": "校園公車",
+    "nanda_shuttle": "南大校區區間車",
+    "fallback_route": "校車",
+    "page_title": "校車時刻表 | NTHUMods",
+    "page_description": "查看清華大學校車即時時刻表，包含校園巴士、南大區間車等路線資訊",
+    "route_page_title": "{route} - 校車時刻表 | NTHUMods",
+    "route_page_description": "查看清華大學{route}即時時刻表、路線圖與站點資訊",
     "schedule": "發車時刻表",
     "load_error": "無法載入校車資料，請稍後再試。",
     "invalid_line": "無效路線",
     "large_bus": "大型校車",
-    "friday_closed": "週五停駛"
+    "friday_closed": "週五停駛",
+    "city_buses": "市區公車",
+    "add_line": "新增路線",
+    "city_catalogue": "選擇你要搭的公車",
+    "my_buses": "我的公車",
+    "campus_suggestions": "校園附近路線",
+    "browse_lines": "全部路線",
+    "search_city_buses": "搜尋路線、目的地或站牌",
+    "pilot_routes": "先導公車",
+    "pilot_routes_caption": "TDX 將先導公車列為一條路線，包含多個方向。",
+    "more_directions": "另有 {count} 個方向",
+    "other_city_routes": "其他市區公車",
+    "intercity_routes": "公路客運",
+    "intercity_routes_caption": "本站未提供客運時刻，請至客運業者頁面查詢。",
+    "add_bus": "加入我的公車",
+    "remove_bus": "移除我的公車",
+    "directions": "方向",
+    "stops": "站",
+    "previous_trip": "上一班",
+    "next_trip": "下一班",
+    "head_to": "前往",
+    "no_timetable": "此日沒有公布時刻表",
+    "frequency_window": "班距",
+    "no_route_matches": "找不到符合的路線",
+    "no_campus_stop": "沒有校園附近站點",
+    "city_unavailable": "市區公車資料目前尚未提供，校園公車時刻表仍可使用。",
+    "city_stop": "校園站點",
+    "realtime": "即時",
+    "scheduled": "預定時刻",
+    "city_no_service": "目前沒有後續班次",
+    "approaching": "即將到站",
+    "minutes": "分鐘",
+    "countdown_minute": "分",
+    "countdown_hour": "小時",
+    "tomorrow": "明天",
+    "days_after": "{days} 天後 {time}",
+    "operator_times": "查看客運時刻",
+    "times_not_available": "本站未提供時刻表",
+    "pin": "釘選公車站點",
+    "unpin": "取消釘選公車站點",
+    "back_to_bus": "返回公車",
+    "loading": "載入中…",
+    "campus_widget_title": "校園公車",
+    "widget_title": "校園及市區公車",
+    "no_departures": "今日無班次",
+    "direction": "方向",
+    "realtime_arriving": "進站中",
+    "realtime_last_bus": "末班車已過",
+    "realtime_scheduled": "未發車 · 預定 {time}",
+    "realtime_not_operating": "今日未營運",
+    "realtime_updated_at": "更新於 {time}",
+    "realtime_tab": "即時",
+    "timetable_tab": "時刻表",
+    "map_tab": "地圖",
+    "locate_me": "尋找最近站牌",
+    "nearest_stop": "最近站牌：{stop}・{distance}",
+    "location_denied": "未開啟定位權限，無法顯示最近站牌。",
+    "location_unavailable": "無法取得你的位置。",
+    "map_buses": "{count} 輛行駛中・{time} 更新",
+    "map_no_buses": "此路線目前沒有行駛中的公車",
+    "map_live_unavailable": "即時公車位置暫時無法使用。",
+    "bus_marker": "{plate}・{time} 更新",
+    "fallback_unavailable": "即時公車資料暫時無法使用，顯示預定時刻表。",
+    "fallback_unsupported": "此路線不提供即時動態，顯示預定時刻表。",
+    "fallback_no_bus": "此路線目前沒有行駛中的公車，顯示預定時刻表。"
   },
   "settings": {
     "navigation_aria": "設定導覽",
     "quick_navigation": "快速導覽",
     "open_navigation": "開啟導覽選單",
     "close_navigation": "關閉導覽選單",
+    "search": {
+      "label": "搜尋設定",
+      "placeholder": "搜尋設定……",
+      "clear": "清除設定搜尋",
+      "no_results": "找不到符合「{query}」的設定"
+    },
     "move_item": "移動項目",
     "appearance": {
       "title": "外觀",
@@ -511,6 +1291,13 @@
         "comfortable": "適中",
         "spacious": "寬鬆"
       },
+      "transition_speed": {
+        "title": "轉場速度",
+        "instant": "立即",
+        "fast": "快速",
+        "default": "預設",
+        "slow": "緩慢"
+      },
       "background": {
         "title": "背景",
         "from": "起始顏色",
@@ -552,14 +1339,66 @@
       "signout": "登出",
       "title": "帳號",
       "description": "校務資訊系統代理登入",
+      "syncDescription": "登入後即可在不同裝置間同步課表與設定。",
+      "syncTitle": "課表同步",
+      "syncStatus": {
+        "signedOut": "僅儲存在此裝置",
+        "syncing": "正在同步",
+        "synced": "上次同步於 {time}",
+        "syncedNoTime": "已同步",
+        "error": "同步失敗，已儲存在此裝置"
+      },
+      "restoreTitle": "還原課表備份",
+      "restoreDescription": "選擇要還原的本機備份。",
+      "restoreSyncErrorDescription": "同步恢復正常後即可還原。",
+      "restoreAction": "從備份還原",
+      "restoreSavedAt": "儲存於 {time}",
+      "restoreSummary": "{semesters} 個學期・{courses} 門課程",
+      "restoreConfirmTitle": "要還原這份課表嗎？",
+      "restoreConfirmDescription": "這會取代目前的課表，系統會先備份目前的課表。",
+      "restoreConfirmDescriptionEmpty": "目前的課表是空的。",
+      "restoreConfirm": "還原",
       "ccxp": {
         "title": "代理登入校務資訊系統",
-        "description": "系統會用代理登入方式，讓學生們可以在 NTHUMods 上輕鬆連結校務系統功能。"
+        "description": "系統會用代理登入方式，讓學生們可以在 NTHUMods 上輕鬆連結校務系統功能。",
+        "import_title": "CCXP 課表匯入",
+        "import_description": "使用 ccxp-lite 從校務資訊系統匯入課表。",
+        "import_link": "開啟 ccxp-lite"
       },
       "logoutDescription": "是否確定要登出？",
       "logoutConfimation": "確認登出",
       "keepLocalData": "在此裝置保留資料",
       "logout": "登出"
+    },
+    "notifications": {
+      "title": "通知",
+      "device": {
+        "title": "在此裝置開啟通知"
+      },
+      "course_changes": {
+        "title": "課表中的課程變更",
+        "description": "教室、時間或取消的變更。"
+      },
+      "announcement_digest": {
+        "title": "已追蹤公告每日摘要",
+        "description": "使用您在公告頁面追蹤的單位。",
+        "announcements_link": "開啟公告"
+      },
+      "test": {
+        "title": "發送測試通知",
+        "action": "發送測試",
+        "sent": "測試通知已發送"
+      },
+      "states": {
+        "signed_out": "登入以取得通知",
+        "unsupported": "此瀏覽器不支援通知",
+        "ios_not_installed": "請先將 NTHUMods 加入主畫面",
+        "permission_denied": "通知已在瀏覽器設定中封鎖",
+        "not_configured": "尚未提供",
+        "error": "無法載入通知設定",
+        "loading": "正在檢查通知支援狀態"
+      },
+      "retry": "重試"
     },
     "display": {
       "title": "顯示",
@@ -568,6 +1407,11 @@
       },
       "language": {
         "title": "語言"
+      },
+      "language_options": {
+        "zh": "繁體中文",
+        "en": "English",
+        "zh_cn": "简体中文"
       },
       "compact_header": {
         "title": "精簡標頭"
@@ -581,6 +1425,12 @@
     },
     "timetable": {
       "title": "時間表",
+      "home_campus": "居住校區",
+      "home_campus_options": {
+        "none": "不設定",
+        "main": "校本部",
+        "nanda": "南大校區"
+      },
       "vertical_preview": "垂直式顯示",
       "default_view": {
         "title": "預設檢視",
@@ -616,6 +1466,12 @@
         "base": "中",
         "lg": "大"
       },
+      "title_behavior": "課程名稱",
+      "title_behavior_options": {
+        "fit": "縮小文字",
+        "one_line": "單行",
+        "two_lines": "雙行"
+      },
       "font_family": "時段字型",
       "font_family_options": {
         "system": "系統字型",
@@ -625,6 +1481,14 @@
         "serif": "襯線",
         "mono": "等寬",
         "rounded": "圓體"
+      },
+      "auto_color": {
+        "title": "自動配色",
+        "by_department": "依系所自動配色",
+        "by_time_of_day": "依上課時段自動配色",
+        "confirm_title": "要套用自動配色嗎？",
+        "confirm_description": "這會覆蓋目前學期課程的手動顏色。",
+        "confirm": "套用配色"
       },
       "move_up": "向上移動",
       "move_down": "向下移動",
@@ -667,6 +1531,20 @@
         "description": "用可自訂的小工具格取代今日頁面",
         "columns": "欄數",
         "widgets": "小工具",
+        "manage_widgets": "管理小工具",
+        "manage_widgets_description": "選擇要顯示在今日頁面的小工具。",
+        "empty": "沒有小工具",
+        "view_full_page": "查看完整頁面",
+        "widget_settings": {
+          "title": "小工具設定",
+          "weather_days": "預報天數",
+          "countdown_title": "倒數名稱",
+          "countdown_date": "目標日期",
+          "countdown_default_label": "剩餘天數",
+          "upcoming_days": "日期範圍（天）",
+          "upcoming_count": "顯示行程數",
+          "reset": "重設"
+        },
         "widget_options": {
           "schedule": {
             "title": "課程表"
@@ -678,14 +1556,50 @@
             "title": "快速連結"
           },
           "notepad": {
-            "title": "便條紙"
+            "title": "便條紙",
+            "placeholder": "寫下你的筆記..."
           },
           "countdown": {
             "title": "學期倒數"
           },
+          "course-selection": {
+            "title": "選課時程"
+          },
           "bus": {
             "title": "公車時刻"
+          },
+          "library": {
+            "title": "圖書館座位"
+          },
+          "laundry": {
+            "title": "洗衣機"
+          },
+          "sports-venues": {
+            "title": "體育場館"
+          },
+          "youbike": {
+            "title": "YouBike"
+          },
+          "shops": {
+            "title": "目前營業中的店家"
+          },
+          "upcoming-events": {
+            "title": "即將到來的行程"
+          },
+          "grades": {
+            "title": "成績與 GPA"
+          },
+          "announcements": {
+            "title": "校園公告"
           }
+        },
+        "weather": {
+          "title": "新竹天氣",
+          "rain": "降雨機率",
+          "high": "最高",
+          "low": "最低",
+          "missing_value": "—",
+          "unavailable": "無法取得天氣資料"
         }
       }
     },
@@ -766,12 +1680,74 @@
       "placeholder_title": "請輸入問題或功能名稱",
       "known_issues": "已知問題",
       "label_description": "詳情",
-      "detail_hint": "請盡量提供詳細資訊與聯絡方式。",
+      "detail_hint": "請盡量提供詳細資訊，讓我們能夠重現問題。",
       "markdown_hint": "支援 Markdown。",
       "feedback": "回饋",
-      "retrying": "重試中…",
       "submitting": "送出中…",
-      "submit": "送出"
+      "submit": "送出",
+      "success_title": "問題已送出",
+      "success_description": "謝謝你的回饋，我們會再查看這份回報。",
+      "success_description_with_diagnostics": "謝謝你的回饋，匿名診斷資料已附加。",
+      "report_type": "類型",
+      "report_area": "功能區域",
+      "type_bug": "錯誤",
+      "type_missing_data": "資料遺失或錯誤",
+      "type_suggestion": "建議",
+      "type_praise": "讚美",
+      "area_timetable": "課表",
+      "area_search": "課程搜尋",
+      "area_sync_login": "同步或登入",
+      "area_bus": "校車",
+      "area_other": "其他",
+      "expected": "你原本預期什麼？",
+      "expected_placeholder": "你預期看到的結果",
+      "actual": "實際發生什麼？",
+      "actual_placeholder": "你實際看到的結果",
+      "placeholder_description": "請提供重現步驟、使用情境，或其他可能有幫助的資訊。",
+      "public_warning_title": "這份回報會公開",
+      "public_warning_description": "請勿填寫姓名、Email、學號、電話、權杖或課表內容。",
+      "diagnostics_attach": "附加匿名診斷資料以協助排查",
+      "diagnostics_attached": "將附加匿名診斷資料。",
+      "diagnostics_opted_out": "不會附加診斷資料。",
+      "diagnostics_see_attached": "查看附加的資料",
+      "diagnostics_app_version": "應用程式版本",
+      "diagnostics_build_commit": "建置版本",
+      "diagnostics_route": "頁面路徑",
+      "diagnostics_language": "語言",
+      "diagnostics_theme": "主題",
+      "diagnostics_browser": "瀏覽器",
+      "diagnostics_os": "作業系統",
+      "diagnostics_viewport": "視窗大小",
+      "diagnostics_viewport_size": "視窗實際尺寸",
+      "diagnostics_online": "網路連線",
+      "diagnostics_service_worker": "Service worker",
+      "diagnostics_service_worker_waiting_worker": "是否有等待中的 worker",
+      "diagnostics_signed_in": "已登入",
+      "diagnostics_enabled_local_feature_flags": "啟用的本機功能旗標",
+      "diagnostics_client_error_count": "用戶端錯誤數",
+      "diagnostics_client_error_names": "用戶端錯誤名稱",
+      "diagnostics_service_worker_none": "無",
+      "diagnostics_service_worker_installing": "安裝中",
+      "diagnostics_service_worker_waiting": "等待中",
+      "diagnostics_service_worker_active": "使用中",
+      "diagnostics_none": "無",
+      "yes": "是",
+      "no": "否",
+      "likely_duplicates": "可能相似的問題",
+      "validation_error": "資料驗證錯誤",
+      "verification_required": "請完成驗證。",
+      "title_invalid": "請輸入 7 到 180 個字元的標題。",
+      "description_invalid": "請至少提供 10 個字元的詳細說明。",
+      "expected_actual_required": "回報錯誤時，請說明預期結果與實際發生的情況。",
+      "description_too_long": "請縮短回報內容後再送出。",
+      "verification_failed": "驗證失敗",
+      "verification_failed_description": "請重新整理頁面並再次完成驗證。",
+      "too_many_requests": "請求過於頻繁",
+      "too_many_requests_description": "請稍候再送出另一份回報。",
+      "server_error": "伺服器錯誤",
+      "server_error_description": "無法送出回報，請稍後再試。",
+      "submission_failed": "送出失敗",
+      "submission_failed_description": "無法送出回報，請再試一次。"
     }
   },
   "venues": {
@@ -815,30 +1791,44 @@
       "action": "前往設定",
       "text": "你可以在設定頁面客製化課表。"
     },
+    "new_semester": {
+      "title": "{semester} 課程已公布",
+      "link": "查看"
+    },
     "dismiss": "關閉公告"
   },
   "applist": {
     "title": "功能清單",
+    "quick_links_title": "快速連結",
+    "pinned_widget_empty": "前往應用程式頁面釘選捷徑",
     "to_ccxp": "校務系統連結",
     "empty_pinned_apps_reminder": "可以到右上角新增常用功能。",
     "pinned_apps_title": "常用功能",
     "edit_pinned_apps_title": "編輯常用功能",
     "beta": "測試",
     "categories": {
-      "campuslife": "校園生活",
-      "course": "課程資訊",
-      "club": "社團",
-      "other": "其他"
+      "courses": "課程",
+      "studies": "我的學業",
+      "transport": "交通",
+      "facilities": "校園設施",
+      "services": "餐飲與服務",
+      "links": "外部連結"
     },
     "apps": {
       "courses": "課程查詢",
+      "course-changes": "課程變更",
+      "course-insights": "課程洞察",
+      "modules": "課程模組",
       "chat": "AI 課程助手",
       "venues": "地點相關課程",
       "campus-map": "互動式校園地圖",
       "bus": "公車",
       "laundry": "宿舍洗衣機",
+      "youbike": "YouBike 2.0 即時車量",
       "sports-venues": "體育場館使用人數",
       "library": "圖書館即時座位",
+      "announcements": "校園公告",
+      "directory": "校園通訊錄",
       "shops": "餐廳及服務",
       "calendar": "日曆",
       "timetable-community": "社群課表",
@@ -871,16 +1861,99 @@
       "copy_image_unsupported_description": "你的瀏覽器不支援複製到剪貼簿。",
       "download_error": "下載失敗",
       "download_error_description": "行事曆檔案下載失敗，請重試或聯絡支援。",
-      "close": "關閉"
+      "close": "關閉",
+      "image_filename_prefix": "課表"
     },
     "ShareSyncTimetableDialog": {
       "title": "分享/同步你的課表",
       "description": "把你的課表分享給朋友，或是同步到其他裝置上吧！",
+      "short_link_error_title": "短連結錯誤",
+      "short_link_error_description": "無法產生短連結，請稍後再試。",
+      "link_label": "連結",
       "category:qr": "QR 碼",
       "category:links": "連結",
       "links": {
-        "email": "寄送電子郵件"
+        "email": "寄送電子郵件",
+        "google": "新增至 Google 行事曆",
+        "apple": "新增至 Apple 行事曆",
+        "outlook": "Outlook",
+        "copy_link": "複製連結",
+        "copied": "已複製",
+        "copied_description": "連結已複製到剪貼簿",
+        "calendar_name": "NTHUMods 課表",
+        "include": "包含",
+        "classes": "課程",
+        "events": "我的活動",
+        "academic": "學校行事曆",
+        "subscription_hint": "這是會跟隨課表變更的即時訂閱；Google 約每 12–24 小時重新整理一次。",
+        "signed_out_hint": "登入即可取得會跟隨課表變更的連結。",
+        "reset_link": "重設連結",
+        "resetting_link": "正在重設連結…",
+        "reset_hint": "重設後，舊訂閱將停止更新。",
+        "reset_error": "無法重設行事曆連結，請再試一次。",
+        "live_feed_error": "即時連結暫時無法使用；此連結不會跟隨課表變更。",
+        "live_feed_loading": "正在載入即時訂閱…",
+        "retry_live_feed": "再試一次",
+        "reset_confirm_title": "要重設行事曆連結嗎？",
+        "reset_confirm_description": "所有裝置上的現有訂閱都會停止更新。",
+        "reset_confirm_cancel": "取消",
+        "reset_confirm_action": "重設連結"
       }
+    },
+    "ShareTimetableDialog": {
+      "live": "即時同步",
+      "snapshot": "快照",
+      "public": "公開",
+      "show_qr": "顯示 QR 碼",
+      "hide_qr": "隱藏 QR 碼",
+      "delete": "刪除",
+      "note_placeholder": "例如：「不需點名」",
+      "save": "儲存",
+      "error": "錯誤",
+      "group_created": "群組已建立——請分享下方連結",
+      "open_group": "開啟群組",
+      "create_another": "再建立一個",
+      "group_name": "群組名稱",
+      "group_name_placeholder": "例如：資工好友 113-2",
+      "semester": "學期",
+      "nickname": "你的暱稱",
+      "nickname_placeholder": "顯示名稱",
+      "group_timetable_hint": "系統會自動連結 {semester} 的課表。",
+      "create_group": "建立群組",
+      "share_link_created": "分享連結已建立！",
+      "share_id": "分享 ID：{id}",
+      "share_link_deleted": "分享連結已刪除",
+      "share_timetable": "分享課表",
+      "sign_in_to_share": "登入後即可分享課表。",
+      "no_semesters_selected": "尚未選擇學期",
+      "courses_count": "{count} 門課",
+      "semesters_count": "{count} 個學期",
+      "selected_semester_summary": "{semester} · {count} 門課",
+      "selected_semesters_summary": "{semesterCount} 個學期 · {courseCount} 門課",
+      "create_link": "建立連結",
+      "my_links": "我的連結",
+      "groups": "群組",
+      "name_optional": "名稱（選填）",
+      "timetable_placeholder": "{semester} 課表",
+      "semesters": "學期",
+      "live_sync": "即時同步",
+      "live_sync_description": "查看者永遠會看到你最新的課程",
+      "public_gallery": "公開展示",
+      "public_gallery_description": "會出現在社群課表瀏覽器中",
+      "anonymous": "匿名",
+      "anonymous_description": "對查看者隱藏你的身分",
+      "course_notes": "課程備註",
+      "course_notes_description": "新增所有查看你課表的人都能看見的備註。",
+      "grades_context": "成績與難度（選填）",
+      "grades_context_description": "幫助學弟妹了解這個學期。選填。",
+      "grade_placeholder": "成績（A+、A⋯）",
+      "difficulty_placeholder": "難度 1–5",
+      "attendance_placeholder": "點名方式",
+      "generating": "產生中⋯",
+      "generate_share_link": "產生分享連結",
+      "select_semester_hint": "至少選擇一個學期",
+      "add_courses_hint": "請先新增課程",
+      "no_links": "尚無分享連結。請在「建立連結」分頁建立。"
     },
     "DateContributeForm": {
       "title": "貢獻行事曆",
@@ -906,14 +1979,19 @@
       "sign_in_required": "請登入以貢獻課程日期"
     },
     "ShortNameContributeForm": {
-      "title": "提供課程簡稱",
-      "description": "提供課程簡稱，讓大家更容易辨識課程。",
+      "title": "編輯課程簡稱",
+      "description": "使用大家熟悉的簡稱。",
       "dont_abuse": "請勿濫用系統。",
       "accurate_relevant": "請只填寫準確且相關的資訊。",
-      "privacy": "送出的內容會包含學號，並公開顯示。",
+      "privacy": "簡稱會公開顯示，管理員可查看編輯者。",
       "placeholder": "課程簡稱",
       "cancel": "取消",
-      "submit": "送出"
+      "submit": "儲存",
+      "short_name": "課程簡稱",
+      "add": "新增課程簡稱",
+      "no_short_name": "尚無簡稱",
+      "edit": "編輯",
+      "save_failed": "無法儲存簡稱，請再試一次。"
     },
     "ShareCourseButton": {
       "share_prefix": "分享：",
@@ -937,6 +2015,17 @@
     "no_phone": "無",
     "area_placeholder": "選擇地區",
     "area_all": "全部",
+    "no_open": "目前沒有營業中的店家",
+    "pick_for_me": "隨便吃",
+    "pick_summary": "從 {count} 家營業中的店抽出",
+    "pick_again": "再抽一次",
+    "pick_hide": "不要這家",
+    "pick_close": "關閉隨便吃",
+    "pick_include_snacks": "包含便利商店與飲料店",
+    "pick_reset_hidden": "重設排除 ({count})",
+    "pick_no_open": "現在沒有營業中的店",
+    "pick_no_open_area": "{area}：現在沒有營業中的店",
+    "separator": "・",
     "load_error": "無法載入店家資料。",
     "view_on_map": "在地圖中查看",
     "map_unavailable": "校園地圖尚未涵蓋此地點"
@@ -954,6 +2043,14 @@
     "dashboard": {
       "title": "個人化儀表板",
       "description": "查看你的課程、作業與考試。"
+    },
+    "demo": {
+      "date_today": "5 月 7 日 星期三",
+      "date_tomorrow": "5 月 8 日",
+      "course_programming": "程式設計",
+      "course_linear_algebra": "線性代數",
+      "course_data_structures": "資料結構",
+      "course_computer_networks": "電腦網路"
     },
     "bus": {
       "title": "校車路線",
@@ -1040,6 +2137,7 @@
     "sign_in": "登入",
     "predicted_term_gpa": "預估本學期 GPA",
     "projected_cumulative_gpa": "預估累計 GPA",
+    "widget_empty": "尚無 GPA 資料。",
     "credits_counted": "計算學分",
     "current_gpa": "起始累計 GPA",
     "completed_credits": "歷史前學分",
@@ -1222,13 +2320,19 @@
     "no_results": "找不到結果。",
     "try_again": "再試一次",
     "load_error": "資料載入失敗。",
+    "not_available": "—",
     "submit": "送出",
     "save": "儲存",
     "error": "錯誤",
     "coming_soon": "即將推出",
     "share": "分享",
     "testing": "測試中",
-    "redirecting": "正在重新導向…"
+    "redirecting": "正在重新導向…",
+    "drag_to_reorder": "拖曳以重新排序",
+    "remove_widget": "移除小工具",
+    "not_found_title": "找不到頁面 | NTHUMods",
+    "not_found_description": "您要尋找的頁面不存在或已被移除。",
+    "not_found_heading": "找不到頁面"
   },
   "auth": {
     "timeout_title": "驗證逾時",
@@ -1266,6 +2370,10 @@
     "privacy_policy": "隱私權政策",
     "proxy_login": "代理登入",
     "design_system": "設計系統",
+    "github": "開啟 GitHub 儲存庫",
+    "email": "寄信給 NTHUMods",
+    "instagram": "開啟 Instagram 個人檔案",
+    "facebook": "開啟 Facebook 粉絲專頁",
     "copyright": "版權所有。",
     "disclaimer": "NTHUMods 與國立清華大學沒有隸屬關係。不過我的畢業仰賴他們，所以不用擔心。"
   },
@@ -1302,6 +2410,65 @@
     "how_to_contribute": {
       "title": "如何貢獻",
       "description": "NTHUMods 是一個 100% 由學生主導的開放原始碼專案。我們依靠貢獻者和清華大學社群的支援，讓這個平台持續發展。每一個貢獻，無論多小，都能為數以千計的學生生活帶來真正的改變！"
+    },
+    "course_statistics": {
+      "title": "分享課程統計",
+      "description": "分享學校的課程平均值與標準差表。內容不包含任何你的資料。",
+      "school_url": "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/",
+      "school_name": "NTHU CCXP",
+      "copied": "已複製",
+      "detected": "已偵測到 ACIXSTORE 值：{value}",
+      "open_guide": "瞭解如何分享課程統計",
+      "open_school": "開啟校務系統",
+      "step_indicator": "導覽步驟",
+      "step_label": "前往第 {step} 步",
+      "back": "上一步",
+      "next": "下一步",
+      "retry": "重試剩餘學期",
+      "finish": "完成",
+      "steps": {
+        "open_school": {
+          "title": "開啟校務系統",
+          "description": "前往校務系統，使用學生帳號登入。"
+        },
+        "find_code": {
+          "title": "找出 ACIXSTORE 代碼",
+          "description": "登入後，查看瀏覽器的網址列。",
+          "caption": "只複製 ACIXSTORE= 後、下一個 & 前的值。"
+        },
+        "paste": {
+          "title": "貼上代碼",
+          "description": "貼上代碼、完整網址列網址，或 ACIXSTORE= 片段。"
+        },
+        "result": {
+          "title": "貢獻結果",
+          "description": "查看下方每個學期的結果。"
+        }
+      },
+      "session_label": "ACIXSTORE 值",
+      "privacy": "這個值只會使用一次，不會儲存。",
+      "submit": "分享課程統計",
+      "loading": "正在分享課程統計…",
+      "progress": "正在分享第 {completed}／{total} 個學期…",
+      "result": "已儲存 {courses} 門課程、涵蓋 {semesters} 個學期。",
+      "already_up_to_date": "課程統計已是最新，共 {count} 個學期。",
+      "no_data": "這些學期沒有課程統計資料。",
+      "no_data_count": "共有 {count} 個學期沒有課程統計資料。",
+      "semester_status": {
+        "saved": "已儲存",
+        "already_up_to_date": "已是最新",
+        "no_data": "沒有資料"
+      },
+      "errors": {
+        "invalid_session": "ACIXSTORE 值格式不正確。",
+        "session_expired": "CCXP 工作階段已過期，請複製新的 ACIXSTORE 值再試一次。",
+        "school_unreachable": "目前無法連線至學校系統，請稍後再試。",
+        "school_response_invalid": "學校系統回傳了無法辨識的頁面。",
+        "invalid_semester": "學校系統不接受這個學期。",
+        "storage_error": "課程統計無法儲存，請稍後再試。",
+        "rate_limited": "目前有太多貢獻正在處理，請稍後重試剩餘學期。",
+        "unknown": "課程統計無法分享，請稍後再試。"
+      }
     },
     "financial_support": {
       "title": "財務支援",
@@ -1840,7 +3007,7 @@
   },
   "next_steps": {
     "title": "終止 NTHUMods 代理登入校務系統服務",
-    "salutation": "",
+    "salutation": "NTHUMods 社群您好：",
     "sections": [
       {
         "title": "發生了什麼",
@@ -1924,7 +3091,7 @@
         "items": []
       }
     ],
-    "translation_note": ""
+    "translation_note": "本文由中文版翻譯而成，如有任何差異，請以中文版為準。"
   },
   "proxy_login": {
     "title": "NTHUMods 代理登入說明",
@@ -1992,7 +3159,7 @@
         },
         {
           "title": "基本密碼處理流程",
-          "description": ""
+          "description": "密碼處理流程遵循標準的安全做法。"
         }
       ],
       "separator": "：",
@@ -2032,6 +3199,9 @@
     "or_our": "或我們的",
     "github_repository": "GitHub 儲存庫",
     "github_link": "這裡",
+    "personal_link": "開啟個人網站",
+    "github_profile": "開啟 GitHub 個人檔案",
+    "linkedin_profile": "開啟 LinkedIn 個人檔案",
     "recruitment_intro": "想一起讓 NTHUMods 變得更好嗎？",
     "recruitment_link": "查看目前招募職缺",
     "core_team": "核心團隊",
@@ -2120,12 +3290,69 @@
     "description": "NTHUMods 最新版本與更新內容。",
     "release": "版本",
     "whats_new": "最新消息",
+    "new": "新增",
     "dismiss": "關閉",
     "view_all": "查看所有更新",
+    "actions": {
+      "bus": "查看市區公車",
+      "modules": "查看課程模組",
+      "prerequisites": "查看先修課程",
+      "search": "開啟課程搜尋",
+      "timetable": "開啟課表",
+      "usage": "查看使用量預測",
+      "youbike": "查看 YouBike"
+    },
+    "previous": "上一步",
+    "next": "下一步",
+    "finish": "完成",
     "types": {
       "feature": "新功能",
       "improvement": "改進",
       "fix": "修正"
+    },
+    "preview": {
+      "bus": {
+        "line_83": "83號公車",
+        "line_blue": "藍線",
+        "campus_line": "紅線",
+        "campus_destination": "往台積館",
+        "destination_83": "北校門",
+        "destination_blue": "竹中",
+        "countdown_83": "1 小時 21 分"
+      },
+      "search": {
+        "loading": "載入中",
+        "loaded": "已載入",
+        "loading_state": "載入索引時",
+        "offline_state": "離線也能搜尋"
+      },
+      "smaller": {
+        "items": {
+          "course_header": "課程詳細頁標題間距更整齊",
+          "usage_forecast": "健身房與圖書館新增使用量預測"
+        }
+      }
     }
+  },
+  "youbike": {
+    "title": "YouBike 2.0",
+    "tabs": {
+      "all": "全部",
+      "main": "校本部",
+      "nanda": "南大校區",
+      "mine": "常用站點"
+    },
+    "regular_bikes": "一般車",
+    "available_bikes": "可用車輛",
+    "ebikes": "電輔車",
+    "empty_docks": "可還空位",
+    "out_of_service": "暫停營運",
+    "no_stations": "找不到相關站點",
+    "no_my_stations": "尚未設定常用站點",
+    "pin": "加入常用",
+    "unpin": "取消常用",
+    "last_updated": "最後更新",
+    "search_placeholder": "搜尋站點名稱或路名...",
+    "open_in_google_maps": "在 Google 地圖中查看"
   }
 }

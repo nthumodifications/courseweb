@@ -1,7 +1,6 @@
 import { useState, useRef, KeyboardEvent } from "react";
 import { useChatContext } from "./ChatProvider";
-import { Button } from "@courseweb/ui";
-import { Textarea } from "@courseweb/ui";
+import { Button, Textarea } from "@courseweb/ui";
 import { Send, Square } from "lucide-react";
 import useDictionary from "@/dictionaries/useDictionary";
 
@@ -22,7 +21,7 @@ export function ChatInput() {
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit();
+      void handleSubmit();
     }
   };
 
@@ -41,11 +40,21 @@ export function ChatInput() {
         />
 
         {isLoading ? (
-          <Button variant="destructive" size="icon" onClick={cancel}>
+          <Button
+            variant="destructive"
+            size="icon"
+            aria-label={dict.a11y.cancel}
+            onClick={cancel}
+          >
             <Square className="w-4 h-4" />
           </Button>
         ) : (
-          <Button size="icon" onClick={handleSubmit} disabled={!input.trim()}>
+          <Button
+            size="icon"
+            aria-label={dict.a11y.send}
+            onClick={handleSubmit}
+            disabled={!input.trim()}
+          >
             <Send className="w-4 h-4" />
           </Button>
         )}

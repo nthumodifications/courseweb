@@ -16,6 +16,8 @@ import {
   PlannerDataDocType,
   SemesterDocType,
 } from "./rxdb";
+import { normalizePlannerDataDocuments } from "./planner-response";
+import { ensurePlannerResponseOk } from "./planner-replication-contract";
 import client from "@/config/api";
 
 // Create context with more detailed initialization state
@@ -42,17 +44,6 @@ const hasPlannerScope = (auth: ReturnType<typeof useAuth>): boolean => {
   if (!auth.isAuthenticated || !auth.user) return false;
   const scopes = auth.user.scope?.split(" ") || [];
   return scopes.includes("planner");
-};
-
-const ensurePlannerResponseOk = async (
-  response: Response,
-  operation: string,
-) => {
-  if (response.ok) return;
-  const details = await response.text().catch(() => "");
-  throw new Error(
-    `${operation} failed with status ${response.status}${details ? `: ${details}` : ""}`,
-  );
 };
 
 // Provider component for setting up replication
@@ -346,8 +337,7 @@ export const PlannerReplicationProvider: FC<PropsWithChildren> = ({
           const data = await response.json();
 
           return {
-            documents:
-              data.documents as unknown as WithDeleted<PlannerDataDocType>[],
+            documents: normalizePlannerDataDocuments(data.documents),
             checkpoint: data.checkpoint,
           };
         },

@@ -3,6 +3,7 @@ import {
   Plus,
   EllipsisVertical,
   Share2,
+  Calendar,
   Globe,
   Users,
   ChevronRight,
@@ -13,12 +14,21 @@ import {
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { useNavigate, useParams } from "react-router-dom";
 import useDictionary from "@/dictionaries/useDictionary";
-import { Button } from "@courseweb/ui";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogTitle,
   DialogTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@courseweb/ui";
 import {
   DownloadTimetableDialogDynamic,
@@ -26,24 +36,23 @@ import {
   CourseSearchContainerDynamic,
   TimetableCourseList,
 } from "./TimetableCourseList";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@courseweb/ui";
+import CalendarSubscriptionLinks from "./CalendarSubscriptionLinks";
 import OpenCollectiveSponsorBanner from "../Sponsorship/OpenCollectiveSponsorBanner";
 import { useAuth } from "react-oidc-context";
 import { useQuery } from "@tanstack/react-query";
 import { useTimetableShare } from "@/hooks/useTimetableShare";
 import { toPrettySemester } from "@/helpers/semester";
-import { Popover, PopoverContent, PopoverTrigger } from "@courseweb/ui";
 import Compact from "@uiw/react-color-compact";
 import { useMemo } from "react";
 import { TimetableCustomItemDrawer } from "./TimetableItemDrawer";
 import { CustomTimetableItem } from "@/types/timetable";
+import {
+  canSortTimetableCourses,
+  reorderStoredCourseIdsByCredits,
+} from "@/helpers/timetable";
+import { groupColorsByDepartment } from "@/helpers/timetableColors";
+import { filterHiddenCourseIds } from "@/helpers/timetableVisibility";
+import { toWebcalCalendarFeedUrl } from "@/lib/calendar-subscription";
 
 const createEmptyCustomItem = (color: string): CustomTimetableItem => ({
   // crypto.randomUUID rather than Math.random: the project already moved its
@@ -61,7 +70,6 @@ const TimetableSidebar = ({
 }: {
   vertical: boolean;
   setVertical: (v: boolean) => void;
-  hideSettings?: boolean;
 }) => {
   const dict = useDictionary();
 
@@ -70,7 +78,6 @@ const TimetableSidebar = ({
     getSemesterCourses,
     courses,
     setCourses,
-    colorMap,
     setColorMap,
     currentColors,
     semesterCustomItems,
@@ -78,6 +85,10 @@ const TimetableSidebar = ({
     updateCustomItem,
     deleteCustomItem,
     setCustomItemColor,
+    isLoading,
+    isFetchingCourses,
+    error,
+    preferences,
   } = useUserTimetable();
 
   const emptyCustomItem = useMemo(
@@ -101,35 +112,32 @@ const TimetableSidebar = ({
   });
 
   const apiBase = import.meta.env.VITE_COURSEWEB_API_URL;
-  const icsQuery = `semester=${semester}&semester_${semester}=${(courses[semester] ?? []).map((id) => encodeURI(id)).join(",")}`;
+  const visibleCourseIds = filterHiddenCourseIds(
+    courses[semester] ?? [],
+    preferences.hiddenCourses,
+  );
+  const icsQuery = `semester=${semester}&semester_${semester}=${visibleCourseIds.map((id) => encodeURI(id)).join(",")}`;
   const icsfileLink = `${apiBase}/timetable/calendar.ics?${icsQuery}`;
+  const webcalLink = toWebcalCalendarFeedUrl(icsfileLink);
 
   const handleGroupByDepartment = (semester: string) => {
     const semesterCourses = getSemesterCourses(semester);
-    const newColorMap = { ...colorMap };
-    const departments = semesterCourses.reduce((acc, course) => {
-      if (!acc.includes(course.department)) acc.push(course.department);
-      return acc;
-    }, [] as string[]);
-    for (let i = 0; i < departments.length; i++) {
-      const color = currentColors[i % currentColors.length];
-      semesterCourses
-        .filter((course) => course.department === departments[i])
-        .forEach((course) => {
-          newColorMap[course.raw_id] = color;
-        });
-    }
-    setColorMap(newColorMap);
+    setColorMap((previousColorMap) =>
+      groupColorsByDepartment(previousColorMap, semesterCourses, currentColors),
+    );
   };
 
   const sortByCredits = (semester: string) => {
-    const semesterCourses = getSemesterCourses(semester);
-    const sortedCourses = [...semesterCourses].sort(
-      (a, b) => b.credits - a.credits,
-    );
-    setCourses({
-      ...courses,
-      [semester]: sortedCourses.map((course) => course.raw_id),
+    if (!canSortTimetableCourses(isLoading || isFetchingCourses, error)) return;
+    setCourses((currentCourses) => {
+      const sortedCourseIds = reorderStoredCourseIdsByCredits(
+        currentCourses[semester] ?? [],
+        getSemesterCourses(semester),
+      );
+      return {
+        ...currentCourses,
+        [semester]: sortedCourseIds,
+      };
     });
   };
 
@@ -138,9 +146,6 @@ const TimetableSidebar = ({
       {/* Primary actions */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <Dialog>
-          <DialogTitle className="hidden">
-            {dict.course.item.add_to_semester}
-          </DialogTitle>
           <DialogTrigger asChild>
             <Button variant="outline" className="w-full">
               <Plus className="w-4 h-4 mr-2" />
@@ -148,6 +153,9 @@ const TimetableSidebar = ({
             </Button>
           </DialogTrigger>
           <DialogContent className="p-0 h-[100dvh] max-w-screen w-screen gap-0 px-2 pt-6 md:p-8">
+            <DialogTitle className="sr-only">
+              {dict.course.item.add_to_semester}
+            </DialogTitle>
             <CourseSearchContainerDynamic />
           </DialogContent>
         </Dialog>
@@ -164,7 +172,7 @@ const TimetableSidebar = ({
 
       {semesterCustomItems.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide px-1">
+          <span className="text-xs font-medium text-muted-foreground tracking-wide px-1">
             {dict.timetable.custom_items.title}
           </span>
           {semesterCustomItems.map((item) => (
@@ -182,7 +190,10 @@ const TimetableSidebar = ({
                     />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent className="p-0 w-auto">
+                <PopoverContent
+                  className="p-0 w-auto"
+                  aria-label={dict.timetable.custom_items.color_label}
+                >
                   <Compact
                     color={item.color}
                     onChange={(color) => setCustomItemColor(item.id, color.hex)}
@@ -229,7 +240,7 @@ const TimetableSidebar = ({
       {isAuthenticated && (
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <span className="text-xs font-medium text-muted-foreground tracking-wide">
               {dict.timetable.sidebar.groups}
             </span>
             <ShareTimetableDialogDynamic initialTab="groups">
@@ -285,6 +296,11 @@ const TimetableSidebar = ({
           variant="ghost"
           size="icon"
           className="h-8 w-8"
+          aria-label={
+            vertical
+              ? dict.timetable.actions.horizontal_view
+              : dict.timetable.actions.vertical_view
+          }
           title={
             vertical
               ? dict.timetable.actions.horizontal_view
@@ -300,17 +316,46 @@ const TimetableSidebar = ({
             variant="ghost"
             size="icon"
             className="h-8 w-8"
+            aria-label={dict.timetable.sidebar.download_export}
             title={dict.timetable.sidebar.download_export}
           >
             <Download className="w-4 h-4" />
           </Button>
         </DownloadTimetableDialogDynamic>
 
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label={dict.timetable.sidebar.subscribe_calendar}
+              title={dict.timetable.sidebar.subscribe_calendar}
+            >
+              <Calendar className="w-4 h-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            aria-label={dict.timetable.sidebar.subscribe_calendar}
+          >
+            <div className="flex flex-col gap-4">
+              <p className="text-sm font-medium">
+                {dict.timetable.sidebar.subscribe_calendar}
+              </p>
+              <div className="flex flex-col space-y-2">
+                <CalendarSubscriptionLinks feedUrl={webcalLink} />
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
+
         <ShareTimetableDialogDynamic>
           <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8"
+            aria-label={dict.timetable.sidebar.share_timetable}
             title={dict.timetable.sidebar.share_timetable}
           >
             <Share2 className="w-4 h-4" />
@@ -319,7 +364,12 @@ const TimetableSidebar = ({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label={dict.timetable.sidebar.customizations}
+            >
               <EllipsisVertical className="w-4 h-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -331,7 +381,12 @@ const TimetableSidebar = ({
             <DropdownMenuItem onClick={() => handleGroupByDepartment(semester)}>
               {dict.timetable.actions.group_dept}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => sortByCredits(semester)}>
+            <DropdownMenuItem
+              disabled={
+                !canSortTimetableCourses(isLoading || isFetchingCourses, error)
+              }
+              onClick={() => sortByCredits(semester)}
+            >
               {dict.timetable.actions.sort_by_credits}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -341,6 +396,7 @@ const TimetableSidebar = ({
           type="button"
           onClick={() => navigate(`/${lang}/timetable/community`)}
           className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          aria-label={dict.timetable.sidebar.community}
         >
           <Globe className="w-3 h-3" />
           {dict.timetable.sidebar.community}

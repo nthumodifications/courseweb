@@ -8,28 +8,27 @@ import {
   Rows2,
 } from "lucide-react";
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@courseweb/ui";
-import { Button } from "@courseweb/ui";
+import { Button, Tabs, TabsList, TabsTrigger, toast } from "@courseweb/ui";
+import { useSearchParams } from "react-router-dom";
 
-import { CalendarEvent, TimetableSyncRequest } from "./calendar.types";
+import {
+  CalendarEvent,
+  CalendarEventInternal,
+  TimetableSyncRequest,
+} from "./calendar.types";
 import { useCalendar } from "./calendar_hook";
 import { AddEventButton } from "./AddEventButton";
 import {
   addTaipeiDays,
   addTaipeiMonths,
+  fromTaipeiDateKey,
+  getTaipeiDateKey,
   getTaipeiMonthForDisplay,
   getTaipeiWeek,
 } from "@/helpers/dates";
 import { CalendarDateSelector } from "@/components/Calendar/CalendarDateSelector";
 import { CalendarWeekContainer } from "./CalendarWeekContainer";
 import { CalendarMonthContainer } from "./CalendarMonthContainer";
-import { Tabs, TabsList, TabsTrigger } from "@courseweb/ui";
 import { timetableToCalendarEvent } from "./timetableToCalendarEvent";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { createTimetableFromCourses } from "@/helpers/timetable";
@@ -40,18 +39,26 @@ import { useSwipeable } from "react-swipeable";
 import { useRxCollection } from "rxdb-hooks";
 import { TimetableSyncDocType } from "@/config/rxdb";
 import CalendarTimetableSyncDialog from "./CalendarTimetableSyncDialog";
-import { toast } from "@courseweb/ui";
 import { toPrettySemester } from "@/helpers/semester";
+import { semesterInfo } from "@courseweb/shared";
 import { useHeaderPortal } from "@/components/Portal/HeaderPortal";
 import UpcomingEvents from "./UpcomingEvents";
-import { useIsMobile } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
 import type { OverlayEntry } from "./OthersTimetablePanel";
-import { CalendarEventInternal } from "./calendar.types";
 import {
   getTimetableSyncSemesters,
   reconcileTimetableEvents,
 } from "./timetableReconcile";
+import { filterHiddenCourses } from "@/helpers/timetableVisibility";
+import {
+  getCalendarDeepLinkRequest,
+  getCalendarTransition,
+  isCalendarNavigationNoop,
+  parseCalendarDeepLink,
+  shouldResetCalendarToOrigin,
+  type CalendarDisplayMode,
+} from "./deep-link";
+import { hasDeepLinkRequestChanged } from "@/lib/deep-links/deep-link";
 
 type TimetableSyncPrompt = TimetableSyncRequest & {
   deletionCount: number;
@@ -74,11 +81,13 @@ const CalendarError = ({
 };
 
 const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepLink = parseCalendarDeepLink(searchParams);
   const [displayDates, setDisplayDates] = useState<Date[]>(
     getTaipeiWeek(new Date()),
   );
-  const [displayMode, setDisplayMode] = useState<"week" | "month" | "upcoming">(
-    "week",
+  const [displayMode, setDisplayMode] = useState<CalendarDisplayMode>(
+    deepLink.view ?? "week",
   );
   const {
     addEvent,
@@ -93,20 +102,35 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     courses,
     colorMap,
     getSemesterCourses,
+    preferences,
     error: coursesError,
     isLoading: coursesLoading,
     timetableDataReady,
   } = useUserTimetable();
   const { language } = useSettings();
-  const isMobile = useIsMobile();
   const dict = useDictionary();
 
   // Get the portal functions
   const { setPortalContent, clearPortalContent } = useHeaderPortal();
 
+  const updateCalendarUrl = useCallback(
+    (date: Date, mode: CalendarDisplayMode) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.set("date", getTaipeiDateKey(date));
+          next.set("view", mode);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   const setDate = useCallback(
-    (date: Date) => {
-      switch (displayMode) {
+    (date: Date, mode: CalendarDisplayMode = displayMode, syncUrl = true) => {
+      switch (mode) {
         case "week":
           setDisplayDates(getTaipeiWeek(date));
           break;
@@ -114,8 +138,9 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
           setDisplayDates(getTaipeiMonthForDisplay(date));
           break;
       }
+      if (syncUrl) updateCalendarUrl(date, mode);
     },
-    [displayMode],
+    [displayMode, updateCalendarUrl],
   );
 
   // When component mounts or displayDates change, update the header content
@@ -205,76 +230,107 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
 
   //week movers
   const moveBackward = () => {
+    if (isCalendarNavigationNoop(displayMode)) return;
+
+    let nextDates = displayDates;
     switch (displayMode) {
       case "week":
-        setDisplayDates(
-          getTaipeiWeek(
-            addTaipeiDays(
-              displayDates[Math.floor(displayDates.length / 2)],
-              -7,
-            ),
-          ),
+        nextDates = getTaipeiWeek(
+          addTaipeiDays(displayDates[Math.floor(displayDates.length / 2)], -7),
         );
         break;
-      case "month":
+      case "month": {
         // get month of current center date
         const month = displayDates[Math.floor(displayDates.length / 2)];
         // subtract 1 month from the month
-        setDisplayDates(getTaipeiMonthForDisplay(addTaipeiMonths(month, -1)));
+        nextDates = getTaipeiMonthForDisplay(addTaipeiMonths(month, -1));
         break;
+      }
     }
+    setDisplayDates(nextDates);
+    updateCalendarUrl(nextDates[Math.floor(nextDates.length / 2)], displayMode);
   };
 
   const moveForward = () => {
+    if (isCalendarNavigationNoop(displayMode)) return;
+
+    let nextDates = displayDates;
     switch (displayMode) {
       case "week":
-        setDisplayDates(
-          getTaipeiWeek(
-            addTaipeiDays(displayDates[Math.floor(displayDates.length / 2)], 7),
-          ),
+        nextDates = getTaipeiWeek(
+          addTaipeiDays(displayDates[Math.floor(displayDates.length / 2)], 7),
         );
         break;
-      case "month":
+      case "month": {
         // get month of current center date
         const month = displayDates[Math.floor(displayDates.length / 2)];
         // add 1 month from the month
-        setDisplayDates(getTaipeiMonthForDisplay(addTaipeiMonths(month, 1)));
+        nextDates = getTaipeiMonthForDisplay(addTaipeiMonths(month, 1));
         break;
+      }
     }
+    setDisplayDates(nextDates);
+    updateCalendarUrl(nextDates[Math.floor(nextDates.length / 2)], displayMode);
   };
 
   const backToToday = () => {
+    if (isCalendarNavigationNoop(displayMode)) return;
+
+    let nextDates = displayDates;
     switch (displayMode) {
       case "week":
-        setDisplayDates(getTaipeiWeek(new Date()));
+        nextDates = getTaipeiWeek(new Date());
         break;
       case "month":
-        setDisplayDates(getTaipeiMonthForDisplay(new Date()));
+        nextDates = getTaipeiMonthForDisplay(new Date());
         break;
+    }
+    setDisplayDates(nextDates);
+    updateCalendarUrl(nextDates[Math.floor(nextDates.length / 2)], displayMode);
+  };
+
+  const handleSwitchMode = (
+    mode: CalendarDisplayMode,
+    anchorDate?: Date,
+    syncUrl = true,
+  ) => {
+    const transition = getCalendarTransition(mode, anchorDate, displayDates);
+    setDisplayMode(mode);
+    setDisplayDates(transition.displayDates);
+    if (syncUrl) {
+      updateCalendarUrl(transition.urlDate, mode);
     }
   };
 
-  const handleSwitchMode = (mode: "week" | "month" | "upcoming") => {
-    setDisplayMode(mode);
-    switch (mode) {
-      case "week":
-        setDisplayDates(getTaipeiWeek(displayDates[0]));
-        break;
-      case "month":
-        setDisplayDates(getTaipeiMonthForDisplay(displayDates[0]));
-        break;
-      case "upcoming":
-        break;
+  const lastAppliedDeepLink = useRef<string | null>(null);
+  useEffect(() => {
+    const request = getCalendarDeepLinkRequest(deepLink);
+    const previousRequest = lastAppliedDeepLink.current;
+    if (!hasDeepLinkRequestChanged(lastAppliedDeepLink.current, request)) {
+      return;
     }
-  };
+    lastAppliedDeepLink.current = request;
+    if (!deepLink.date && !deepLink.view) {
+      if (shouldResetCalendarToOrigin(previousRequest, request)) {
+        setDisplayMode("week");
+        setDisplayDates(getTaipeiWeek(new Date()));
+      }
+      return;
+    }
+
+    handleSwitchMode(
+      deepLink.view ?? displayMode,
+      deepLink.date ? fromTaipeiDateKey(deepLink.date) : undefined,
+      false,
+    );
+  }, [deepLink.date, deepLink.view, displayMode]);
 
   const handleAddEvent = (data: CalendarEvent) => {
     addEvent(data);
   };
 
   const handleOnViewChange = (view: "week" | "month", date: Date) => {
-    setDate(date);
-    handleSwitchMode(view);
+    handleSwitchMode(view, date);
   };
 
   //listen to keypress events
@@ -330,7 +386,10 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
 
   const getCurrentTimetable = (semester: string) =>
     createTimetableFromCourses(
-      getSemesterCourses(semester) as MinimalCourse[],
+      filterHiddenCourses(
+        getSemesterCourses(semester),
+        preferences.hiddenCourses,
+      ) as MinimalCourse[],
       colorMap,
     );
 
@@ -353,11 +412,15 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     });
   };
 
+  /**
+   * Without semester dates the generator yields no events, which would read as
+   * "every course was removed" and offer to delete the whole timetable.
+   */
+  const canGenerateSemester = (semester: string, slotCount: number) =>
+    slotCount === 0 || semesterInfo.some((row) => row.id === semester);
+
   const persistedEventsForSemester = (semester: string) =>
-    events.filter(
-      (event) =>
-        event.courseId != null && event.courseId.slice(0, 5) === semester,
-    );
+    events.filter((event) => event.courseId?.slice(0, 5) === semester);
 
   const syncTimetable = async () => {
     if (
@@ -381,6 +444,7 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
 
     for (const semester of semesters) {
       const currentCourses = getCurrentTimetable(semester);
+      if (!canGenerateSemester(semester, currentCourses.length)) continue;
       const diff = reconcileTimetableEvents({
         generated: timetableToCalendarEvent(currentCourses, language),
         persisted: persistedEventsForSemester(semester),
@@ -411,7 +475,7 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
       !coursesError &&
       !applyingSyncRef.current
     ) {
-      syncTimetable();
+      void syncTimetable();
     }
   }, [
     courses,
@@ -438,6 +502,7 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     }
 
     const currentCourses = getCurrentTimetable(request.semester);
+    if (!canGenerateSemester(request.semester, currentCourses.length)) return;
     const currentEvents = timetableToCalendarEvent(currentCourses, language);
     const diff = reconcileTimetableEvents({
       generated: currentEvents,

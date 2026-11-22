@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { X } from "lucide-react";
-import { Input } from "@courseweb/ui";
-import { cn } from "@courseweb/ui";
-import { Badge } from "@courseweb/ui";
-import { Popover, PopoverContent, PopoverTrigger } from "@courseweb/ui";
+import {
+  Badge,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  cn,
+} from "@courseweb/ui";
 import useCustomRefinementList from "@/app/[lang]/(mods-pages)/courses/useCustomRefinementList";
 import useCustomMenu from "@/app/[lang]/(mods-pages)/courses/useCustomMenu";
-import { lastSemester } from "@courseweb/shared";
 import { getFormattedClassCode } from "@/helpers/courses";
 import useDictionary from "@/dictionaries/useDictionary";
+import { activateOnKey } from "@/lib/activate-on-key";
+import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import { popoverScrollInDialogProps } from "./popoverScrollInDialog";
 
 type ExpandableClassFilterProps = {
   limit?: number;
@@ -20,6 +26,7 @@ const ExpandableClassFilter = ({
   placeholder,
 }: ExpandableClassFilterProps) => {
   const dict = useDictionary();
+  const defaultSemester = useDefaultSemesterId();
   const [isOpen, setIsOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
 
@@ -35,8 +42,8 @@ const ExpandableClassFilter = ({
 
   const selectedSemester = useMemo(
     () =>
-      semesterItems.find((item) => item.isRefined)?.value ?? lastSemester.id,
-    [semesterItems],
+      semesterItems.find((item) => item.isRefined)?.value ?? defaultSemester,
+    [defaultSemester, semesterItems],
   );
 
   // Track selected items
@@ -91,26 +98,27 @@ const ExpandableClassFilter = ({
       <PopoverTrigger asChild>
         <button
           type="button"
+          aria-expanded={isOpen}
           className={cn(
             "flex items-center border rounded-md px-3 py-2 min-h-11 cursor-text w-full text-left",
             isOpen ? "ring-2 ring-primary" : "hover:border-primary/50",
           )}
         >
-          <div className="flex flex-1 flex-wrap gap-1 items-center">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
             {selected.length > 0 ? (
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {selected.map((value) => (
                   <Badge
                     key={value}
                     variant="outline"
-                    className="mr-1 mb-1 whitespace-nowrap"
+                    className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-1"
                   >
                     {getFormattedClassCode(value, selectedSemester, "zh")}
                     <button
                       type="button"
                       aria-label={dict.planner.coursePicker.removeFilter}
                       title={dict.planner.coursePicker.removeFilter}
-                      className="ml-0.5 -mr-1 flex-shrink-0 flex items-center justify-center p-2 -m-1"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         refine(value);
@@ -130,6 +138,9 @@ const ExpandableClassFilter = ({
               <Input
                 value={searchValue}
                 onChange={(e) => handleSearch(e.target.value)}
+                aria-label={
+                  placeholder ?? dict.planner.coursePicker.searchForCourses
+                }
                 onClick={(e) => e.stopPropagation()}
                 className="border-none p-0 h-auto focus-visible:ring-0 focus-visible:ring-offset-0"
                 placeholder={
@@ -143,7 +154,7 @@ const ExpandableClassFilter = ({
               type="button"
               aria-label={dict.planner.coursePicker.clearAll}
               title={dict.planner.coursePicker.clearAll}
-              className="ml-2 flex-shrink-0 flex items-center justify-center p-2.5 -m-1.5"
+              className="ml-2 inline-flex h-8 w-8 shrink-0 items-center justify-center"
               onClick={handleClearAll}
             >
               <X className="h-4 w-4 text-muted-foreground" />
@@ -153,6 +164,7 @@ const ExpandableClassFilter = ({
       </PopoverTrigger>
 
       <PopoverContent
+        {...popoverScrollInDialogProps}
         className="w-[var(--radix-popover-trigger-width)] p-1 max-h-60 overflow-y-auto"
         align="start"
       >
@@ -168,6 +180,9 @@ const ExpandableClassFilter = ({
                     : "hover:bg-muted",
                 )}
                 onClick={() => handleItemSelect(item.value)}
+                onKeyDown={activateOnKey(() => handleItemSelect(item.value))}
+                role="button"
+                tabIndex={0}
               >
                 <div className="flex-1">
                   {getFormattedClassCode(item.label, selectedSemester, "zh")}{" "}

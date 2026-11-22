@@ -7,28 +7,53 @@ import { MinimalCourse } from "@/types/courses";
 import { renderTimetableSlot } from "@/helpers/timetable_course";
 import TimetableSidebar from "@/components/Timetable/TimetableSidebar";
 import { useSwipeable } from "react-swipeable";
-import { semesterInfo } from "@courseweb/shared";
+import { useSemesters } from "@/hooks/useSemesters";
 import { useHeaderPortal } from "@/components/Portal/HeaderPortal";
 import { useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { serializeJsonLd } from "@/lib/seo";
 import { useSettings } from "@/hooks/contexts/settings";
 import { timetableEvents } from "@/lib/trackingEvents";
+import { filterHiddenCourses } from "@/helpers/timetableVisibility";
+import useDictionary from "@/dictionaries/useDictionary";
+import { intlLocale } from "@/helpers/contentLanguage";
+import CourseChangeNotice from "./CourseChangeNotice";
 
 const TimetablePage = () => {
+  const semesterInfo = useSemesters();
   const {
     getSemesterCourses,
     getSemesterCustomItems,
     semester,
     setSemester,
     colorMap,
+    preferences,
   } = useUserTimetable();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [vertical, setVertical] = useLocalStorage("timetable_vertical", true);
   const { language } = useSettings();
+  const dict = useDictionary();
   const { setPortalContent, clearPortalContent } = useHeaderPortal();
   const previousSemesterRef = useRef(semester);
+  const semesterCourses = getSemesterCourses(semester);
+
+  useEffect(() => {
+    const requestedSemester = searchParams.get("semester");
+    if (!requestedSemester) return;
+    if (semesterInfo.some((item) => item.id === requestedSemester)) {
+      setSemester(requestedSemester);
+    }
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.delete("semester");
+    setSearchParams(nextSearchParams, { replace: true });
+  }, [searchParams, semesterInfo, setSearchParams, setSemester]);
 
   const timetableData = createTimetableFromCoursesAndCustomItems(
-    getSemesterCourses(semester) as MinimalCourse[],
+    filterHiddenCourses(
+      semesterCourses,
+      preferences.hiddenCourses,
+    ) as MinimalCourse[],
     getSemesterCustomItems(semester),
     colorMap,
   );
@@ -90,8 +115,8 @@ const TimetablePage = () => {
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      name: "NTHUMods 課表系統",
-      url: "https://nthumods.com/zh/timetable",
+      name: dict.timetable.seo.application_name,
+      url: `https://nthumods.com/${language}/timetable`,
       applicationCategory: "EducationalApplication",
       operatingSystem: "Web Browser",
       offers: { "@type": "Offer", price: "0", priceCurrency: "TWD" },
@@ -99,10 +124,10 @@ const TimetablePage = () => {
     {
       "@context": "https://schema.org",
       "@type": "WebPage",
-      name: "課表管理 | NTHUMods",
-      description: "智慧排課系統，輕鬆管理清華大學課程時間表",
+      name: dict.timetable.seo.page_title,
+      description: dict.timetable.seo.page_description,
       url: `https://nthumods.com/${language}/timetable`,
-      inLanguage: language === "en" ? "en-US" : "zh-TW",
+      inLanguage: intlLocale(language),
       isPartOf: { "@type": "WebSite", url: "https://nthumods.com" },
     },
   ];
@@ -111,7 +136,7 @@ const TimetablePage = () => {
     <>
       <Helmet>
         <script type="application/ld+json">
-          {JSON.stringify(timetableJsonLd)}
+          {serializeJsonLd(timetableJsonLd)}
         </script>
       </Helmet>
       <div className="flex flex-col w-full h-full">
@@ -119,6 +144,7 @@ const TimetablePage = () => {
           className={`grid grid-cols-1 md:grid-rows-1 ${!vertical ? "" : "md:grid-cols-[3fr_2fr]"} px-1 py-4 md:p-4 gap-4 md:gap-2`}
         >
           <div className="flex h-full w-full flex-col gap-4" {...handlers}>
+            <CourseChangeNotice courses={semesterCourses} semester={semester} />
             <Timetable
               timetableData={timetableData}
               vertical={vertical}

@@ -5,6 +5,7 @@ import { useAuth } from "react-oidc-context";
 import authClient from "@/config/auth";
 import {
   getSyncedStorageKey,
+  getSyncedStorageNamespace,
   hasSyncedMetadata,
   migrateLegacySyncedData,
   nextUpdatedAt,
@@ -12,6 +13,9 @@ import {
   reconcileSyncedData,
   type MergeData,
   type SyncedData,
+  valuesEqual,
+  saveCourseBackup,
+  writeSyncedStorageBackup,
 } from "./syncedStorage";
 
 const DEVICE_ID_KEY = "nthumods_device_id";
@@ -40,7 +44,17 @@ const useSyncedStorage = <T = unknown,>(
   key: string,
   defaultValue: T,
   mergeData?: MergeData<T>,
-): [T, (newData: T | ((prevData: T) => T)) => void, boolean, boolean] => {
+): [
+  T,
+  (newData: T | ((prevData: T) => T)) => void,
+  boolean,
+  boolean,
+  {
+    uploading: boolean;
+    uploadFailed: boolean;
+    lastSyncedAt: number | null;
+  },
+] => {
   const { user, isAuthenticated } = useAuth();
   const [deviceId] = useState(getDeviceId);
   const userId = user?.profile.sub;
@@ -56,16 +70,23 @@ const useSyncedStorage = <T = unknown,>(
   const [data, setDataState] = useState<SyncedData<T>>(() =>
     normalizeSyncedData<T>(localData, deviceId),
   );
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const authSessionKey = user?.expires_at ?? 0;
   const reconciledUserRef = useRef<string>();
+  const localFallbackSettledRef = useRef<string>();
   const uploadedVersionRef = useRef<string>();
 
   const {
     data: remoteData,
+    dataUpdatedAt,
+    isFetchedAfterMount,
     isFetching: isRemoteFetching,
     isPaused: isRemotePaused,
     isSuccess: isRemoteReadSuccessful,
     isError: isRemoteReadError,
+    isRefetchError: isRemoteRefetchError,
   } = useQuery<SyncedData<T> | null>({
     queryKey: ["kv", userId ?? "anonymous", authSessionKey, key],
     enabled: Boolean(isAuthenticated && userId && user?.access_token),
@@ -137,15 +158,35 @@ const useSyncedStorage = <T = unknown,>(
       const version = `${nextData.updatedAt}:${nextData.deviceId}`;
       if (uploadedVersionRef.current === version) return;
       uploadedVersionRef.current = version;
+      setUploading(true);
+      setUploadFailed(false);
 
-      void postData(nextData, merge).catch((error: unknown) => {
-        if (uploadedVersionRef.current === version) {
+      void postData(nextData, merge)
+        .then(() => {
+          if (uploadedVersionRef.current !== version) return;
+          setUploading(false);
+          setUploadFailed(false);
+          setLastSyncedAt(Date.now());
+        })
+        .catch((error: unknown) => {
+          if (uploadedVersionRef.current !== version) return;
           uploadedVersionRef.current = undefined;
-        }
-        console.error(error);
-      });
+          setUploading(false);
+          setUploadFailed(true);
+          console.error(error);
+        });
     },
     [postData],
+  );
+
+  const persistLocalData = useCallback(
+    (nextData: SyncedData<T>) => {
+      setLocalData(nextData);
+      if (key === "courses") {
+        saveCourseBackup(getSyncedStorageNamespace(userId), nextData.value);
+      }
+    },
+    [key, setLocalData, userId],
   );
 
   useEffect(() => {
@@ -156,8 +197,36 @@ const useSyncedStorage = <T = unknown,>(
     // reconciliation or uploads.
     storageKeyRef.current = storageKey;
     reconciledUserRef.current = undefined;
+    localFallbackSettledRef.current = undefined;
     uploadedVersionRef.current = undefined;
+    setLastSyncedAt(null);
+    setUploading(false);
+    setUploadFailed(false);
   }, [storageKey]);
+
+  useEffect(() => {
+    if (
+      !storageKeyChanged &&
+      isRemoteReadSuccessful &&
+      isFetchedAfterMount &&
+      !isRemoteFetching &&
+      !isRemoteReadError &&
+      !isRemoteRefetchError &&
+      !isRemotePaused
+    ) {
+      setLastSyncedAt(dataUpdatedAt);
+    }
+  }, [
+    dataUpdatedAt,
+    isFetchedAfterMount,
+    isRemoteFetching,
+    isRemotePaused,
+    isRemoteReadError,
+    isRemoteReadSuccessful,
+    isRemoteRefetchError,
+    remoteData,
+    storageKeyChanged,
+  ]);
 
   useEffect(() => {
     if (userId || storageKeyChanged || typeof window === "undefined") {
@@ -173,8 +242,8 @@ const useSyncedStorage = <T = unknown,>(
 
     // Keep the old unscoped record as a recoverable legacy copy. The new
     // anonymous namespace is the only record read by this hook going forward.
-    setLocalData(migrated);
-  }, [deviceId, key, setLocalData, storageKey, storageKeyChanged, userId]);
+    persistLocalData(migrated);
+  }, [deviceId, key, persistLocalData, storageKey, storageKeyChanged, userId]);
 
   // Upgrade old local records without ever treating this as proof that the remote read succeeded.
   useEffect(() => {
@@ -183,9 +252,9 @@ const useSyncedStorage = <T = unknown,>(
     const normalizedLocalData = normalizeSyncedData<T>(localData, deviceId);
     setDataState(normalizedLocalData);
     if (!hasSyncedMetadata(localData)) {
-      setLocalData(normalizedLocalData);
+      persistLocalData(normalizedLocalData);
     }
-  }, [deviceId, localData, setLocalData]);
+  }, [deviceId, localData, persistLocalData]);
 
   useEffect(() => {
     if (storageKeyChanged) return;
@@ -194,14 +263,13 @@ const useSyncedStorage = <T = unknown,>(
       // A logout starts a fresh reconciliation on the next login. Each
       // identity's local data remains in its own namespace.
       reconciledUserRef.current = undefined;
+      localFallbackSettledRef.current = undefined;
       uploadedVersionRef.current = undefined;
       setDataState(normalizeSyncedData<T>(localData, deviceId));
       return;
     }
 
-    // Cached data may be present while React Query is fetching the current user's record.
-    // It is not safe to persist or overwrite local state until that fetch settles.
-    if (isRemoteFetching || !hasSyncedMetadata(localData)) {
+    if (!hasSyncedMetadata(localData)) {
       return;
     }
 
@@ -210,11 +278,16 @@ const useSyncedStorage = <T = unknown,>(
     // A stale/older API can reject a key with 400, and an offline query can be
     // paused indefinitely. Keep the account-scoped local snapshot usable in
     // either case, but do not upload it until a remote read succeeds.
-    if (isRemoteReadError || isRemotePaused) {
-      reconciledUserRef.current = userId;
+    if (isRemoteReadError || isRemoteRefetchError || isRemotePaused) {
+      localFallbackSettledRef.current = userId;
+      reconciledUserRef.current = undefined;
       setDataState(local);
       return;
     }
+
+    // Cached data may be present while React Query is fetching the current user's record.
+    // It is not safe to persist or overwrite local state until that fetch settles.
+    if (isRemoteFetching) return;
 
     if (!isRemoteReadSuccessful) return;
 
@@ -230,12 +303,20 @@ const useSyncedStorage = <T = unknown,>(
       deviceId,
     });
     reconciledUserRef.current = userId;
-    setDataState(reconciliation.data);
+    localFallbackSettledRef.current = undefined;
+    setDataState((current) =>
+      valuesEqual(current, reconciliation.data) ? current : reconciliation.data,
+    );
     if (reconciliation.persistLocal) {
-      setLocalData(reconciliation.data);
+      persistLocalData(reconciliation.data);
+    }
+    if (reconciliation.backupLocal) {
+      writeSyncedStorageBackup(storageKey, local);
     }
     if (reconciliation.upload) {
       upload(reconciliation.data, reconciliation.upload.merge);
+    } else {
+      setUploadFailed(false);
     }
   }, [
     authSessionKey,
@@ -244,11 +325,12 @@ const useSyncedStorage = <T = unknown,>(
     isRemoteFetching,
     isRemotePaused,
     isRemoteReadError,
+    isRemoteRefetchError,
     isRemoteReadSuccessful,
     localData,
     mergeData,
     remoteData,
-    setLocalData,
+    persistLocalData,
     storageKeyChanged,
     upload,
     userId,
@@ -270,30 +352,39 @@ const useSyncedStorage = <T = unknown,>(
           lastModified: updatedAt,
           deviceId,
         };
-        setLocalData(updatedData);
+        persistLocalData(updatedData);
         return updatedData;
       });
     },
-    [deviceId, setLocalData, storageKeyChanged],
+    [deviceId, persistLocalData, storageKeyChanged],
   );
 
   const isSettled =
     !storageKeyChanged &&
     (!isAuthenticated ||
       !userId ||
-      (!isRemoteFetching &&
-        hasSyncedMetadata(localData) &&
-        reconciledUserRef.current === userId &&
-        (isRemoteReadSuccessful || isRemoteReadError || isRemotePaused)));
+      (hasSyncedMetadata(localData) &&
+        (reconciledUserRef.current === userId ||
+          localFallbackSettledRef.current === userId) &&
+        (!isRemoteFetching ||
+          isRemoteReadError ||
+          isRemoteRefetchError ||
+          isRemotePaused) &&
+        (isRemoteReadSuccessful ||
+          isRemoteReadError ||
+          isRemoteRefetchError ||
+          isRemotePaused)));
 
   const syncError =
-    Boolean(isAuthenticated && userId) && (isRemoteReadError || isRemotePaused);
+    Boolean(isAuthenticated && userId) &&
+    (isRemoteReadError || isRemoteRefetchError || isRemotePaused);
 
   return [
     storageKeyChanged ? defaultValue : (data.value ?? defaultValue),
     updateData,
     isSettled,
     syncError,
+    { uploading, uploadFailed, lastSyncedAt },
   ] as const;
 };
 

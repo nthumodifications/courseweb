@@ -15,6 +15,7 @@ import BuildingInfoPanel from "./BuildingInfoPanel";
 import CampusScene from "./CampusScene";
 import MapLegend from "./MapLegend";
 import MapSearch from "./MapSearch";
+import { contentLanguage } from "@/helpers/contentLanguage";
 import { CAMPUS_MAP_DATA_CACHE_VERSION, loadCampusMapData } from "./data";
 import {
   createCampusFeatureLabelNumbers,
@@ -38,18 +39,28 @@ function MapMessage({
   title,
   detail,
   loading = false,
-}: {
+}: Readonly<{
   title: string;
   detail?: string;
   loading?: boolean;
-}) {
+}>) {
   return (
-    <div className="flex h-full min-h-[32rem] flex-col gap-2 bg-muted/30 p-4">
+    <div
+      className="flex h-full min-h-[32rem] flex-col gap-2 bg-muted/30 p-4"
+      role="status"
+      aria-live="polite"
+    >
       <div className="flex flex-col gap-2">
         {loading ? (
-          <Loader2 className="h-7 w-7 animate-spin text-primary" />
+          <Loader2
+            className="h-7 w-7 animate-spin text-primary"
+            aria-hidden="true"
+          />
         ) : (
-          <AlertCircle className="h-7 w-7 text-muted-foreground" />
+          <AlertCircle
+            className="h-7 w-7 text-muted-foreground"
+            aria-hidden="true"
+          />
         )}
         <h1 className="font-bold text-foreground">{title}</h1>
         {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
@@ -62,7 +73,7 @@ export default function CampusMapPage() {
   const dictionary = useDictionary();
   const dict = dictionary.campus_map;
   const { lang } = useParams<{ lang: string }>();
-  const language = lang === "en" ? "en" : "zh";
+  const language = contentLanguage(lang);
   const [searchParams, setSearchParams] = useSearchParams();
   const [resetNonce, setResetNonce] = useState(0);
   const webglAvailable = useMemo(supportsWebGL, []);

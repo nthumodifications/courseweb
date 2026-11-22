@@ -2,8 +2,11 @@ import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import { useSettings } from "@/hooks/contexts/settings";
+import { contentLanguage } from "@/helpers/contentLanguage";
 import { useTheme } from "@/hooks/contexts/theme";
 import { THEME_PRESETS } from "@/config/themePresets";
+import { apps } from "@/const/apps";
+import { event } from "@/lib/gtag";
 import {
   LayoutList,
   Calendar,
@@ -54,6 +57,19 @@ const CommandPalette = () => {
     fn();
   }, []);
 
+  const launchApp = (app: (typeof apps)[number]) => {
+    event({
+      action: "open_app" + app.id,
+      category: "app",
+      label: "open_app_" + app.id,
+    });
+    if (app.href.startsWith("http")) {
+      window.open(app.href, "_blank");
+    } else {
+      navigate(`/${language}${app.href}`);
+    }
+  };
+
   const navLinks = [
     {
       label: dict.navigation.today,
@@ -85,18 +101,17 @@ const CommandPalette = () => {
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[999] flex items-start justify-center pt-[20vh] px-4"
-      onClick={() => setOpen(false)}
-    >
+    <div className="fixed inset-0 z-[999] flex items-start justify-center pt-[20vh] px-4">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+      <button
+        type="button"
+        aria-label={labels.close}
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        onClick={() => setOpen(false)}
+      />
 
       {/* Palette panel */}
-      <div
-        className="relative w-full max-w-lg bg-background border border-border rounded-xl shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="relative w-full max-w-lg bg-background border border-border rounded-xl shadow-2xl overflow-hidden">
         <Command
           value={search}
           onValueChange={setSearch}
@@ -110,12 +125,13 @@ const CommandPalette = () => {
             <Search className="h-4 w-4 text-muted-foreground shrink-0" />
             <Command.Input
               autoFocus
-              placeholder={
-                labels.placeholder
-              }
+              aria-label={labels.placeholder}
+              placeholder={labels.placeholder}
               className="flex-1 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
             />
             <button
+              type="button"
+              aria-label={labels.close}
               onClick={() => setOpen(false)}
               className="text-muted-foreground hover:text-foreground transition-colors"
             >
@@ -153,6 +169,37 @@ const CommandPalette = () => {
               ))}
             </Command.Group>
 
+            {/* Apps */}
+            <Command.Group
+              heading={
+                <span className="text-xs font-medium text-muted-foreground px-2 py-1 block">
+                  {dict.applist.title}
+                </span>
+              }
+            >
+              {apps
+                .filter((app) => !app.hidden)
+                .map((app) => {
+                  const label =
+                    dict.applist.apps[app.id as keyof typeof dict.applist.apps];
+                  return (
+                    <Command.Item
+                      key={app.id}
+                      value={`app ${app.id} ${label}`}
+                      onSelect={() => runCommand(() => launchApp(app))}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-2 cursor-pointer text-sm",
+                        "hover:bg-accent hover:text-accent-foreground transition-colors",
+                        "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground",
+                      )}
+                    >
+                      <app.Icon className="h-4 w-4 text-muted-foreground" />
+                      <span>{label}</span>
+                    </Command.Item>
+                  );
+                })}
+            </Command.Group>
+
             {/* Display */}
             <Command.Group
               heading={
@@ -175,11 +222,7 @@ const CommandPalette = () => {
                 ) : (
                   <Moon className="h-4 w-4 text-muted-foreground" />
                 )}
-                <span>
-                  {darkMode
-                    ? labels.light_mode
-                    : labels.dark_mode}
-                </span>
+                <span>{darkMode ? labels.light_mode : labels.dark_mode}</span>
               </Command.Item>
               <Command.Item
                 value={`${labels.enter_zen} ${labels.exit_zen}`}
@@ -191,11 +234,7 @@ const CommandPalette = () => {
                 )}
               >
                 <Maximize2 className="h-4 w-4 text-muted-foreground" />
-                <span>
-                  {zenMode
-                    ? labels.exit_zen
-                    : labels.enter_zen}
-                </span>
+                <span>{zenMode ? labels.exit_zen : labels.enter_zen}</span>
               </Command.Item>
             </Command.Group>
 
@@ -226,7 +265,9 @@ const CommandPalette = () => {
                     <Palette className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <span>
-                    {language === "zh" ? preset.labelZh : preset.label}
+                    {contentLanguage(language) === "zh"
+                      ? preset.labelZh
+                      : preset.label}
                   </span>
                 </Command.Item>
               ))}
@@ -236,13 +277,16 @@ const CommandPalette = () => {
           {/* Footer hint */}
           <div className="border-t border-border px-4 py-2 flex items-center gap-4 text-xs text-muted-foreground">
             <span>
-              <kbd className="font-mono bg-muted px-1 rounded">↑↓</kbd> {labels.navigate}
+              <kbd className="font-mono bg-muted px-1 rounded">↑↓</kbd>{" "}
+              {labels.navigate}
             </span>
             <span>
-              <kbd className="font-mono bg-muted px-1 rounded">↵</kbd> {labels.select}
+              <kbd className="font-mono bg-muted px-1 rounded">↵</kbd>{" "}
+              {labels.select}
             </span>
             <span>
-              <kbd className="font-mono bg-muted px-1 rounded">Esc</kbd> {labels.close}
+              <kbd className="font-mono bg-muted px-1 rounded">Esc</kbd>{" "}
+              {labels.close}
             </span>
           </div>
         </Command>

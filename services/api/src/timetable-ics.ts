@@ -1,12 +1,14 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { env } from "hono/adapter";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import supabase_server from "./config/supabase_server";
+import { fetchAcademicCalendarEvents, getNoClassDates } from "./aca-calendar";
+import { readMergedSemesterInfo } from "./scheduled/semester-dates";
+import type { D1Database } from "@cloudflare/workers-types";
+import { semesterInfo as SEMESTER_INFO } from "./semester-info";
 
-// ── Inlined from @courseweb/shared ───────────────────────────────────────────
-// Importing @courseweb/shared via the root tsconfig path alias resolves to the
-// package's TypeScript source files, which are outside this package's rootDir.
-// The constants and logic needed here are small enough to inline directly.
+export { SEMESTER_INFO };
 
 export const SCHEDULE_TIME_SLOTS = [
   { time: "1", start: "08:00", end: "08:50" },
@@ -29,24 +31,6 @@ const SLOT_INDEX: Record<string, number> = Object.fromEntries(
   SCHEDULE_TIME_SLOTS.map((s, i) => [s.time, i]),
 );
 
-export const SEMESTER_INFO = [
-  { id: "10810", begins: new Date(2019, 8, 9), ends: new Date(2020, 0, 12) },
-  { id: "10820", begins: new Date(2020, 1, 17), ends: new Date(2020, 5, 21) },
-  { id: "10910", begins: new Date(2020, 8, 14), ends: new Date(2021, 0, 29) },
-  { id: "10920", begins: new Date(2021, 1, 22), ends: new Date(2021, 5, 25) },
-  { id: "11010", begins: new Date(2021, 8, 13), ends: new Date(2022, 0, 14) },
-  { id: "11020", begins: new Date(2022, 1, 14), ends: new Date(2022, 5, 17) },
-  { id: "11110", begins: new Date(2022, 8, 12), ends: new Date(2023, 0, 13) },
-  { id: "11120", begins: new Date(2023, 1, 13), ends: new Date(2023, 5, 16) },
-  { id: "11210", begins: new Date(2023, 8, 11), ends: new Date(2024, 0, 12) },
-  { id: "11220", begins: new Date(2024, 1, 19), ends: new Date(2024, 5, 23) },
-  { id: "11310", begins: new Date(2024, 8, 2), ends: new Date(2024, 11, 22) },
-  { id: "11320", begins: new Date(2025, 1, 17), ends: new Date(2025, 5, 8) },
-  { id: "11410", begins: new Date(2025, 8, 1), ends: new Date(2025, 11, 21) },
-  { id: "11420", begins: new Date(2026, 1, 23), ends: new Date(2026, 5, 14) },
-  { id: "11510", begins: new Date(2026, 8, 7), ends: new Date(2026, 11, 27) },
-];
-
 export type CourseRow = {
   raw_id: string;
   name_zh: string | null;
@@ -56,6 +40,8 @@ export type CourseRow = {
   teacher_zh: string[] | null;
   teacher_en: string[] | null;
 };
+
+const COURSE_QUERY_CHUNK_SIZE = 100;
 
 type TimeslotEvent = {
   course: CourseRow;
@@ -82,8 +68,8 @@ export function courseToEvents(course: CourseRow): TimeslotEvent[] {
     // Group consecutive slots on the same day into single events
     const groups: { day: string; time: string }[][] = [];
     for (const slot of slots) {
-      const last = groups[groups.length - 1];
-      const lastSlot = last?.[last.length - 1];
+      const last = groups.at(-1);
+      const lastSlot = last?.at(-1);
       if (
         last &&
         lastSlot &&
@@ -119,13 +105,134 @@ export function courseToEvents(course: CourseRow): TimeslotEvent[] {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-const CALENDAR_HEADERS = {
+export const CALENDAR_HEADERS = {
   "Content-Type": "text/calendar; charset=utf-8",
   "Content-Disposition": "attachment; filename=timetable.ics",
+  "Cache-Control": "public, max-age=300, s-maxage=300",
+  Vary: "Accept-Encoding",
 };
 
+const CALENDAR_METADATA = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//NTHUMods//Timetable//EN",
+  "CALSCALE:GREGORIAN",
+  "METHOD:PUBLISH",
+  "X-WR-CALNAME:NTHUMods",
+  "REFRESH-INTERVAL;VALUE=DURATION:PT5M",
+  "X-PUBLISHED-TTL:PT5M",
+];
+
 export const EMPTY_CALENDAR =
-  "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//NTHUMods//Timetable//EN\r\nX-WR-CALNAME:NTHUMods\r\nEND:VCALENDAR\r\n";
+  [...CALENDAR_METADATA, "END:VCALENDAR"].join("\r\n") + "\r\n";
+
+const CALENDAR_REFRESH_MS = 5 * 60 * 1000;
+const ACADEMIC_CALENDAR_TIMEOUT_MS = 3_000;
+const ACADEMIC_CALENDAR_CACHE_TTL_MS = 4 * 60 * 60 * 1000;
+
+type AcademicCalendarCacheEntry = {
+  expiresAt: number;
+  noClassDates: Set<string>;
+  hasSuccessfulData: boolean;
+};
+
+const academicCalendarCache = new Map<string, AcademicCalendarCacheEntry>();
+const missingAcademicCalendarKeyLogged = new Set<string>();
+const ACADEMIC_CALENDAR_FAILURE_RETRY_MS = 5 * 60 * 1000;
+
+const dateOnly = (date: Date): string => date.toISOString().slice(0, 10);
+
+async function getSemesterNoClassDates(
+  semester: string,
+  semObj: { id: string; begins: Date; ends: Date },
+  apiKey: string | undefined,
+): Promise<Set<string>> {
+  if (!apiKey) {
+    if (!missingAcademicCalendarKeyLogged.has(semester)) {
+      missingAcademicCalendarKeyLogged.add(semester);
+      console.error(
+        `[timetable-ics] Academic calendar unavailable for semester ${semObj.id}; serving feed without EXDATEs`,
+      );
+    }
+    return new Set();
+  }
+
+  const now = Date.now();
+  const cached = academicCalendarCache.get(semester);
+  if (cached && cached.expiresAt > now) return cached.noClassDates;
+
+  try {
+    const events = await fetchAcademicCalendarEvents(
+      semObj.begins,
+      semObj.ends,
+      apiKey,
+      ACADEMIC_CALENDAR_TIMEOUT_MS,
+    );
+    const noClassDates = getNoClassDates(events, {
+      start: dateOnly(semObj.begins),
+      end: dateOnly(semObj.ends),
+    });
+    academicCalendarCache.set(semester, {
+      expiresAt: now + ACADEMIC_CALENDAR_CACHE_TTL_MS,
+      noClassDates,
+      hasSuccessfulData: true,
+    });
+    missingAcademicCalendarKeyLogged.delete(semester);
+    return noClassDates;
+  } catch (error) {
+    academicCalendarCache.set(semester, {
+      expiresAt: now + ACADEMIC_CALENDAR_FAILURE_RETRY_MS,
+      noClassDates: cached?.hasSuccessfulData ? cached.noClassDates : new Set(),
+      hasSuccessfulData: cached?.hasSuccessfulData ?? false,
+    });
+    if (!missingAcademicCalendarKeyLogged.has(semester)) {
+      missingAcademicCalendarKeyLogged.add(semester);
+      console.error(
+        `[timetable-ics] Academic calendar unavailable for semester ${semObj.id}; serving feed without EXDATEs`,
+        error,
+      );
+    }
+    return cached?.hasSuccessfulData ? cached.noClassDates : new Set();
+  }
+}
+
+const stableFeedTimestamp = (now: Date) =>
+  new Date(
+    Math.floor(now.getTime() / CALENDAR_REFRESH_MS) * CALENDAR_REFRESH_MS,
+  );
+
+const getEtag = async (body: string) => {
+  // Weak because DTSTAMP is excluded so unchanged timetable identity stays stable.
+  const identity = body.replace(/^DTSTAMP:[^\r\n]*\r\n/gm, "");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(identity),
+  );
+  const hex = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return `W/"${hex}"`;
+};
+
+const matchesIfNoneMatch = (value: string | undefined, etag: string) =>
+  value?.split(",").some((candidate) => {
+    const trimmed = candidate.trim();
+    return (
+      trimmed === "*" ||
+      trimmed.replace(/^W\//i, "") === etag.replace(/^W\//i, "")
+    );
+  }) ?? false;
+
+const calendarResponse = async (c: Context, body: string) => {
+  const etag = await getEtag(body);
+  const headers = new Headers(CALENDAR_HEADERS);
+  headers.set("ETag", etag);
+  const ifNoneMatch = c.req.header("If-None-Match");
+  if (matchesIfNoneMatch(ifNoneMatch, etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(body, { status: 200, headers });
+};
 
 export function pad(i: number): string {
   return i < 10 ? `0${i}` : `${i}`;
@@ -149,10 +256,10 @@ export function taipeiTimeToUtc(timeStr: string): {
 
 export function escapeIcsText(text: string): string {
   return text
-    .replace(/\\/g, "\\\\")
-    .replace(/;/g, "\\;")
-    .replace(/,/g, "\\,")
-    .replace(/\n/g, "\\n");
+    .replaceAll("\\", String.raw`\\`)
+    .replaceAll(";", String.raw`\;`)
+    .replaceAll(",", String.raw`\,`)
+    .replaceAll("\n", String.raw`\n`);
 }
 
 /** Fold long lines per RFC 5545 §3.1 (max 75 octets per line).
@@ -215,6 +322,8 @@ export function firstOccurrence(
 export function generateTimetableIcs(
   courses: CourseRow[],
   semObj: { begins: Date; ends: Date },
+  noClassDates?: Iterable<string>,
+  generatedAt = new Date(),
 ): string {
   // semObj.begins = new Date(year, month, day) — UTC midnight in a UTC runtime.
   // Subtract 8h to get the UTC equivalent of Taipei midnight, identical to
@@ -222,6 +331,7 @@ export function generateTimetableIcs(
   const semStart = new Date(semObj.begins.getTime() - 8 * 60 * 60 * 1000);
   const semEnd = new Date(semObj.ends.getTime() - 8 * 60 * 60 * 1000);
   const dayAbbr = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+  const excludedDates = new Set(noClassDates ?? []);
 
   const eventBlocks: string[] = [];
   for (const row of courses) {
@@ -240,6 +350,20 @@ export function generateTimetableIcs(
       const dtEnd = new Date(occ);
       dtEnd.setUTCHours(endUtc.hours, endUtc.minutes, 0, 0);
 
+      const exdates: string[] = [];
+      for (
+        let occurrence = new Date(occ);
+        occurrence <= semEnd;
+        occurrence.setUTCDate(occurrence.getUTCDate() + 7)
+      ) {
+        const taipeiDate = occurrence.toISOString().slice(0, 10);
+        if (!excludedDates.has(taipeiDate)) continue;
+
+        const excludedStart = new Date(occurrence);
+        excludedStart.setUTCHours(startUtc.hours, startUtc.minutes, 0, 0);
+        exdates.push(`EXDATE:${formatDateTime(excludedStart)}`);
+      }
+
       const title = row.name_zh ?? row.name_en ?? "Course";
       const desc = [
         row.name_en,
@@ -249,11 +373,11 @@ export function generateTimetableIcs(
       ]
         .filter((s): s is string => Boolean(s))
         .map(escapeIcsText)
-        .join("\\n");
+        .join(String.raw`\n`);
 
       // UID and DTSTAMP are REQUIRED per RFC 5545 §3.6.1
       const uid = `${row.raw_id}-${ev.dayOfWeek}-${ev.startTime}@nthumods.com`;
-      const dtstamp = formatDateTime(new Date());
+      const dtstamp = formatDateTime(generatedAt);
 
       eventBlocks.push(
         [
@@ -263,6 +387,7 @@ export function generateTimetableIcs(
           `DTSTART:${formatDateTime(dtStart)}`,
           `DTEND:${formatDateTime(dtEnd)}`,
           `RRULE:FREQ=WEEKLY;BYDAY=${day};INTERVAL=1;UNTIL=${formatDateTime(semEnd)}`,
+          ...exdates.map(foldLine),
           foldLine(`SUMMARY:${escapeIcsText(title)}`),
           foldLine(`DESCRIPTION:${desc}`),
           foldLine(`LOCATION:${escapeIcsText(ev.venue)}`),
@@ -277,18 +402,13 @@ export function generateTimetableIcs(
   }
 
   return (
-    [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//NTHUMods//Timetable//EN",
-      "X-WR-CALNAME:NTHUMods",
-      ...eventBlocks,
-      "END:VCALENDAR",
-    ].join("\r\n") + "\r\n"
+    [...CALENDAR_METADATA, ...eventBlocks, "END:VCALENDAR"].join("\r\n") +
+    "\r\n"
   );
 }
 
-const app = new Hono().get(
+const appHandler = new Hono().on(
+  ["GET", "HEAD"],
   "/calendar.ics",
   zValidator(
     "query",
@@ -299,49 +419,91 @@ const app = new Hono().get(
   ),
   async (c) => {
     const { semester } = c.req.valid("query");
-    const semObj = SEMESTER_INFO.find((s) => s.id === semester);
+    const db = (c.env as { DB?: D1Database } | undefined)?.DB;
+    const semesters = await readMergedSemesterInfo(db);
+    const semObj = semesters.find((s) => s.id === semester);
     // Courses are passed as a comma-separated value under the dynamic key
     // "semester_<id>" (e.g. semester_11420=course1,course2,...)
     const coursesParam = c.req.query(`semester_${semester}`);
     const courseIds = coursesParam?.split(",").filter(Boolean) ?? [];
 
-    if (!semObj || courseIds.length === 0) {
+    if (!semObj) {
+      // Never echo the raw query value into the log or the response.
+      const shown = /^\d{5}$/.test(semester) ? semester : "invalid";
+      const message = `Bad Request: unsupported semester "${shown}"; no calendar generated`;
+      console.error(`[timetable-ics] ${message}`);
+      return new Response(message, {
+        status: 400,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+
+    if (courseIds.length === 0) {
       return new Response("Bad Request: missing semester or course ids", {
         status: 400,
       });
     }
 
-    try {
-      const { data, error } = await supabase_server(c)
-        .from("courses")
-        .select(
-          "raw_id, name_zh, name_en, times, venues, teacher_zh, teacher_en",
-        )
-        .in("raw_id", courseIds);
+    if (courseIds.some((id) => id.length > 100)) {
+      return new Response("Bad Request: too many or oversized course ids", {
+        status: 400,
+      });
+    }
 
-      if (error || !data || data.length === 0) {
-        if (error)
-          console.error("Supabase error fetching courses for ICS:", error);
-        return new Response(EMPTY_CALENDAR, {
-          status: 200,
-          headers: CALENDAR_HEADERS,
-        });
+    try {
+      const supabase = supabase_server(c);
+      const data: CourseRow[] = [];
+      const uniqueCourseIds = [...new Set(courseIds)];
+
+      for (
+        let index = 0;
+        index < uniqueCourseIds.length;
+        index += COURSE_QUERY_CHUNK_SIZE
+      ) {
+        const { data: chunkData, error } = await supabase
+          .from("courses")
+          .select(
+            "raw_id, name_zh, name_en, times, venues, teacher_zh, teacher_en",
+          )
+          .in(
+            "raw_id",
+            uniqueCourseIds.slice(index, index + COURSE_QUERY_CHUNK_SIZE),
+          );
+
+        if (error || !chunkData) {
+          if (error)
+            console.error("Supabase error fetching courses for ICS:", error);
+          return calendarResponse(c, EMPTY_CALENDAR);
+        }
+
+        data.push(...(chunkData as CourseRow[]));
       }
 
-      const icsContent = generateTimetableIcs(data as CourseRow[], semObj);
+      if (data.length === 0) {
+        return calendarResponse(c, EMPTY_CALENDAR);
+      }
 
-      return new Response(icsContent, {
-        status: 200,
-        headers: CALENDAR_HEADERS,
-      });
+      const { CALENDAR_API_KEY } = env<{ CALENDAR_API_KEY?: string }>(c);
+      const noClassDates = await getSemesterNoClassDates(
+        semester,
+        semObj,
+        CALENDAR_API_KEY,
+      );
+      const icsContent = generateTimetableIcs(
+        data,
+        semObj,
+        noClassDates,
+        stableFeedTimestamp(new Date()),
+      );
+
+      return calendarResponse(c, icsContent);
     } catch (e) {
       console.error("Error generating timetable ICS:", e);
-      return new Response(EMPTY_CALENDAR, {
-        status: 200,
-        headers: CALENDAR_HEADERS,
-      });
+      return calendarResponse(c, EMPTY_CALENDAR);
     }
   },
 );
+
+const app = appHandler;
 
 export default app;

@@ -12,12 +12,16 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  Button,
+  ScrollArea,
+  Switch,
+  toast,
 } from "@courseweb/ui";
 import { DialogTrigger } from "@radix-ui/react-dialog";
-import { Button } from "@courseweb/ui";
-import { ScrollArea } from "@courseweb/ui";
-import { toast } from "@courseweb/ui";
 import { useSettings } from "@/hooks/contexts/settings";
+import { filterHiddenCourses } from "@/helpers/timetableVisibility";
+import { setTimetableCourseCodeDisplay } from "./timetableExport";
+import { intlLocale } from "@/helpers/contentLanguage";
 
 const DownloadTimetableComponent = () => {
   const dict = useDictionary();
@@ -27,14 +31,17 @@ const DownloadTimetableComponent = () => {
     getSemesterCustomItems,
     semester,
     colorMap,
-    currentColors,
+    preferences,
   } = useUserTimetable();
   const ref = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [generatedImg, setGeneratedImg] = useState<string | null>(null);
 
   const timetableData = createTimetableFromCoursesAndCustomItems(
-    getSemesterCourses(semester) as MinimalCourse[],
+    filterHiddenCourses(
+      getSemesterCourses(semester),
+      preferences.hiddenCourses,
+    ) as MinimalCourse[],
     getSemesterCustomItems(semester),
     colorMap,
   );
@@ -48,25 +55,25 @@ const DownloadTimetableComponent = () => {
       cacheBust: true,
       pixelRatio: 3,
     })
-      .then(async (dataUrl) => {
+      .then((dataUrl) => {
         setGeneratedImg(dataUrl);
         // Create a more user-friendly filename with current date
         const now = new Date();
         const dateStr = now
-          .toLocaleDateString(language === "en" ? "en-US" : "zh-TW", {
+          .toLocaleDateString(intlLocale(language), {
             year: "numeric",
             month: "2-digit",
             day: "2-digit",
           })
-          .replace(/\//g, "-");
+          .replaceAll("/", "-");
         const timeStr = now
-          .toLocaleTimeString(language === "en" ? "en-US" : "zh-TW", {
+          .toLocaleTimeString(intlLocale(language), {
             hour: "2-digit",
             minute: "2-digit",
             hour12: false,
           })
-          .replace(/:/g, "");
-        const filename = `課表_${dateStr}_${timeStr}.png`;
+          .replaceAll(":", "");
+        const filename = `${dict.dialogs.DownloadTimetableDialog.image_filename_prefix}_${dateStr}_${timeStr}.png`;
 
         const link = document.createElement("a");
         link.download = filename;
@@ -120,11 +127,11 @@ const DownloadTimetableComponent = () => {
     const ab = new ArrayBuffer(byteString.length);
     const ia = new Uint8Array(ab);
     for (let i = 0; i < byteString.length; i++) {
-      ia[i] = byteString.charCodeAt(i);
+      ia[i] = byteString.codePointAt(i) ?? 0;
     }
     const blob = new Blob([ab], { type: "image/png" });
 
-    if (navigator.clipboard && navigator.clipboard.write) {
+    if (navigator.clipboard?.write) {
       navigator.clipboard
         .write([
           new ClipboardItem({
@@ -194,13 +201,17 @@ const DownloadTimetableComponent = () => {
           </DialogHeader>
           <ScrollArea className="max-h-[70dvh]">
             {generatedImg && (
-              <img
-                src={generatedImg}
-                alt={dict.dialogs.DownloadTimetableDialog.image_alt}
+              <button
+                type="button"
                 onClick={handleCopy}
-                className="cursor-pointer hover:opacity-80 transition-opacity"
+                className="border-0 bg-transparent p-0 cursor-pointer hover:opacity-80 transition-opacity"
                 title={dict.dialogs.DownloadTimetableDialog.copy_image_title}
-              />
+              >
+                <img
+                  src={generatedImg}
+                  alt={dict.dialogs.DownloadTimetableDialog.image_alt}
+                />
+              </button>
             )}
           </ScrollArea>
           <div className="flex gap-2">
@@ -230,6 +241,7 @@ const DownloadTimetableDialog = ({
   children?: ReactNode;
 }) => {
   const dict = useDictionary();
+  const { preferences, setPreferences } = useUserTimetable();
 
   const handleDownloadCalendar = async () => {
     const filename = `${new Date().toISOString()}_timetable.ics`;
@@ -273,6 +285,23 @@ const DownloadTimetableDialog = ({
             {dict.dialogs.DownloadTimetableDialog.description}
           </DialogDescription>
         </DialogHeader>
+        <div className="flex flex-row items-center gap-4 py-4">
+          <label
+            htmlFor="download-show-course-code"
+            className="font-bold flex-1 text-sm"
+          >
+            {dict.settings.timetable.slot_code}
+          </label>
+          <Switch
+            id="download-show-course-code"
+            checked={preferences.display.code}
+            onCheckedChange={(showCourseCode) =>
+              setPreferences((current) =>
+                setTimetableCourseCodeDisplay(current, showCourseCode),
+              )
+            }
+          />
+        </div>
         <div className="grid grid-cols-2 gap-4 pt-4">
           <Button onClick={handleDownloadCalendar} variant="outline">
             <Download className="w-4 h-4 mr-2" />

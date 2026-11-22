@@ -4,27 +4,29 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  Badge,
 } from "@courseweb/ui";
 import NTHUModsLogo from "@/components/Branding/NTHUModsLogo";
 
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import CurrentSemesterLabel from "./Today/CurrentSemesterLabel";
 import { Language } from "@/types/settings";
 import SponsorshipBanner from "./Sponsorship/SponsorshipBanner";
-import { Badge } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
+import { lazyWithRetry } from "@/lib/chunk-recovery";
+import { contentLanguage } from "@/helpers/contentLanguage";
 
-const HelpDynamic = lazy(() => import("@/components/Help/Help"));
+const HelpDynamic = lazyWithRetry(() => import("@/components/Help/Help"));
 
-const GenericIssueFormDynamic = lazy(
+const GenericIssueFormDynamic = lazyWithRetry(
   () => import("@/components/Forms/GenericIssueFormDialog"),
 );
 
-const MinifiedUpcomingEventsDynamic = lazy(
+const MinifiedUpcomingEventsDynamic = lazyWithRetry(
   () => import("@/components/Calendar/MinifiedUpcomingEvents"),
 );
 
-const PWAInstallPromptDynamic = lazy(
+const PWAInstallPromptDynamic = lazyWithRetry(
   () => import("@/components/PWA/PWAInstallPrompt"),
 );
 
@@ -52,7 +54,10 @@ const AppSidebar = ({ lang }: { lang: Language }) => {
           </Suspense>
         </div>
         <div className="pl-2">
-          <CurrentSemesterLabel language={lang} />
+          <CurrentSemesterLabel
+            language={contentLanguage(lang)}
+            dictionary={dict}
+          />
         </div>
         <div className="border-t border-border pt-2">
           <Suspense fallback={null}>

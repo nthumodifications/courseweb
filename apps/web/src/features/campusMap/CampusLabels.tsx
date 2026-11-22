@@ -16,14 +16,15 @@ import {
   getCampusFeatureNames,
   isCampusBuilding,
 } from "./sceneLogic";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 
-type CampusLabelsProps = {
+type CampusLabelsProps = Readonly<{
   data: CampusMapData;
   selected?: CampusMapFeature;
   language: "en" | "zh";
   limit: number;
   onSelect: (feature: CampusMapFeature) => void;
-};
+}>;
 
 const fixedOverlay = (
   _object: unknown,
@@ -38,6 +39,7 @@ export default function CampusLabels({
   limit,
   onSelect,
 }: CampusLabelsProps) {
+  const localizeData = useLocalizedZhData();
   const nodes = useRef(new Map<number, HTMLButtonElement>());
   const projected = useMemo(() => new Vector3(), []);
   const selectedKey = selected ? getCampusFeatureLabelKey(selected) : undefined;
@@ -55,10 +57,18 @@ export default function CampusLabels({
     return Array.from(features, ([key, feature]) => {
       const world = geoToWorld(feature.location, data.origin);
       const names = getCampusFeatureNames(feature);
-      const name = language === "en" ? (names.en ?? names.zh) : names.zh;
+      const name =
+        language === "en" ? (names.en ?? names.zh) : localizeData(names.zh);
       const number = numbers.get(key);
       const text = `#${number} ${name}`;
       const building = isCampusBuilding(feature);
+      let priority = 1;
+      if (building) {
+        const profile = getBuildingModelProfile(feature);
+        priority = 0;
+        if (profile) priority = 3;
+        else if (feature.identityId) priority = 2;
+      }
       return {
         key,
         feature,
@@ -69,24 +79,18 @@ export default function CampusLabels({
           building ? getBuildingHeight(feature) + 3 : 1,
           world.z,
         ),
-        priority: building
-          ? getBuildingModelProfile(feature)
-            ? 3
-            : feature.identityId
-              ? 2
-              : 0
-          : 1,
+        priority,
         width: Math.min(
           160,
           22 +
             Array.from(text).reduce(
-              (n, char) => n + (char.charCodeAt(0) > 255 ? 11 : 6),
+              (n, char) => n + (char.codePointAt(0)! > 255 ? 11 : 6),
               0,
             ),
         ),
       };
     });
-  }, [data, language]);
+  }, [data, language, localizeData]);
 
   useFrame(({ camera, size }) => {
     const candidates = labels.flatMap((label, index) => {

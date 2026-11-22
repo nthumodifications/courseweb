@@ -2,10 +2,16 @@ import { apps, categories } from "@/const/apps";
 import { Settings, Star } from "lucide-react";
 import useDictionary from "@/dictionaries/useDictionary";
 import { useSettings } from "@/hooks/contexts/settings";
-import { cn } from "@courseweb/ui";
-import { Dialog, DialogContent, DialogTrigger } from "@courseweb/ui";
-import { ScrollArea } from "@courseweb/ui";
-import { Button, Badge } from "@courseweb/ui";
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+  ScrollArea,
+  cn,
+} from "@courseweb/ui";
 import AppItem from "./AppItem";
 import SponsorshipBanner from "@/components/Sponsorship/SponsorshipBanner";
 
@@ -26,6 +32,9 @@ const AppList = () => {
                 <Settings size={20} className="cursor-pointer" />
               </DialogTrigger>
               <DialogContent>
+                <DialogTitle className="sr-only">
+                  {dict.applist.edit_pinned_apps_title}
+                </DialogTitle>
                 <div className="flex flex-col gap-4">
                   <h1 className="font-bold text-muted-foreground">
                     {dict.applist.edit_pinned_apps_title}
@@ -52,7 +61,10 @@ const AppList = () => {
                                   }
                                 </h2>
                                 {app.beta && (
-                                  <Badge variant="secondary" className="shrink-0">
+                                  <Badge
+                                    variant="secondary"
+                                    className="shrink-0"
+                                  >
                                     {dict.applist.beta}
                                   </Badge>
                                 )}
@@ -62,6 +74,11 @@ const AppList = () => {
                               <Button
                                 size="icon"
                                 variant="ghost"
+                                aria-label={
+                                  pinnedApps.includes(app.id)
+                                    ? dict.a11y.unfavorite
+                                    : dict.a11y.favorite
+                                }
                                 onClick={() => toggleApp(app.id)}
                               >
                                 <Star
@@ -96,7 +113,7 @@ const AppList = () => {
           )}
         </div>
 
-        {Object.keys(categories).map((category) => (
+        {categories.map((category) => (
           <div
             className="flex flex-col p-4 rounded-md border border-border gap-4"
             key={category}

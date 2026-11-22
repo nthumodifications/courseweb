@@ -4,6 +4,8 @@ import { Sparkles, Loader2, AlertCircle, RotateCcw } from "lucide-react";
 import type { RawCourseID } from "@/types/courses";
 import client from "@/config/api";
 import useDictionary from "@/dictionaries/useDictionary";
+import { readAiSettings } from "@/lib/credentialStorage";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 
 interface SyllabusSummary {
   bullets: string[];
@@ -14,7 +16,7 @@ interface SyllabusSummary {
 
 type SummaryErrorCode = "rate_limited" | "unavailable" | "unknown";
 
-function DifficultyDots({ rating }: { rating: number }) {
+function DifficultyDots({ rating }: { readonly rating: number }) {
   return (
     <div className="flex items-center gap-1">
       {Array.from({ length: 5 }, (_, i) => (
@@ -33,9 +35,10 @@ function DifficultyDots({ rating }: { rating: number }) {
 export default function SyllabusSummary({
   courseId,
 }: {
-  courseId: RawCourseID;
+  readonly courseId: RawCourseID;
 }) {
   const dict = useDictionary();
+  const localizeData = useLocalizedZhData();
   const [summary, setSummary] = useState<SyllabusSummary | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,17 +49,9 @@ export default function SyllabusSummary({
     setError(null);
     setErrorCode(null);
     try {
-      let apiKey: string | undefined;
-      try {
-        const saved = localStorage.getItem("ai_settings");
-        if (saved) {
-          const parsed = JSON.parse(saved) as {
-            useCustomKey?: boolean;
-            apiKey?: string;
-          };
-          if (parsed.useCustomKey && parsed.apiKey) apiKey = parsed.apiKey;
-        }
-      } catch {}
+      const settings = readAiSettings();
+      const apiKey =
+        settings?.useCustomKey && settings.apiKey ? settings.apiKey : undefined;
 
       const res = apiKey
         ? await client.ai.summarize[":courseId"].$get(
@@ -161,7 +156,7 @@ export default function SyllabusSummary({
         {summary!.bullets.map((bullet, i) => (
           <li key={i} className="flex gap-2 text-sm text-foreground">
             <span className="mt-0.5 shrink-0 text-primary">▸</span>
-            {bullet}
+            {localizeData(bullet)}
           </li>
         ))}
       </ul>
@@ -174,7 +169,7 @@ export default function SyllabusSummary({
           <span
             className={`px-2 py-0.5 rounded-full text-xs font-medium ${workloadClass}`}
           >
-            {summary!.workload}
+            {localizeData(summary!.workload)}
           </span>
         </div>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -185,7 +180,9 @@ export default function SyllabusSummary({
         </div>
       </div>
 
-      <p className="text-xs text-muted-foreground">{summary!.audience}</p>
+      <p className="text-xs text-muted-foreground">
+        {localizeData(summary!.audience)}
+      </p>
     </div>
   );
 }

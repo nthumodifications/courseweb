@@ -1,15 +1,19 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@courseweb/ui";
-import { BusDepartureDetails, LineInfo } from "@/libs/bus";
 import {
+  Button,
+  cn,
   Table,
   TableBody,
   TableCell,
   TableHeader,
   TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@courseweb/ui";
+import { BusDepartureDetails, LineInfo } from "@/libs/bus";
 import { useParams, useNavigate } from "react-router-dom";
-import { SVGProps, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@courseweb/ui";
+import { SVGProps, useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { GreenLineIcon } from "@/components/BusIcons/GreenLineIcon";
 import { RedLineIcon } from "@/components/BusIcons/RedLineIcon";
@@ -18,8 +22,8 @@ import { Route2LineIcon } from "@/components/BusIcons/Route2LineIcon";
 import { exportNotes, getTimeOnDate } from "@/helpers/bus";
 import useDictionary from "@/dictionaries/useDictionary";
 import { getLocale } from "@/helpers/dateLocale";
+import { contentLanguage } from "@/helpers/contentLanguage";
 import { Language } from "@/types/settings";
-import { cn } from "@courseweb/ui";
 import {
   eachHourOfInterval,
   format,
@@ -27,6 +31,8 @@ import {
   isWeekend,
   startOfHour,
 } from "date-fns";
+import { activateOnKey } from "@/lib/activate-on-key";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 
 type BusDetailsContainerProps = {
   routes: {
@@ -59,6 +65,7 @@ const BusDetailsContainer = ({
     startOfHour(new Date()),
   );
   const dict = useDictionary();
+  const localizeData = useLocalizedZhData();
 
   const renderBusSchedule = (
     busUp: BusDepartureDetails[],
@@ -67,10 +74,10 @@ const BusDetailsContainer = ({
     //only display busses after selected hour
     const transformedBusesUp = busUp
       .filter((b) => getTimeOnDate(new Date(), b.time) >= selectedHour)
-      .map((m) => exportNotes(m, lang));
+      .map((m) => exportNotes(m, contentLanguage(lang)));
     const transformedBusesDown = busDown
       .filter((b) => getTimeOnDate(new Date(), b.time) >= selectedHour)
-      .map((m) => exportNotes(m, lang));
+      .map((m) => exportNotes(m, contentLanguage(lang)));
 
     // create a merged list of buses, each row contains both up and down buses, each row {up: BusDepartureDetails, down: BusDepartureDetails
     const maxLen = Math.max(
@@ -110,7 +117,7 @@ const BusDetailsContainer = ({
                         </div>
                         <div className="flex flex-wrap gap-2 items-center">
                           <div className="text-foreground">
-                            {bus.up.dep_stop}
+                            {localizeData(bus.up.dep_stop)}
                           </div>
                           {bus.up.description.includes("巴士") && (
                             <div className="w-max text-xs text-black bg-orange-200 px-1 rounded">
@@ -171,7 +178,7 @@ const BusDetailsContainer = ({
                         </div>
                         <div className="flex flex-wrap gap-2 items-center">
                           <div className="text-foreground">
-                            {bus.down.dep_stop}
+                            {localizeData(bus.down.dep_stop)}
                           </div>
                           {bus.down.description.includes("巴士") && (
                             <div className="text-xs text-black bg-orange-200 px-1 rounded">
@@ -225,8 +232,8 @@ const BusDetailsContainer = ({
     const busesUp = weektab == "weekday" ? up.weekday : up.weekend;
     const busesDown = weektab == "weekday" ? down.weekday : down.weekend;
     // get last bus of both up and down busses
-    const lastBusUp = busesUp[busesUp.length - 1];
-    const lastBusDown = busesDown[busesDown.length - 1];
+    const lastBusUp = busesUp.at(-1)!;
+    const lastBusDown = busesDown.at(-1)!;
     // if the last bus is already gone, do not scroll
     if (
       getTimeOnDate(now, lastBusUp.time) < now &&
@@ -369,6 +376,9 @@ const BusDetailsContainer = ({
                     )}
                     key={hd.toString()}
                     onClick={() => handleTimeSelected(hd)}
+                    onKeyDown={activateOnKey(() => handleTimeSelected(hd))}
+                    role="button"
+                    tabIndex={0}
                   >
                     <div className="text-foreground text-sm font-medium leading-normal w-max">
                       {/* 7 am */}
@@ -381,10 +391,10 @@ const BusDetailsContainer = ({
           <Table className="border border-border table-fixed">
             <TableHeader>
               <TableRow>
-                <TableCell className="font-semibold text-center border border-border py-2 w-1/2">
+                <TableCell className="font-medium text-center border border-border py-2 w-1/2">
                   {up.title}
                 </TableCell>
-                <TableCell className="font-semibold text-center border border-border py-2 w-1/2">
+                <TableCell className="font-medium text-center border border-border py-2 w-1/2">
                   {down.title}
                 </TableCell>
               </TableRow>

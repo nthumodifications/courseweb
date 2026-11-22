@@ -29,37 +29,68 @@ This repository contains the secure API for NTHUMods, providing secure endpoints
 
 ### Installation
 
-1. Clone the repository:
+From the courseweb repository root, run `bun run setup --full` to install
+dependencies, create the ignored env files without overwriting existing ones,
+generate the Prisma clients, and build the API declaration chain. Fill
+`services/secure-api/.env` with PostgreSQL, signing-key, Firebase, and OAuth
+values from a maintainer before starting the service. The Firebase runtime
+expects `FIREBASE_SERVICE_ACCOUNT` as base64-encoded service-account JSON.
 
-   ```bash
-   git clone https://github.com/your-org/nthumods-secure-api.git
-   cd nthumods-secure-api
-   ```
+```bash
+bun run --cwd services/secure-api prisma:generate
+bun run dev:secure-api
+```
 
-2. Install dependencies:
+### Synced key-value storage
 
-   ```bash
-   bun install
-   ```
+`KV_STORE_MODE` controls the backend for the authenticated synced storage API.
+It defaults to `firestore`, which preserves the existing behavior. Set it to
+`dual` to keep Firestore as the only request read source and source of truth.
+Dual mode lazily shadow-copies Firestore records into Postgres with the guarded
+last-write-wins comparison; Postgres failures are logged without affecting the
+request. Set it to `postgres` only after the backfill and dual-mode verification
+are complete; this mode does not contact Firestore for key-value storage.
 
-3. Set up environment variables:
+The supported values are exactly `firestore`, `dual`, and `postgres`. Any
+other non-empty value prevents the service from serving requests. The Docker
+Compose default is also `firestore`.
 
-   ```bash
-   cp .env.example .env
-   ```
+### Web Push notifications
 
-   Then edit `.env` with your configuration
+Web Push is disabled unless all three VAPID values are configured. Generate a
+fresh P-256 signing pair with:
 
-4. Generate Prisma client:
+```bash
+bun run services/secure-api/scripts/generate-vapid-keys.ts
+```
 
-   ```bash
-   bunx prisma generate
-   ```
+Set `VAPID_PUBLIC_KEY` to the uncompressed 65-byte public point and
+`VAPID_PRIVATE_KEY` to the 32-byte private scalar, both base64url encoded.
+`VAPID_SUBJECT` is the contact URI sent to push services and must use `mailto:`
+or `https:`. The service verifies that the public and private keys match before
+enabling push. Set
+`PUSH_NOTIFIER_ENABLED=true` to start the ten-minute course-change and daily
+announcement scheduler. The scheduler uses the existing `kv` scope; no new
+OAuth scope is required.
 
-5. Start the development server:
-   ```bash
-   bun dev
-   ```
+Announcement digests use calendar-day semantics in `Asia/Taipei`: the first
+digest includes articles dated yesterday or today, and later digests include
+articles dated after the stored `lastDigestDate`.
+
+The `/api/push/config` endpoint is public. Authenticated clients use
+`/api/push/subscription` to create, inspect, or remove their own subscription,
+and `/api/push/test` to send a rate-limited test notification.
+
+Run the backfill in its safe, read-only default mode with:
+
+```bash
+bun run services/secure-api/scripts/backfill-user-storage.ts --dry-run
+```
+
+Use `--apply` only after reviewing the counts. It processes bounded pages,
+validates `users/{userId}/storage/{key}` and the supported key list, and uses
+the same timestamp/device-id comparison as the API. Row errors are logged and
+counted so the remaining rows can continue.
 
 ## API Documentation
 
@@ -359,18 +390,8 @@ Before deploying to production, ensure the following security measures are imple
 Before deployment, run comprehensive security tests:
 
 ```bash
-# Run security-focused tests
-bun test:security
-
-# Static security analysis
-npm audit
-bun audit
-
-# Check for known vulnerabilities
-npx retire
-
-# Test API endpoints for security issues
-npm run test:integration:security
+# Run security-focused tests and dependency checks
+bun run --cwd services/secure-api security:check
 ```
 
 ### Incident Response

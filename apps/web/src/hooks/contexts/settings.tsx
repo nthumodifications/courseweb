@@ -5,19 +5,22 @@ import {
   createContext,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
 } from "react";
 import { useLocalStorage } from "usehooks-ts";
 import { useCookies } from "react-cookie";
 import { Language } from "@/types/settings";
 import { apps } from "@/const/apps";
+import { updateThemeColor } from "@/lib/theme-color";
+import { localizedLocation } from "@/types/locale";
 
 const settingsContext = createContext<ReturnType<typeof useSettingsProvider>>({
   language: "zh",
   darkMode: false,
   pinnedApps: [],
   showAcademicCalendar: true,
+  homeCampus: "none",
+  setHomeCampus: () => {},
   setShowAcademicCalendar: () => {},
   setLanguage: () => {},
   setDarkMode: () => {},
@@ -27,17 +30,10 @@ const settingsContext = createContext<ReturnType<typeof useSettingsProvider>>({
   setAnalytics: () => {},
 });
 
-type HeadlessAISStorage =
-  | { enabled: false }
-  | {
-      enabled: true;
-      studentid: string;
-      password: string;
-      ACIXSTORE?: string;
-      lastUpdated: number;
-    };
 const useSettingsProvider = () => {
-  const language: Language = useParams().lang === "en" ? "en" : "zh";
+  const routeLanguage = useParams().lang;
+  const language: Language =
+    routeLanguage === "en" || routeLanguage === "zh-cn" ? routeLanguage : "zh";
   const navigate = useNavigate();
   const location = useLocation();
   const pathname = location.pathname;
@@ -46,7 +42,7 @@ const useSettingsProvider = () => {
     "locale",
     "ACIXSTORE",
   ]);
-  const [timetableTheme, setTimetableTheme] = useLocalStorage<string>(
+  const [, setTimetableTheme] = useLocalStorage<string>(
     "timetable_theme",
     "pastelColors",
   );
@@ -57,6 +53,20 @@ const useSettingsProvider = () => {
   const [analytics, setAnalytics] = useLocalStorage<boolean>("analytics", true);
   const [showAcademicCalendar, setShowAcademicCalendar] =
     useLocalStorage<boolean>("show_academic_calendar", true);
+  const [homeCampus, setHomeCampus] = useLocalStorage<
+    "none" | "main" | "nanda"
+  >("bus_home_campus", "none");
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      language === "zh" &&
+      (window.localStorage.getItem("zh_script") === '"hans"' ||
+        window.localStorage.getItem("zh_script") === "hans")
+    ) {
+      window.localStorage.removeItem("zh_script");
+    }
+  }, [language]);
 
   const setLanguage = (newLang: Language) => {
     //set cookie of 'locale'
@@ -64,7 +74,9 @@ const useSettingsProvider = () => {
       path: "/",
       expires: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
     });
-    navigate(`/${newLang}/` + pathname.split("/").slice(2).join("/"));
+    navigate(
+      localizedLocation(pathname, newLang, location.search, location.hash),
+    );
   };
 
   //check if cookies 'locale' exists, else set it
@@ -122,6 +134,12 @@ const useSettingsProvider = () => {
 
   const darkMode = useMemo(() => cookies.theme == "dark", [cookies]);
 
+  useEffect(() => {
+    updateThemeColor(
+      document.documentElement.classList.contains("dark") ? "dark" : "light",
+    );
+  }, [darkMode]);
+
   const toggleApp = (app: string) => {
     if (pinnedApps.includes(app)) {
       setPinnedApps(pinnedApps.filter((appId) => appId != app));
@@ -143,6 +161,8 @@ const useSettingsProvider = () => {
     darkMode,
     pinnedApps,
     showAcademicCalendar,
+    homeCampus,
+    setHomeCampus,
     setShowAcademicCalendar,
     setLanguage,
     setDarkMode,

@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { serializeJsonLd } from "@/lib/seo";
 import {
   BookOpen,
   ChevronRight,
@@ -15,10 +16,23 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { Button, cn, ErrorState, Skeleton } from "@courseweb/ui";
+import {
+  Button,
+  cn,
+  ErrorState,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+} from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
+import { intlLocale } from "@/helpers/contentLanguage";
 import { useSettings } from "@/hooks/contexts/settings";
 import useTime from "@/hooks/useTime";
+import UsageForecast from "@/components/Venue/UsageForecast";
 import {
   formatZoneName,
   getBranchFromItem,
@@ -27,13 +41,27 @@ import {
   getLocalizedSpaceTypeName,
   getTaipeiDate,
   getZoneCapacity,
-  LIBRARY_API_ENDPOINT,
   LIBRARY_BOOKING_URL,
   type LibraryBranch,
-  type LibraryVacancyItem,
-  type LibraryVacancyResponse,
   type SpaceCategory,
 } from "@/lib/library";
+import { useLibraryVacancy } from "@/hooks/useLibraryVacancy";
+import {
+  filterLostAndFoundItems,
+  getLostAndFoundTypes,
+} from "@/lib/library-lost-and-found-core";
+import {
+  useLibraryLostAndFound,
+  type LostAndFoundItem,
+} from "@/lib/library-lost-and-found";
+import { safeExternalUrl } from "@/lib/safe-external-url";
+import {
+  pickLibraryForecastSeries,
+  shouldShowUsageLearningNotice,
+  useUsageForecast,
+} from "@/lib/usage-forecast";
+import { getLibraryDeepLinkKey, parseLibraryDeepLink } from "./deep-link";
+import { reconcileSearchState } from "@/lib/deep-links/reconcile-search-state";
 
 function getCategoryIcon(category: SpaceCategory) {
   switch (category) {
@@ -67,41 +95,230 @@ function getBadgeColor(count: number, isClosed: boolean) {
   return "text-foreground font-bold";
 }
 
+const LostAndFoundSection = () => {
+  const dict = useDictionary();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedType, setSelectedType] = useState("all");
+  const [showAllItems, setShowAllItems] = useState(false);
+  const {
+    data: response,
+    isLoading,
+    error,
+    refetch,
+  } = useLibraryLostAndFound();
+  const items = response?.data ?? [];
+  const types = useMemo(() => getLostAndFoundTypes(items), [items]);
+  const filteredItems = useMemo(
+    () => filterLostAndFoundItems(items, selectedType, searchQuery),
+    [items, searchQuery, selectedType],
+  );
+  const displayedItems = showAllItems
+    ? filteredItems
+    : filteredItems.slice(0, 20);
+  const hasError = Boolean(error) || response?.error === true;
+  const sourceUrl =
+    safeExternalUrl(response?.source.url) ??
+    "https://adage.lib.nthu.edu.tw/find";
+
+  useEffect(() => {
+    setShowAllItems(false);
+  }, [searchQuery, selectedType]);
+
+  return (
+    <section className="flex flex-col border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-bold text-foreground">
+          {dict.library.lost_found_title}
+        </h2>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isLoading}
+          aria-label={dict.library.lost_found_refresh}
+          title={dict.library.lost_found_refresh}
+          className="rounded p-1 text-muted-foreground hover:text-primary disabled:opacity-50"
+        >
+          <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-2 border-b border-border py-3 sm:flex-row">
+        <div className="relative h-8 min-w-0 flex-1">
+          <Search
+            className="absolute left-1.5 top-2 h-3.5 w-3.5 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={dict.library.lost_found_search_placeholder}
+            aria-label={dict.library.lost_found_search_placeholder}
+            className="h-8 pl-6 text-xs"
+          />
+        </div>
+        <Select value={selectedType} onValueChange={setSelectedType}>
+          <SelectTrigger
+            className="h-8 min-w-0 flex-1 sm:w-[180px] sm:flex-none"
+            aria-label={dict.library.lost_found_filter_type}
+          >
+            <SelectValue placeholder={dict.library.lost_found_all_types} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">
+              {dict.library.lost_found_all_types}
+            </SelectItem>
+            {types.map((type) => (
+              <SelectItem key={type} value={type}>
+                {type}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {isLoading ? (
+        <div className="flex flex-col divide-y divide-border">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="flex flex-row gap-4 py-4">
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-64" />
+              </div>
+              <Skeleton className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+      ) : hasError && items.length === 0 ? (
+        <div className="py-4">
+          <ErrorState
+            title={dict.library.lost_found_load_error}
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+              >
+                {dict.library.try_again}
+              </Button>
+            }
+          />
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="py-4 text-sm text-muted-foreground">
+          {dict.library.lost_found_no_results}
+        </div>
+      ) : (
+        <div className="flex flex-col divide-y divide-border">
+          {displayedItems.map((item: LostAndFoundItem) => (
+            <div key={item.id} className="flex flex-row gap-4 py-4">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h3 className="font-bold text-foreground">{item.type}</h3>
+                <p className="text-sm text-foreground">{item.description}</p>
+                <span className="text-xs text-muted-foreground">
+                  {item.location}
+                </span>
+              </div>
+              <time
+                dateTime={item.date}
+                className="whitespace-nowrap text-right text-sm font-bold text-foreground"
+              >
+                {item.date}
+              </time>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!isLoading &&
+        !hasError &&
+        filteredItems.length > displayedItems.length && (
+          <div className="flex items-center gap-4 py-4">
+            <Button variant="outline" onClick={() => setShowAllItems(true)}>
+              {dict.library.lost_found_show_more}
+            </Button>
+          </div>
+        )}
+
+      {hasError && items.length > 0 && (
+        <p className="border-t border-border py-2 text-sm text-muted-foreground">
+          {dict.library.lost_found_load_error}
+        </p>
+      )}
+
+      <div className="pt-4 text-xs text-muted-foreground">
+        {dict.library.lost_found_data_source}{" "}
+        <a
+          href={sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-foreground"
+        >
+          {dict.library.lost_found_source_name}
+        </a>
+      </div>
+    </section>
+  );
+};
+
 const LibraryPage = () => {
   const dict = useDictionary();
   const { language } = useSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
   const now = useTime(60_000); // refresh time check every minute
 
-  const [selectedBranch, setSelectedBranch] = useState<LibraryBranch>("all");
-  const [selectedCategory, setSelectedCategory] =
-    useState<SpaceCategory>("all");
+  const [initialDeepLink] = useState(() => parseLibraryDeepLink(searchParams));
+  const [selectedBranch, setSelectedBranch] = useState<LibraryBranch>(
+    initialDeepLink.branch,
+  );
+  const [selectedCategory, setSelectedCategory] = useState<SpaceCategory>(
+    initialDeepLink.category,
+  );
+  const deepLinkSearchKey = getLibraryDeepLinkKey(searchParams);
+  const previousDeepLinkSearchKey = useRef(deepLinkSearchKey);
   const [searchQuery, setSearchQuery] = useState("");
+  const { data: usageForecast } = useUsageForecast("library");
 
   const { data, dataUpdatedAt, isLoading, isFetching, error, refetch } =
-    useQuery<LibraryVacancyItem[]>({
-      queryKey: ["library-vacancy-status"],
-      queryFn: async () => {
-        const res = await fetch(LIBRARY_API_ENDPOINT);
-        if (!res.ok) {
-          throw new Error(`Failed to fetch library API (${res.status})`);
-        }
-        const json = (await res.json()) as LibraryVacancyResponse;
-        if (
-          !json ||
-          json.rescode !== 1 ||
-          json.resmsg !== "成功" ||
-          !Array.isArray(json.rows)
-        ) {
-          throw new Error(
-            json?.resmsg || "Invalid or failing API response format",
-          );
-        }
-        return json.rows;
-      },
-      refetchInterval: 30_000,
-    });
+    useLibraryVacancy();
 
   const items = useMemo(() => data ?? [], [data]);
+
+  useEffect(() => {
+    const previousSearchKey = previousDeepLinkSearchKey.current;
+    previousDeepLinkSearchKey.current = deepLinkSearchKey;
+    if (previousSearchKey === deepLinkSearchKey) return;
+
+    const next = parseLibraryDeepLink(searchParams);
+    setSelectedBranch((current) =>
+      reconcileSearchState(
+        current,
+        next.branch,
+        previousSearchKey,
+        deepLinkSearchKey,
+      ),
+    );
+    setSelectedCategory((current) =>
+      reconcileSearchState(
+        current,
+        next.category,
+        previousSearchKey,
+        deepLinkSearchKey,
+      ),
+    );
+  }, [deepLinkSearchKey, searchParams]);
+
+  const forecastSeriesById = useMemo(() => {
+    const capacities = new Map<string, number | null>();
+    for (const item of items) {
+      capacities.set(item.zoneid, getZoneCapacity(item));
+    }
+    return new Map(
+      pickLibraryForecastSeries(usageForecast?.series ?? [], capacities).map(
+        (series) => [series.id, series] as const,
+      ),
+    );
+  }, [items, usageForecast]);
 
   // Overall statistics calculations - respect operating hours
   const stats = useMemo(() => {
@@ -179,7 +396,7 @@ const LibraryPage = () => {
     "@type": "WebPage",
     name: `${title} | NTHUMods`,
     url: `https://nthumods.com/${language}/library`,
-    inLanguage: language === "en" ? "en-US" : "zh-TW",
+    inLanguage: intlLocale(language),
     isPartOf: { "@type": "WebSite", url: "https://nthumods.com" },
   };
 
@@ -188,7 +405,7 @@ const LibraryPage = () => {
       <>
         <Helmet>
           <script type="application/ld+json">
-            {JSON.stringify(pageJsonLd)}
+            {serializeJsonLd(pageJsonLd)}
           </script>
         </Helmet>
         <div className="flex flex-col px-4 py-8">
@@ -214,7 +431,9 @@ const LibraryPage = () => {
       <Helmet>
         <title>{dict.library.meta_title} | NTHUMods</title>
         <meta name="description" content={dict.library.meta_description} />
-        <script type="application/ld+json">{JSON.stringify(pageJsonLd)}</script>
+        <script type="application/ld+json">
+          {serializeJsonLd(pageJsonLd)}
+        </script>
       </Helmet>
 
       <div className="flex flex-col px-4">
@@ -222,7 +441,7 @@ const LibraryPage = () => {
         <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b border-border">
           <div className="flex items-center gap-2">
             <h1 className="text-base font-bold text-foreground">{title}</h1>
-            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
               {dict.applist.beta}
             </span>
           </div>
@@ -232,7 +451,7 @@ const LibraryPage = () => {
               <span className="text-xs text-muted-foreground whitespace-nowrap">
                 {dict.library.updated_at}{" "}
                 {new Date(dataUpdatedAt).toLocaleTimeString(
-                  language === "en" ? "en-US" : "zh-TW",
+                  intlLocale(language),
                   {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -265,6 +484,12 @@ const LibraryPage = () => {
             </a>
           </div>
         </div>
+
+        {shouldShowUsageLearningNotice(usageForecast) && (
+          <p className="border-b border-border py-2 text-xs text-muted-foreground">
+            {dict.usage_forecast.learning}
+          </p>
+        )}
 
         {/* Overview Stats Row */}
         <div className="grid grid-cols-2 gap-3 py-4 sm:grid-cols-4 border-b border-border">
@@ -350,13 +575,14 @@ const LibraryPage = () => {
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap">
             {/* Search */}
             <div className="relative flex-1 min-w-[180px]">
-              <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-1.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
               <input
                 type="text"
+                aria-label={dict.library.search_placeholder}
                 placeholder={dict.library.search_placeholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="h-8 w-full rounded-md border border-input bg-background pl-6 pr-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
@@ -364,9 +590,14 @@ const LibraryPage = () => {
             <select
               aria-label={dict.library.filter_branch_all}
               value={selectedBranch}
-              onChange={(e) =>
-                setSelectedBranch(e.target.value as LibraryBranch)
-              }
+              onChange={(e) => {
+                const value = e.target.value as LibraryBranch;
+                setSelectedBranch(value);
+                const nextParams = new URLSearchParams(searchParams);
+                if (value === "all") nextParams.delete("branch");
+                else nextParams.set("branch", value);
+                setSearchParams(nextParams, { replace: true });
+              }}
               className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground"
             >
               <option value="all">{dict.library.filter_branch_all}</option>
@@ -382,9 +613,14 @@ const LibraryPage = () => {
             <select
               aria-label={dict.library.filter_cat_all}
               value={selectedCategory}
-              onChange={(e) =>
-                setSelectedCategory(e.target.value as SpaceCategory)
-              }
+              onChange={(e) => {
+                const value = e.target.value as SpaceCategory;
+                setSelectedCategory(value);
+                const nextParams = new URLSearchParams(searchParams);
+                if (value === "all") nextParams.delete("category");
+                else nextParams.set("category", value);
+                setSearchParams(nextParams, { replace: true });
+              }}
               className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground"
             >
               <option value="all">{dict.library.filter_cat_all}</option>
@@ -463,6 +699,7 @@ const LibraryPage = () => {
                       : dict.library.branch_main_short;
 
               const displayName = formatZoneName(item.zonename, language);
+              const forecastSeries = forecastSeriesById.get(item.zoneid);
 
               return (
                 <div
@@ -523,6 +760,17 @@ const LibraryPage = () => {
                     </div>
                   </div>
 
+                  {forecastSeries?.status === "ready" && (
+                    <UsageForecast
+                      series={forecastSeries}
+                      kind={usageForecast?.kind ?? "vacancy"}
+                      capacity={capacity}
+                      generatedAt={usageForecast?.generatedAt}
+                      liveValue={item.count}
+                      now={now}
+                    />
+                  )}
+
                   {/* Vacancy Progress Bar */}
                   <div className="relative h-2 w-full rounded-full bg-muted overflow-hidden">
                     <div
@@ -540,6 +788,8 @@ const LibraryPage = () => {
             })}
           </div>
         )}
+
+        <LostAndFoundSection />
 
         {/* Footer info */}
         <div className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">

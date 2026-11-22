@@ -2,32 +2,31 @@ import {
   differenceInTaipeiCalendarDays,
   endOfTaipeiDay,
   formatTaipei,
-  fromTaipeiDateKey,
   getTaipeiAcademicCalendarQuery,
   getTaipeiDateKey,
   getTaipeiDay,
   getTaipeiWeek,
   isSameTaipeiMonth,
   isSameTaipeiWeek,
-  isTaipeiDateKey,
   startOfTaipeiDay,
+  isTaipeiToday,
 } from "@/helpers/dates";
 import { cn } from "@courseweb/ui";
-import { isTaipeiToday } from "@/helpers/dates";
 import { useCalendar } from "./calendar_hook";
 import { eventsToDisplay } from "@/components/Calendar/calendar_utils";
-import { getContrastColor, getBrightness } from "@/helpers/colors";
+import { getContrastColor } from "@/helpers/colors";
 import { EventPopover } from "./EventPopover";
 import { useMediaQuery } from "usehooks-ts";
 import { Fragment, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarEventInternal } from "@/components/Calendar/calendar.types";
 import { useSettings } from "@/hooks/contexts/settings";
 import client from "@/config/api";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import useCourseDates from "@/hooks/useCourseDates";
 import { getLocale } from "@/helpers/dateLocale";
 import useDictionary from "@/dictionaries/useDictionary";
+import { toAcademicCalendarEvents } from "./academicCalendarEvents";
+import type { EventData } from "@/types/calendar_event";
 
 export const CalendarMonthContainer = ({
   displayMonth,
@@ -50,7 +49,7 @@ export const CalendarMonthContainer = ({
   const rows_length = Math.ceil(displayMonth.length / 7);
 
   // Resolve the NTHU event color from the CSS custom property at render time so
-  // that color-utility helpers (getBrightness / getContrastColor) receive an
+  // that the color utility helper receives an
   // actual hex value rather than an unresolvable "var(...)" string.
   const nthuEventColor =
     typeof window !== "undefined"
@@ -59,47 +58,35 @@ export const CalendarMonthContainer = ({
           .trim() || "#A973D9"
       : "#A973D9";
 
-  const {
-    data: nthuCalendarEvents = [],
-    error: calendarError,
-    isLoading: calendarLoading,
-  } = useQuery<CalendarEventInternal[]>({
+  const { data: academicCalendar = [] } = useQuery<EventData[]>({
     queryKey: [
       "event",
       getTaipeiDateKey(displayMonth[0]),
-      getTaipeiDateKey(displayMonth[displayMonth.length - 1]),
+      getTaipeiDateKey(displayMonth.at(-1)!),
     ],
     queryFn: async () => {
       const query = getTaipeiAcademicCalendarQuery(
         getTaipeiDateKey(displayMonth[0]),
-        getTaipeiDateKey(displayMonth[displayMonth.length - 1]),
+        getTaipeiDateKey(displayMonth.at(-1)!),
       );
       if (!query) return [];
 
       const res = await client.acacalendar.$get({
         query,
       });
-      const nthuEvents = await res.json();
-      return nthuEvents.flatMap((event) => {
-        if (!isTaipeiDateKey(event.date)) return [];
-        const start = fromTaipeiDateKey(event.date);
-        const end = endOfTaipeiDay(start);
-        return {
-          id: "nthu-" + event.id,
-          title: event.summary,
-          start,
-          end,
-          allDay: true,
-          color: nthuEventColor,
-          tag: "NTHU",
-          actualEnd: end,
-          repeat: null,
-          readonly: true,
-        } as CalendarEventInternal;
-      });
+      return res.json();
     },
     enabled: showAcademicCalendar,
   });
+  const nthuCalendarEvents = useMemo(
+    () =>
+      toAcademicCalendarEvents(
+        academicCalendar,
+        nthuEventColor,
+        (period) => dict.course.selection_period.phases[period.phase],
+      ),
+    [academicCalendar, dict.course.selection_period.phases, nthuEventColor],
+  );
   const renderEventsInDay = useCallback(
     (day: Date, padding: number) => {
       const dayEvents = eventsToDisplay(
@@ -111,7 +98,6 @@ export const CalendarMonthContainer = ({
           ? getCourseDateForDay(event.courseId, day)
           : null;
         const isNoClass = courseDate?.type === "no_class";
-        const brightness = getBrightness(event.color);
         const textColor = isNoClass ? "#fff" : getContrastColor(event.color);
         return { ...event, textColor, courseDate, isNoClass };
       });
@@ -148,15 +134,13 @@ export const CalendarMonthContainer = ({
 
       return (
         <div className="flex flex-col gap-0.5 mt-1" key={day.getTime()}>
-          {Array(padding)
-            .fill(0)
-            .map((_, index) => (
-              <div
-                key={index}
-                className="w-full"
-                style={{ height: isScreenMD ? 20 : 16 }}
-              ></div>
-            ))}
+          {new Array(padding).fill(0).map((_, index) => (
+            <div
+              key={index}
+              className="w-full"
+              style={{ height: isScreenMD ? 20 : 16 }}
+            ></div>
+          ))}
           {allSortedEvents.map((event, index) => (
             <EventPopover key={index} event={event}>
               <button
@@ -208,8 +192,7 @@ export const CalendarMonthContainer = ({
           ? event.end
           : endOfTaipeiDay(end);
         // Determine the text color
-        const brightness = getBrightness(event.color);
-        // From the brightness, using the getContrastColor function, create a complementary color that is legible
+        // Use the event color to create a complementary color that is legible.
         const textColor = getContrastColor(event.color);
         const span = Math.min(
           differenceInTaipeiCalendarDays(snippetEnd, snippetStart) + 1,
@@ -276,7 +259,7 @@ export const CalendarMonthContainer = ({
             <button
               type="button"
               className={cn(
-                "border-0 bg-transparent text-sm font-semibold cursor-pointer p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                "border-0 bg-transparent text-sm font-medium cursor-pointer p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 isTaipeiToday(day)
                   ? "w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center"
                   : "",
@@ -311,7 +294,7 @@ export const CalendarMonthContainer = ({
           {displayMonth.slice(0, 7).map((day, index) => (
             <div
               key={index}
-              className="text-muted-foreground text-sm font-semibold text-center"
+              className="text-muted-foreground text-sm font-medium text-center"
             >
               {formatTaipei(day, "EEE", { locale: getLocale(language) })}
             </div>

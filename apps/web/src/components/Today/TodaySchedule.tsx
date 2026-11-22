@@ -2,6 +2,7 @@ import { FC, useMemo, useState, useEffect } from "react";
 import { useSettings } from "@/hooks/contexts/settings";
 import useDictionary from "@/dictionaries/useDictionary";
 import { getLocale } from "@/helpers/dateLocale";
+import { contentLanguage } from "@/helpers/contentLanguage";
 import { Cloud, MapPin, Clock } from "lucide-react";
 import { apps } from "@/const/apps";
 import useTime from "@/hooks/useTime";
@@ -10,9 +11,8 @@ import { TimetableItemDrawer } from "@/components/Timetable/TimetableItemDrawer"
 import AppItem from "@/app/[lang]/(mods-pages)/apps/AppItem";
 import { useQuery } from "@tanstack/react-query";
 import client from "@/config/api";
-import { Badge } from "@courseweb/ui";
+import { Badge, cn } from "@courseweb/ui";
 import WeatherIcon from "./WeatherIcon";
-import { cn } from "@courseweb/ui";
 import { formatInTimeZone } from "date-fns-tz";
 import UpcomingEventList from "@/components/Calendar/UpcomingEventList";
 import { NextUpLine } from "@/components/Widgets/CountdownWidget";
@@ -25,6 +25,7 @@ import useUpcomingEvents, {
   UpcomingDayGroup,
   UpcomingEvent,
 } from "@/hooks/useUpcomingEvents";
+import CampusBusSuggestion from "./CampusBusSuggestion";
 
 type DaySchedule = {
   day: Date;
@@ -95,8 +96,7 @@ const TodaySchedule: FC = () => {
           isClient &&
           Boolean(
             weather?.find(
-              (item: { date: string }) =>
-                item.date === getTaipeiDateKey(day),
+              (item: { date: string }) => item.date === getTaipeiDateKey(day),
             ),
           ),
       })),
@@ -112,10 +112,9 @@ const TodaySchedule: FC = () => {
             (item) => getTaipeiDateKey(item.day) === getTaipeiDateKey(day),
           );
           return Boolean(
-            schedule &&
-            schedule.classes.length === 0 &&
-            schedule.otherEvents.length === 0 &&
-            !schedule.hasWeather,
+            schedule?.classes.length === 0 &&
+              schedule.otherEvents.length === 0 &&
+              !schedule.hasWeather,
           );
         },
       ),
@@ -285,9 +284,9 @@ const TodaySchedule: FC = () => {
 
   const renderEmptyDayGroup = (group: UpcomingDayGroup) => {
     const firstDay = group.days[0];
-    const lastDay = group.days[group.days.length - 1];
+    const lastDay = group.days.at(-1)!;
     const rangeCount =
-      language === "zh"
+      contentLanguage(language) === "zh"
         ? (["", "一", "二", "三", "四", "五"][group.days.length] ??
           String(group.days.length))
         : String(group.days.length);
@@ -339,6 +338,7 @@ const TodaySchedule: FC = () => {
       {isCoursesEmpty && <NoClassPickedReminder />}
       {renderPinnedApps()}
       <NextUpLine event={nextEvent} />
+      <CampusBusSuggestion events={dashboardEvents} />
       {upcomingEvents.length > 0 && (
         <section className="rounded-lg border border-border p-4">
           <h2 className="mb-2 text-base font-medium">

@@ -12,15 +12,84 @@ import { getContrastColor } from "./colors";
 import { hasTimes } from "./courses";
 import { normalizeCustomTimetableItem } from "@/hooks/syncedStorage";
 
+/** Decode semester_1121 without mutating or discarding the source value. */
+export const migrateLegacySemesterCourses = (
+  raw: string | null,
+): Record<string, string[]> | null => {
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length === 0 ||
+      !parsed.every(
+        (courseId): courseId is string =>
+          typeof courseId === "string" && courseId.length >= 5,
+      )
+    ) {
+      return null;
+    }
+
+    const migrated: Record<string, string[]> = {};
+    for (const courseId of parsed) {
+      const semester = courseId.slice(0, 5);
+      migrated[semester] = [
+        ...new Set([...(migrated[semester] ?? []), courseId]),
+      ];
+    }
+    return migrated;
+  } catch {
+    return null;
+  }
+};
+
+export const getUnresolvedCourseIds = (
+  storedIds: readonly string[],
+  resolvedCourses: readonly Pick<MinimalCourse, "raw_id">[],
+) => {
+  const resolvedIds = new Set(resolvedCourses.map((course) => course.raw_id));
+  return storedIds.filter((courseId) => !resolvedIds.has(courseId));
+};
+
+/** Reorders resolved courses and retains unresolved stored IDs after them. */
+export const reorderStoredCourseIdsByCredits = (
+  storedIds: readonly string[],
+  resolvedCourses: readonly Pick<MinimalCourse, "raw_id" | "credits">[],
+) => {
+  const storedIdSet = new Set(storedIds);
+  const sortedResolvedIds = [...resolvedCourses]
+    .filter((course) => storedIdSet.has(course.raw_id))
+    .sort((left, right) => right.credits - left.credits)
+    .map((course) => course.raw_id);
+  const unresolvedIds = getUnresolvedCourseIds(storedIds, resolvedCourses);
+  return [...sortedResolvedIds, ...unresolvedIds];
+};
+
+export const canSortTimetableCourses = (isLoading: boolean, error: unknown) =>
+  !isLoading && !error;
+
+export type TimetableCourseListStatus = "loading" | "error" | "empty" | "ready";
+
+export const getTimetableCourseListStatus = (
+  isLoading: boolean,
+  error: unknown,
+  resolvedCount: number,
+  unresolvedCount: number,
+): TimetableCourseListStatus => {
+  if (isLoading) return "loading";
+  if (error) return "error";
+  if (resolvedCount === 0 && unresolvedCount === 0) return "empty";
+  return "ready";
+};
+
 export const timeToMinutes = (time: string): number => {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
 };
 
 export const timetableGridStart = timeToMinutes(scheduleTimeSlots[0]!.start);
-export const timetableGridEnd = timeToMinutes(
-  scheduleTimeSlots[scheduleTimeSlots.length - 1]!.end,
-);
+export const timetableGridEnd = timeToMinutes(scheduleTimeSlots.at(-1)!.end);
 
 export type CustomTimetableSlotClassification = "grid" | "start" | "end";
 
@@ -194,10 +263,16 @@ export const getTimetableTimeRangePosition = (
   };
 };
 
+export const getTimetableSlotTimes = (
+  slot: Pick<CourseTimeslotData, "startTime" | "endTime">,
+) => ({
+  start: scheduleTimeSlots[slot.startTime],
+  end: scheduleTimeSlots[slot.endTime],
+});
+
 export const getTimetableDataTimeRange = (slot: CourseTimeslotData) => {
   if (slot.customSlot) return getCustomSlotTimeRange(slot.customSlot);
-  const start = scheduleTimeSlots[slot.startTime];
-  const end = scheduleTimeSlots[slot.endTime];
+  const { start, end } = getTimetableSlotTimes(slot);
   return {
     start: start ? timeToMinutes(start.start) : timetableGridStart,
     end: end ? timeToMinutes(end.end) : timetableGridEnd,
@@ -230,37 +305,78 @@ const overlapsForLayout = (
  * Retains the course row overlap behaviour and extends it to real-time custom
  * slots. Every overlapping block receives a column, so both blocks remain
  * readable and clickable even when a custom item crosses a course.
+ *
+ * Blocks are grouped into clusters of transitively overlapping blocks (e.g.
+ * n5 + 678 chained by an X-class 567). Every block in a cluster shares the
+ * same `fraction` (the cluster's column count), so widths and offsets line up;
+ * columns are assigned greedily in start-time order, which uses the minimum
+ * number of columns for interval layouts.
  */
-export const addTimetableFractions = (data: CourseTimeslotData[]) =>
-  data.reduce(
-    (result, current, index) => {
-      const overlapping = data.filter((candidate) =>
-        overlapsForLayout(current, candidate),
-      );
-      const usedColumns = new Set<number>();
-      result.forEach((previous, previousIndex) => {
-        if (previousIndex < index && overlapsForLayout(current, previous)) {
-          usedColumns.add(previous.fractionIndex);
-        }
-      });
-      let fractionIndex = 1;
-      while (usedColumns.has(fractionIndex)) fractionIndex += 1;
-      result.push({
-        ...current,
-        fraction: Math.max(1, overlapping.length),
-        fractionIndex,
-        timeSlots: courseTimeSlotKeys(current),
-      });
-      return result;
-    },
-    [] as Array<
-      CourseTimeslotData & {
-        fraction: number;
-        fractionIndex: number;
-        timeSlots: string[];
+export const addTimetableFractions = (data: CourseTimeslotData[]) => {
+  const ranges = data.map(getTimetableDataTimeRange);
+
+  const clusterOf = data.map((_, index) => index);
+  const findCluster = (index: number): number => {
+    while (clusterOf[index] !== index) {
+      clusterOf[index] = clusterOf[clusterOf[index]!]!;
+      index = clusterOf[index]!;
+    }
+    return index;
+  };
+  data.forEach((left, leftIndex) => {
+    for (
+      let rightIndex = leftIndex + 1;
+      rightIndex < data.length;
+      rightIndex++
+    ) {
+      if (overlapsForLayout(left, data[rightIndex]!)) {
+        clusterOf[findCluster(rightIndex)] = findCluster(leftIndex);
       }
-    >,
-  );
+    }
+  });
+
+  const order = data
+    .map((_, index) => index)
+    .sort(
+      (a, b) =>
+        ranges[a]!.start - ranges[b]!.start ||
+        ranges[b]!.end - ranges[a]!.end ||
+        a - b,
+    );
+
+  const fractionIndexes: number[] = [];
+  const clusterColumns = new Map<number, number>();
+  order.forEach((index) => {
+    const usedColumns = new Set<number>();
+    order.forEach((placed) => {
+      if (
+        fractionIndexes[placed] !== undefined &&
+        overlapsForLayout(data[index]!, data[placed]!)
+      ) {
+        usedColumns.add(fractionIndexes[placed]!);
+      }
+    });
+    let fractionIndex = 1;
+    while (usedColumns.has(fractionIndex)) fractionIndex += 1;
+    fractionIndexes[index] = fractionIndex;
+    const cluster = findCluster(index);
+    clusterColumns.set(
+      cluster,
+      Math.max(clusterColumns.get(cluster) ?? 1, fractionIndex),
+    );
+  });
+
+  return data.map((current, index) => ({
+    ...current,
+    fraction: clusterColumns.get(findCluster(index)) ?? 1,
+    fractionIndex: fractionIndexes[index] ?? 1,
+    timeSlots: courseTimeSlotKeys(current),
+  }));
+};
+
+const timetableDayCodes = "MTWRFSU";
+const getScheduleTimeIndex = ({ time }: { time: string }) =>
+  scheduleTimeSlots.findIndex((period) => period.time === time);
 
 export const createTimetableFromCourses = (
   data: MinimalCourse[],
@@ -276,46 +392,59 @@ export const createTimetableFromCourses = (
     course.times.forEach((timeString, index) => {
       const timeslots =
         timeString
+          .replace(/\s/g, "")
           .match(/.{1,2}/g)
-          ?.map((day) => ({ day: day[0], time: day[1] })) ?? [];
+          ?.map((pair) => ({ day: pair[0]!, time: pair[1]! }))
+          .filter(
+            ({ day, time }) =>
+              timetableDayCodes.includes(day) &&
+              scheduleTimeSlots.some((period) => period.time === time),
+          ) ?? [];
       const groupedTimeslots: { day: string; time: string }[][] = [];
-      // Group consecutive periods on the same day. This mutates
-      // groupedTimeslots, so it is a loop rather than a reduce whose return
-      // value would be discarded.
-      for (const current of timeslots) {
-        const previousGroup = groupedTimeslots[groupedTimeslots.length - 1];
-        const previous = previousGroup?.[previousGroup.length - 1];
-        const previousIndex = previous
-          ? scheduleTimeSlots.findIndex(
-              (period) => period.time === previous.time,
-            )
-          : -1;
-        const currentIndex = scheduleTimeSlots.findIndex(
-          (period) => period.time === current.time,
-        );
-        if (
-          previousGroup &&
-          previous?.day === current.day &&
-          previousIndex + 1 === currentIndex
-        ) {
-          previousGroup.push(current);
-        } else {
-          groupedTimeslots.push([current]);
+      const timeslotsByDay = new Map<string, string[]>();
+      for (const { day, time } of timeslots) {
+        const dayTimes = timeslotsByDay.get(day) ?? [];
+        dayTimes.push(time);
+        timeslotsByDay.set(day, dayTimes);
+      }
+      for (const [day, dayTimes] of timeslotsByDay) {
+        const periodIndexes = [
+          ...new Set(
+            dayTimes
+              .map((time) =>
+                scheduleTimeSlots.findIndex((period) => period.time === time),
+              )
+              .filter((periodIndex) => periodIndex >= 0),
+          ),
+        ].sort((left, right) => left - right);
+        let group: string[] = [];
+        for (const periodIndex of periodIndexes) {
+          if (group.length > 0) {
+            const previousIndex = scheduleTimeSlots.findIndex(
+              (period) => period.time === group.at(-1),
+            );
+            if (periodIndex !== previousIndex + 1) {
+              groupedTimeslots.push(group.map((time) => ({ day, time })));
+              group = [];
+            }
+          }
+          group.push(scheduleTimeSlots[periodIndex]!.time);
+        }
+        if (group.length > 0) {
+          groupedTimeslots.push(group.map((time) => ({ day, time })));
         }
       }
 
       groupedTimeslots.forEach((group) => {
         const day = group[0]!.day;
-        const times = group.map((time) =>
-          scheduleTimeSlots.findIndex((period) => period.time === time.time),
-        );
+        const times = group.map(getScheduleTimeIndex);
         const startTime = Math.min(...times);
         const endTime = Math.max(...times);
         const color = colorMap[course.raw_id] || "#555555";
         newTimetableData.push({
           course,
-          venue: course.venues![index]!,
-          dayOfWeek: "MTWRFS".indexOf(day),
+          venue: course.venues?.[index] ?? "",
+          dayOfWeek: timetableDayCodes.indexOf(day),
           startTime,
           endTime,
           color,
@@ -330,9 +459,11 @@ export const createTimetableFromCourses = (
 export const colorMapFromCourses = (courseIds: string[], colors?: string[]) => {
   const colorMap: { [id: string]: string } = {};
   const safeColors = colors ?? timetableColors[Object.keys(timetableColors)[0]];
-  courseIds.forEach((id, index) => {
-    colorMap[id] = safeColors[index % safeColors.length];
-  });
+  [...new Set(courseIds)]
+    .sort((a, b) => a.localeCompare(b))
+    .forEach((id, index) => {
+      colorMap[id] = safeColors[index % safeColors.length];
+    });
   return colorMap;
 };
 

@@ -6,6 +6,17 @@ Course data synchronization tools for CourseWeb monorepo.
 
 This package provides utilities for synchronizing course data, syllabus information, and search indices from external sources. It has been redesigned to run data scraping operations directly instead of making HTTP calls to API endpoints, making it suitable for containerized deployment and scheduled execution.
 
+The repository's nightly workflow runs at 00:10 Taipei time. With no semester
+argument, a run reads dates from `GET /semesters`, syncs the current semester
+(the most recently begun semester during breaks), then probes upcoming CCXP
+terms in sequence. Each upcoming term gets one course-listing probe before a
+full scrape; empty terms skip the full department scrape, syllabus downloads,
+and Algolia update. The run fully syncs at most the first published upcoming
+term, so a nightly run covers the current term plus at most one new term.
+The GitHub Actions job allows 90 minutes for that workload.
+NTHU semester IDs use `10` for fall, `20` for spring, and `30` for summer. The
+bundled date table remains the offline fallback.
+
 ## Features
 
 - ✅ Direct course data scraping from CCXP system
@@ -22,18 +33,15 @@ This package provides utilities for synchronizing course data, syllabus informat
 ### Local Development
 
 ```bash
-# Install dependencies
-npm install
+# From the repository root, prepare the full backend/data-sync track
+bun run setup --full
 
-# Copy environment file
-cp .env.example .env
-
-# Edit .env with your credentials
-# Run one-time sync
-npm run sync:once
+# Edit tools/data-sync/.env with maintainer-provided credentials
+# Run automatic semester selection and sync
+bun run --cwd tools/data-sync sync:once
 
 # Run scheduled sync (development)
-npm run sync:scheduled
+bun run --cwd tools/data-sync sync:scheduled
 ```
 
 ### Docker Usage
@@ -42,15 +50,15 @@ npm run sync:scheduled
 # Build the image
 docker build -t courseweb-data-sync .
 
-# Run one-time sync
+# Run automatic semester selection and sync
 docker run --env-file .env courseweb-data-sync
 
-# Run with custom semester
-docker run --env-file .env courseweb-data-sync tsx src/sync-courses.ts 11510
+# Run with a custom semester
+docker run --env-file .env -e SEMESTER=11510 courseweb-data-sync
 
-# Run scheduled sync (persistent container)
+# Run scheduled sync (persistent container; automatic unless SEMESTER is set)
 docker run -d --env-file .env --name courseweb-sync \
-  courseweb-data-sync tsx src/update-courses.ts "0 8 * * *" 11510
+  courseweb-data-sync bun run src/update-courses.ts "10 0 * * *"
 ```
 
 ### Docker Compose Usage
@@ -58,8 +66,8 @@ docker run -d --env-file .env --name courseweb-sync \
 For a ready-to-use daily scraping service:
 
 ```bash
-# Copy environment file and configure
-cp .env.example .env
+# Configure tools/data-sync/.env with maintainer-provided credentials
+bun run setup --full
 
 # Start scheduled daily sync service
 docker-compose up -d
@@ -94,7 +102,8 @@ gcloud run deploy courseweb-data-sync \
 # Schedule periodic runs with Cloud Scheduler
 gcloud scheduler jobs create http courseweb-sync-job \
   --location asia-east1 \
-  --schedule "0 8 * * *" \
+  --schedule "10 0 * * *" \
+  --time-zone "Asia/Taipei" \
   --uri https://your-cloud-run-url.a.run.app \
   --http-method POST \
   --oidc-service-account-email your-service-account@project.iam.gserviceaccount.com
@@ -107,22 +116,27 @@ gcloud scheduler jobs create http courseweb-sync-job \
 Runs a one-time synchronization of course data:
 
 ```bash
-npm run sync:once [semester]
+bun run --cwd tools/data-sync sync:once [semester]
 ```
 
-This will:
+With no semester argument, this will:
 
-- Scrape archived courses for the specified semester (defaults to 11510)
+- Read semester dates from the API and select the current semester
+- Probe upcoming CCXP terms one at a time and skip a full scrape when the
+  probed department has no courses
+- Fully sync at most one published upcoming term after the current term
 - Download and process syllabus data
 - Update Algolia search index
 - Exit when complete
+
+Pass a semester ID to override automatic selection for a one-off run.
 
 ### Scheduled Sync
 
 Runs persistent scheduled synchronization:
 
 ```bash
-npm run sync:scheduled [cronPattern] [semester]
+bun run --cwd tools/data-sync sync:scheduled [cronPattern] [semester]
 ```
 
 This starts a persistent process that runs the sync operation on schedule.
@@ -131,10 +145,10 @@ This starts a persistent process that runs the sync operation on schedule.
 
 ```bash
 # Build image
-npm run docker:build
+bun run --cwd tools/data-sync docker:build
 
 # Run container with environment file
-npm run docker:run
+bun run --cwd tools/data-sync docker:run
 ```
 
 ## Usage
@@ -143,14 +157,14 @@ npm run docker:run
 
 ```bash
 # One-time sync
-npm run runner:sync-courses
+bun run runner:sync-courses
 
 # Scheduled sync (persistent process)
-npm run runner:update-courses
+bun run runner:update-courses
 
 # Using workspace commands
-npm run sync:once
-npm run sync:scheduled
+bun run sync:once
+bun run sync:scheduled
 ```
 
 ### Programmatic Usage
@@ -158,6 +172,7 @@ npm run sync:scheduled
 ```typescript
 import {
   syncCourses,
+  runAutoSync,
   startScheduledSync,
   scrapeArchivedCourses,
   scrapeSyllabus,
@@ -166,10 +181,13 @@ import {
 } from "@courseweb/data-sync";
 
 // One-time sync
-const result = await syncCourses("11510"); // semester parameter optional
+const result = await syncCourses("11510"); // explicit semester override
+
+// Choose the current and upcoming semesters automatically
+const automatic = await runAutoSync({ syncSemester: syncCourses });
 
 // Start scheduled sync
-const job = startScheduledSync("0 8 * * *", "11510"); // cron pattern and semester optional
+const job = startScheduledSync("10 0 * * *"); // automatic selection each day
 
 // Use individual functions
 const env = validateEnvironment();
@@ -219,24 +237,25 @@ The sync scripts require the following environment variables:
 
 Optional variables:
 
-| Variable       | Description              | Default       |
-| -------------- | ------------------------ | ------------- |
-| `SEMESTER`     | Default semester to sync | `11510`       |
-| `CRON_PATTERN` | Default cron schedule    | `"0 0 * * *"` |
+| Variable            | Description                                 | Default                    |
+| ------------------- | ------------------------------------------- | -------------------------- |
+| `COURSEWEB_API_URL` | API base URL for semester dates             | `https://api.nthumods.com` |
+| `CRON_PATTERN`      | Schedule for the optional persistent runner | `"0 0 * * *"`              |
 
 ## Configuration
 
-### Default Semester
+### Semester Selection
 
-The default semester is `11510` (academic year 115, semester 1). You can override this by:
-
-- Passing a different semester parameter to the functions
-- Setting the `SEMESTER` environment variable
-- Using command line arguments
+Automatic runs use API dates and CCXP course availability. Empty upcoming terms
+are checked with one department listing, and later terms are deferred after
+the first upcoming term is fully synced. An explicit semester argument or
+`SEMESTER` environment variable remains available for one-off backfills and
+manual runs.
 
 ### Schedule Pattern
 
-The default cron pattern is `"0 0 * * *"` (daily at midnight UTC, which is 8:00 AM GMT+8).
+The repository workflow runs daily at 00:10 Taipei time (`10 16 * * *` UTC).
+The standalone persistent runner accepts its own cron pattern.
 
 Common patterns:
 
@@ -272,28 +291,28 @@ graph TD
 
 ```bash
 # Install dependencies
-npm install
+bun install
 
 # Build the package
-npm run build
+bun run build
 
 # Development mode with watch
-npm run dev
+bun run dev
 
 # Clean build artifacts
-npm run clean
+bun run clean
 
 # Lint code
-npm run lint
+bun run lint
 
 # Type check
-npm run type-check
+bun run type-check
 
 # Build Docker image
-npm run docker:build
+bun run docker:build
 
 # Run in Docker
-npm run docker:run
+bun run docker:run
 ```
 
 ## CI/CD Pipeline
@@ -390,7 +409,8 @@ kind: CronJob
 metadata:
   name: courseweb-data-sync
 spec:
-  schedule: "0 8 * * *"
+  schedule: "10 0 * * *"
+  timeZone: "Asia/Taipei"
   jobTemplate:
     spec:
       template:

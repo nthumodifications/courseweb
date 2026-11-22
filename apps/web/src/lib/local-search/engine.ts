@@ -11,11 +11,15 @@ import {
   facetValues,
   LOCAL_FACETS,
   prepareSearchRecord,
-  searchableFieldValues,
   searchableText,
+  transformSearchableRecord,
   type SearchProjectionRecord,
   type UnknownRecord,
 } from "./projection";
+import {
+  cleanSyllabusFields,
+  normalizeSyllabusKeywords,
+} from "@/lib/syllabus-text";
 import {
   compileRefinements,
   parseFilterCondition,
@@ -24,16 +28,20 @@ import {
 import { searchWithoutWorker } from "./fallback-index";
 import { rankLocalIdsByTerms } from "./ranking";
 import {
+  isCodeLikeTerm,
   isCjkCharacter,
   matchesLocalQueryTerms,
+  needsShortGapCjkRecall,
+  parseCourseCodeQuery,
   queryTerms,
-  searchableLatinTokenGroups,
+  searchableTokenGroups,
 } from "./tokenizer";
 import type {
   SearchWorker,
   WorkerDocument,
   WorkerResponse,
 } from "./worker-protocol";
+import { fetchJsonWithDeadline, fetchJsonWithIdleTimeout } from "./deadline";
 
 export type LocalSearchParams = RefinementSpec & {
   query?: string;
@@ -81,6 +89,13 @@ export type SearchManifestEntry = {
   textFormatVersion?: string;
 };
 
+export type LocalShortNameAlias = {
+  identityType: "module" | "course_code";
+  identityKey: string;
+  language: "zh" | "en";
+  shortName: string;
+};
+
 export type FetchLike = (
   input: RequestInfo | URL,
   init?: RequestInit,
@@ -88,21 +103,31 @@ export type FetchLike = (
 
 export type LocalSearchStatus = "idle" | "loading" | "ready" | "error";
 
+export class MissingLocalSearchChunkError extends Error {
+  constructor(semester: string) {
+    super(`No local course chunk for semester ${semester}`);
+    this.name = "MissingLocalSearchChunkError";
+  }
+}
+
 export type LocalSearchEngineOptions = {
   baseUrl?: string;
   fetch?: FetchLike;
   cache?: SearchChunkCache;
   workerFactory?: () => SearchWorker | undefined;
   defaultSemester?: string;
+  queryTransform?: (query: string) => string;
+  searchTextTransform?: (text: string) => string;
+  loadShortNames?: () => Promise<LocalShortNameAlias[]>;
 };
 
 type LoadedChunk = {
   records: SearchProjectionRecord[];
+  searchRecords: SearchProjectionRecord[];
   index: LocalIndex;
   ids: number[];
   facetValues: string[][][];
   shortLatinPrefixes: Map<string, Set<number>>;
-  shortLatinRankScores: Map<string, Map<number, number>>;
   manifest: SearchManifestEntry;
 };
 
@@ -133,6 +158,11 @@ const getEnv = () =>
 const isSuccessful = (response: Response) =>
   response.ok || (response.status >= 200 && response.status < 300);
 
+const MANIFEST_TIMEOUT_MS = 10_000;
+const CHUNK_FIRST_BYTE_TIMEOUT_MS = 15_000;
+const CHUNK_IDLE_TIMEOUT_MS = 20_000;
+const CHUNK_ABSOLUTE_TIMEOUT_MS = 180_000;
+
 const defaultWorkerFactory = () => {
   if (typeof Worker === "undefined") return undefined;
   return new Worker(new URL("./index.worker.ts", import.meta.url), {
@@ -142,15 +172,21 @@ const defaultWorkerFactory = () => {
 
 class WorkerIndex implements LocalIndex {
   private readonly worker: SearchWorker;
+  private readonly onFailure: (index: LocalIndex) => void;
   private nextRequestId = 1;
   private built: Promise<void> | undefined;
   private readonly pending = new Map<number, WorkerPending>();
   private buildResolve: (() => void) | undefined;
   private buildReject: ((error: Error) => void) | undefined;
   private failed: Error | undefined;
+  private terminated = false;
 
-  constructor(worker: SearchWorker) {
+  constructor(
+    worker: SearchWorker,
+    onFailure: (index: LocalIndex) => void = () => {},
+  ) {
     this.worker = worker;
+    this.onFailure = onFailure;
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       const response = event.data;
       if (response.type === "built") {
@@ -160,16 +196,7 @@ class WorkerIndex implements LocalIndex {
         return;
       }
       if (response.type === "error") {
-        const error = new Error(response.message);
-        if (response.requestId !== undefined) {
-          const pending = this.pending.get(response.requestId);
-          if (pending) {
-            this.pending.delete(response.requestId);
-            pending.reject(error);
-          }
-        } else {
-          this.fail(error);
-        }
+        this.fail(new Error(response.message));
         return;
       }
       const pending = this.pending.get(response.requestId);
@@ -183,12 +210,18 @@ class WorkerIndex implements LocalIndex {
   }
 
   private fail(error: Error) {
+    if (this.failed) return;
     this.failed = error;
+    if (!this.terminated) {
+      this.terminated = true;
+      this.worker.terminate();
+    }
     this.buildReject?.(error);
     this.buildResolve = undefined;
     this.buildReject = undefined;
     for (const pending of this.pending.values()) pending.reject(error);
     this.pending.clear();
+    this.onFailure(this);
   }
 
   build(documents: WorkerDocument[]) {
@@ -212,7 +245,6 @@ class WorkerIndex implements LocalIndex {
   }
 
   dispose() {
-    this.worker.terminate();
     this.fail(new Error("Local search worker disposed"));
   }
 }
@@ -318,19 +350,19 @@ const normalizeTextChunk = (payload: unknown): SearchTextChunk => {
     throw new Error("Invalid course-search text chunk");
   }
   if (typeof texts !== "object" || Array.isArray(texts)) {
-    throw new Error("Invalid course-search text records");
+    throw new TypeError("Invalid course-search text records");
   }
 
   const normalizedTexts: SearchTextChunk["texts"] = {};
   for (const [rawId, value] of Object.entries(texts)) {
     const text = value as UnknownRecord;
-    normalizedTexts[rawId] = {
+    const syllabus = cleanSyllabusFields({
       brief: text.brief == null ? null : String(text.brief),
-      keywords: Array.isArray(text.keywords)
-        ? text.keywords.filter((keyword) => keyword != null).map(String)
-        : text.keywords == null
-          ? null
-          : [String(text.keywords)],
+      keywords: normalizeSyllabusKeywords(text.keywords),
+    });
+    normalizedTexts[rawId] = {
+      brief: syllabus.brief,
+      keywords: syllabus.keywords,
     };
   }
   return {
@@ -378,7 +410,7 @@ const hitAttributes = (record: SearchProjectionRecord, value: unknown) => {
   return hit;
 };
 
-/** Return one explicit semester only; multiple semesters must stay remote. */
+/** Return one explicit semester only; multiple semesters use the API fallback. */
 export const semesterFromRequest = (
   request: LocalSearchRequest,
   defaultSemester?: string,
@@ -396,7 +428,7 @@ export const semesterFromRequest = (
     ? rawFacetFilters.map((group) => (Array.isArray(group) ? group : [group]))
     : [];
   const semesters = groups
-    .flatMap((group) => group)
+    .flat()
     .map((condition) => parseFilterCondition(String(condition)))
     .filter(
       (condition) =>
@@ -414,75 +446,38 @@ export const semesterFromRequest = (
         ].map((match) => match[1].replace(/^['"]|['"]$/g, ""))
       : [];
   const all = [...new Set([...semesters, ...filterMatches])];
-  return all.length === 1 ? all[0] : all.length === 0 ? defaultSemester : null;
+  if (all.length === 1) return all[0];
+  if (all.length === 0) return defaultSemester;
+  return null;
 };
 
 const workerIndexFor = (
   records: SearchProjectionRecord[],
   factory: () => SearchWorker | undefined,
+  onFailure?: (index: LocalIndex) => void,
 ) => {
   const worker = factory();
-  return worker ? new WorkerIndex(worker) : makeMainThreadIndex(records);
+  return worker
+    ? new WorkerIndex(worker, onFailure)
+    : makeMainThreadIndex(records);
 };
 
 const buildShortLatinPrefixIndex = (
   records: readonly SearchProjectionRecord[],
 ) => {
   const prefixes = new Map<string, Set<number>>();
-  const rankScores = new Map<string, Map<number, number>>();
-  const setRankScore = (prefix: string, id: number, score: number) => {
-    const scores = rankScores.get(prefix) ?? new Map<number, number>();
-    scores.set(id, Math.max(scores.get(id) ?? 0, score));
-    rankScores.set(prefix, scores);
-  };
-  const addRankPrefixes = (
-    value: string,
-    id: number,
-    score: (prefix: string) => number,
-  ) => {
-    for (let length = 1; length <= Math.min(2, value.length); length += 1) {
-      const prefix = value.slice(0, length);
-      setRankScore(prefix, id, score(prefix));
-    }
-  };
   for (const [id, record] of records.entries()) {
-    const values = searchableFieldValues(record);
-    const latinGroups = searchableLatinTokenGroups(record);
-    for (const token of latinGroups.flat()) {
+    for (const token of searchableTokenGroups(record).flat()) {
       if ([...token].some(isCjkCharacter)) continue;
-      for (let length = 1; length <= Math.min(3, token.length); length += 1) {
+      for (let length = 1; length <= Math.min(1, token.length); length += 1) {
         const prefix = token.slice(0, length);
         const ids = prefixes.get(prefix) ?? new Set<number>();
         ids.add(id);
         prefixes.set(prefix, ids);
       }
     }
-
-    for (const value of values[1] ?? []) {
-      addRankPrefixes(value, id, (prefix) =>
-        value === prefix ? 120_000 : 100_000,
-      );
-    }
-    for (const field of [0, 2]) {
-      for (const value of values[field] ?? []) {
-        addRankPrefixes(value, id, () => 95_000);
-      }
-    }
-    for (const field of [3, 5, 4, 6, 7]) {
-      const score =
-        field === 3 || field === 5
-          ? [90_000, 88_000]
-          : field === 4 || field === 6
-            ? [80_000, 78_000]
-            : [70_000, 68_000];
-      for (const token of latinGroups[field] ?? []) {
-        addRankPrefixes(token, id, (prefix) =>
-          token === prefix ? score[0]! : score[1]!,
-        );
-      }
-    }
   }
-  return { prefixes, rankScores };
+  return prefixes;
 };
 
 const buildFacetValueRows = (records: readonly SearchProjectionRecord[]) =>
@@ -503,15 +498,21 @@ export class LocalSearchEngine {
   private readonly cache: SearchChunkCache;
   private readonly workerFactory: () => SearchWorker | undefined;
   private readonly chunks = new Map<string, Promise<LoadedChunk>>();
-  private readonly failedChunks = new Map<string, Error>();
+  private readonly loadedChunks = new Map<string, LoadedChunk>();
   private readonly textLoads = new Map<string, Promise<void>>();
+  private readonly textGenerations = new Map<string, number>();
   // Rendered hits are copies (InstantSearch spreads each hit and caches the
   // page), so merging into records alone never reaches hits already on
   // screen. Views read deferred text back through getText instead.
   private readonly texts = new Map<string, SearchTextRecord>();
   private readonly listeners = new Set<() => void>();
+  private readonly readyListeners = new Set<(semester: string) => void>();
   private status: LocalSearchStatus = "idle";
   private readonly defaultSemester?: string;
+  private readonly queryTransform: (query: string) => string;
+  private readonly searchTextTransform: (text: string) => string;
+  private readonly loadShortNames?: () => Promise<LocalShortNameAlias[]>;
+  private shortNamesPromise?: Promise<LocalShortNameAlias[]>;
 
   constructor(options: LocalSearchEngineOptions = {}) {
     const env = getEnv();
@@ -526,15 +527,30 @@ export class LocalSearchEngine {
     this.cache = options.cache ?? createIndexedDbSearchChunkCache();
     this.workerFactory = options.workerFactory ?? defaultWorkerFactory;
     this.defaultSemester = options.defaultSemester;
+    this.queryTransform = options.queryTransform ?? ((query) => query);
+    this.searchTextTransform = options.searchTextTransform ?? ((text) => text);
+    this.loadShortNames = options.loadShortNames;
   }
 
   getStatus = () => this.status;
 
+  isReady = (semester: string) => this.loadedChunks.has(semester);
+
   getText = (rawId: string) => this.texts.get(rawId);
+
+  async prefetch(semester = this.defaultSemester): Promise<void> {
+    if (!semester) return;
+    await this.getChunk(semester);
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  };
+
+  subscribeReady = (listener: (semester: string) => void) => {
+    this.readyListeners.add(listener);
+    return () => this.readyListeners.delete(listener);
   };
 
   private setStatus(status: LocalSearchStatus) {
@@ -548,47 +564,83 @@ export class LocalSearchEngine {
   }
 
   private async manifest() {
-    const response = await this.fetchFn(
+    const { response, data } = await fetchJsonWithDeadline<unknown>(
       `${this.baseUrl}/search/chunk/manifest`,
+      MANIFEST_TIMEOUT_MS,
+      undefined,
+      this.fetchFn,
+      "Course-search manifest",
     );
     if (!isSuccessful(response)) {
       throw new Error(`Course-search manifest failed (${response.status})`);
     }
-    return normalizeManifest(await response.json());
+    return normalizeManifest(data);
   }
 
-  private async loadChunk(semester: string): Promise<LoadedChunk> {
-    this.setStatus("loading");
-    const manifest = (await this.manifest()).find(
-      (entry) => entry.id === semester,
-    );
-    if (!manifest)
-      throw new Error(`No local course chunk for semester ${semester}`);
+  private async cachedChunkOrThrow(
+    semester: string,
+    error: unknown,
+  ): Promise<{
+    records: SearchProjectionRecord[];
+    manifest: SearchManifestEntry;
+  }> {
+    const cached = await this.cache.getLatest(semester);
+    if (!cached) throw error;
+    return {
+      records: cached.records,
+      manifest: {
+        id: semester,
+        rowCount: cached.records.length,
+        contentHash: cached.contentHash,
+        formatVersion: cached.formatVersion,
+      },
+    };
+  }
 
-    const key = searchChunkCacheKey(
-      semester,
-      manifest.contentHash,
-      manifest.formatVersion,
-    );
-    const cached = await this.cache.get(key);
-    if (!cached) await this.cache.deleteSemester(semester, key);
+  private async downloadChunk(semester: string) {
+    let entries: SearchManifestEntry[];
+    try {
+      entries = await this.manifest();
+    } catch (error) {
+      return this.cachedChunkOrThrow(semester, error);
+    }
 
-    let records: SearchProjectionRecord[];
-    const response = await this.fetchFn(
-      `${this.baseUrl}/search/chunk/${encodeURIComponent(semester)}`,
-      cached
-        ? { headers: { "If-None-Match": JSON.stringify(manifest.contentHash) } }
-        : undefined,
-    );
-    if (response.status === 304) {
-      if (!cached)
-        throw new Error("Course chunk returned 304 without a cache entry");
-      records = cached.records;
-    } else {
+    const manifest = entries.find((entry) => entry.id === semester);
+    if (!manifest) throw new MissingLocalSearchChunkError(semester);
+
+    try {
+      const key = searchChunkCacheKey(
+        semester,
+        manifest.contentHash,
+        manifest.formatVersion,
+      );
+      const cached = await this.cache.get(key);
+      const { response, data } = await fetchJsonWithIdleTimeout<unknown>(
+        `${this.baseUrl}/search/chunk/${encodeURIComponent(semester)}`,
+        {
+          firstByteMs: CHUNK_FIRST_BYTE_TIMEOUT_MS,
+          idleMs: CHUNK_IDLE_TIMEOUT_MS,
+          absoluteMs: CHUNK_ABSOLUTE_TIMEOUT_MS,
+        },
+        cached
+          ? {
+              headers: {
+                "If-None-Match": JSON.stringify(manifest.contentHash),
+              },
+            }
+          : undefined,
+        this.fetchFn,
+        "Course-search chunk",
+      );
+      if (response.status === 304) {
+        if (!cached)
+          throw new Error("Course chunk returned 304 without a cache entry");
+        return { records: cached.records, manifest };
+      }
       if (!isSuccessful(response)) {
         throw new Error(`Course-search chunk failed (${response.status})`);
       }
-      records = normalizeChunk(await response.json()).map(prepareSearchRecord);
+      const records = normalizeChunk(data).map(prepareSearchRecord);
       if (
         manifest.rowCount !== undefined &&
         records.length !== manifest.rowCount
@@ -603,34 +655,106 @@ export class LocalSearchEngine {
         contentHash: manifest.contentHash,
         records,
       };
-      await this.cache.set(key, cacheValue);
+      let persisted = false;
+      try {
+        persisted = await this.cache.set(key, cacheValue);
+      } catch {
+        // The downloaded chunk is still usable for this page session.
+      }
+      if (persisted) await this.cache.deleteSemester(semester, key);
+      return { records, manifest };
+    } catch (error) {
+      return this.cachedChunkOrThrow(semester, error);
     }
+  }
 
-    const index = workerIndexFor(records, this.workerFactory);
-    await index.build(
-      records.map((record, id) => ({
-        id: String(id),
-        text: searchableText(record),
-      })),
+  private async buildChunk(source: {
+    records: SearchProjectionRecord[];
+    manifest: SearchManifestEntry;
+  }): Promise<LoadedChunk> {
+    const { records, manifest } = source;
+    const searchRecords = records.map((record) =>
+      transformSearchableRecord(record, this.searchTextTransform),
     );
+    const index = workerIndexFor(
+      searchRecords,
+      this.workerFactory,
+      (failedIndex) => this.invalidateChunk(manifest.id, failedIndex),
+    );
+    try {
+      await index.build(
+        searchRecords.map((record, id) => ({
+          id: String(id),
+          text: searchableText(record),
+        })),
+      );
+    } catch (error) {
+      index.dispose?.();
+      throw error;
+    }
     // Pay the Latin matcher cache cost during chunk load, not the first
     // broad query (where it would look like search latency).
     const facetValueRows = buildFacetValueRows(records);
-    this.setStatus("ready");
-    const shortLatinIndex = buildShortLatinPrefixIndex(records);
-    const chunk = {
+    const shortLatinPrefixes = buildShortLatinPrefixIndex(searchRecords);
+    return {
       records,
+      searchRecords,
       index,
       ids: records.map((_, id) => id),
       facetValues: facetValueRows,
-      shortLatinPrefixes: shortLatinIndex.prefixes,
-      shortLatinRankScores: shortLatinIndex.rankScores,
+      shortLatinPrefixes,
       manifest,
     };
-    // A repeat visit can render the separately cached syllabus text as soon
-    // as the small searchable tier is ready. Network revalidation remains
-    // deferred and never delays the first usable result.
-    const cachedText = await this.cachedTextChunk(semester, manifest);
+  }
+
+  private async loadChunk(semester: string): Promise<LoadedChunk> {
+    this.setStatus("loading");
+    // Start the optional alias request alongside the chunk download so a slow
+    // auth server never delays the first search by more than the chunk itself.
+    if (this.loadShortNames) {
+      this.shortNamesPromise ??= this.loadShortNames();
+      this.shortNamesPromise.catch(() => {});
+    }
+    const source = await this.downloadChunk(semester);
+    if (this.shortNamesPromise) {
+      try {
+        const aliases = await this.shortNamesPromise;
+        const aliasMap = new Map<string, string[]>();
+        for (const alias of aliases) {
+          const key = `${alias.identityType}:${alias.identityKey}`;
+          const names = aliasMap.get(key) ?? [];
+          if (!names.includes(alias.shortName)) names.push(alias.shortName);
+          aliasMap.set(key, names);
+        }
+        const records = source.records.map((record) => {
+          const department = record.department
+            .normalize("NFKC")
+            .trim()
+            .replace(/\s+/gu, " ");
+          const course = record.course.normalize("NFKC").replace(/\s+/gu, "");
+          const moduleKey = `${department}:${course}`;
+          const courseCode = `${department}${course}`
+            .replace(/\s+/gu, "")
+            .toUpperCase();
+          return {
+            ...record,
+            short_names: [
+              ...(aliasMap.get(`module:${moduleKey}`) ?? []),
+              ...(aliasMap.get(`course_code:${courseCode}`) ?? []),
+            ],
+          };
+        });
+        source.records = records;
+      } catch {
+        // Short names are an optional alias source; course chunks remain usable
+        // if the public endpoint is unavailable.
+      }
+    }
+    const chunk = await this.buildChunk(source);
+    this.loadedChunks.set(semester, chunk);
+    for (const listener of this.readyListeners) listener(semester);
+    this.setStatus("ready");
+    const cachedText = await this.cachedTextChunk(semester, chunk.manifest);
     if (cachedText) this.mergeTextRecords(chunk, cachedText.texts);
     this.startTextLoad(semester, chunk);
     return chunk;
@@ -663,21 +787,32 @@ export class LocalSearchEngine {
       : this.cache.getLatestText(semester, formatVersion);
   }
 
-  private async loadTextChunk(semester: string, chunk: LoadedChunk) {
+  private async loadTextChunk(
+    semester: string,
+    chunk: LoadedChunk,
+    generation: number,
+  ) {
     const manifest = chunk.manifest;
     const formatVersion = manifest.textFormatVersion ?? manifest.formatVersion;
     const cached = await this.cachedTextChunk(semester, manifest);
 
-    // Cached text is useful before revalidation completes. The request below
-    // still checks the text tier's own ETag and replaces this data if needed.
+    if (!this.isCurrentTextGeneration(semester, generation)) return;
     if (cached) this.mergeTextRecords(chunk, cached.texts);
 
-    const response = await this.fetchFn(
+    const { response, data } = await fetchJsonWithIdleTimeout<unknown>(
       `${this.baseUrl}/search/chunk/${encodeURIComponent(semester)}/text`,
+      {
+        firstByteMs: CHUNK_FIRST_BYTE_TIMEOUT_MS,
+        idleMs: CHUNK_IDLE_TIMEOUT_MS,
+        absoluteMs: CHUNK_ABSOLUTE_TIMEOUT_MS,
+      },
       cached
         ? { headers: { "If-None-Match": JSON.stringify(cached.contentHash) } }
         : undefined,
+      this.fetchFn,
+      "Course-search text chunk",
     );
+    if (!this.isCurrentTextGeneration(semester, generation)) return;
     if (response.status === 304) {
       if (!cached)
         throw new Error("Course text chunk returned 304 without a cache entry");
@@ -687,35 +822,46 @@ export class LocalSearchEngine {
       throw new Error(`Course-search text chunk failed (${response.status})`);
     }
 
-    const textChunk = normalizeTextChunk(await response.json());
+    const textChunk = normalizeTextChunk(data);
     if (textChunk.semester !== semester) {
       throw new Error("Course-search text chunk semester mismatch");
     }
-    // Show the text even when it cannot be versioned for caching (e.g. a
-    // cross-origin response whose ETag is not exposed).
+    if (!this.isCurrentTextGeneration(semester, generation)) return;
     this.mergeTextRecords(chunk, textChunk.texts);
+    // ETag is a cache key only; it is not treated as chunk integrity proof.
     const contentHash =
-      unquoteEntityTag(response.headers.get("etag")) ||
-      manifest.textContentHash;
+      manifest.textContentHash ||
+      unquoteEntityTag(response.headers.get("etag"));
     if (!contentHash) return;
+    if (!this.isCurrentTextGeneration(semester, generation)) return;
     const key = searchTextCacheKey(semester, contentHash, formatVersion);
-    await this.cache.setText(key, {
-      semester,
-      formatVersion,
-      contentHash,
-      texts: textChunk.texts,
-    });
-    await this.cache.deleteTextSemester(semester, key);
+    let persisted = false;
+    try {
+      persisted = await this.cache.setText(key, {
+        semester,
+        formatVersion,
+        contentHash,
+        texts: textChunk.texts,
+      });
+    } catch {
+      // The downloaded text is already merged into the in-memory chunk.
+    }
+    if (persisted) await this.cache.deleteTextSemester(semester, key);
+  }
+
+  private isCurrentTextGeneration(semester: string, generation: number) {
+    return (this.textGenerations.get(semester) ?? 0) === generation;
   }
 
   private startTextLoad(semester: string, chunk: LoadedChunk) {
+    if (this.textLoads.has(semester)) return;
+    const generation = this.textGenerations.get(semester) ?? 0;
     const load = new Promise<void>((resolve) => {
       globalThis.setTimeout(() => {
-        void this.loadTextChunk(semester, chunk)
+        void this.loadTextChunk(semester, chunk, generation)
           .catch((error) => {
             // The small searchable tier remains usable if syllabus text is
-            // unavailable. Keep this failure memoized for this load so every
-            // keystroke cannot start another text request.
+            // unavailable.
             console.warn("Course-search text tier unavailable:", error);
           })
           .finally(resolve);
@@ -729,18 +875,27 @@ export class LocalSearchEngine {
   }
 
   private getChunk(semester: string) {
-    const failed = this.failedChunks.get(semester);
-    if (failed) return Promise.reject(failed);
     const existing = this.chunks.get(semester);
     if (existing) return existing;
-    const promise = this.loadChunk(semester).catch((error) => {
+    let promise: Promise<LoadedChunk>;
+    promise = this.loadChunk(semester).catch((error) => {
       const failure = error instanceof Error ? error : new Error(String(error));
-      this.failedChunks.set(semester, failure);
-      this.setStatus("error");
+      if (this.chunks.get(semester) === promise) this.chunks.delete(semester);
+      this.setStatus(
+        failure instanceof MissingLocalSearchChunkError ? "idle" : "error",
+      );
       throw failure;
     });
     this.chunks.set(semester, promise);
     return promise;
+  }
+
+  private invalidateChunk(semester: string, failedIndex: LocalIndex) {
+    const chunk = this.loadedChunks.get(semester);
+    if (!chunk || chunk.index !== failedIndex) return;
+    this.loadedChunks.delete(semester);
+    this.chunks.delete(semester);
+    chunk.index.dispose?.();
   }
 
   private facetMaps(
@@ -784,7 +939,8 @@ export class LocalSearchEngine {
     const started = performance.now();
     const chunk = await this.getChunk(semester);
     const params = request.params ?? {};
-    const query = String(params.query ?? request.query ?? "");
+    const originalQuery = String(params.query ?? request.query ?? "");
+    const query = this.queryTransform(originalQuery);
     const page = Math.max(
       0,
       Number.isFinite(Number(params.page))
@@ -798,13 +954,22 @@ export class LocalSearchEngine {
         : 20;
     const terms = queryTerms(query);
     const hasSearchTerms = terms.length > 0;
+    const courseCode = parseCourseCodeQuery(originalQuery);
     const refinementMatcher = compileRefinements(params);
-    const indexedIds: readonly (string | number)[] = hasSearchTerms
-      ? await chunk.index.search(query, chunk.records.length)
-      : chunk.ids;
+    let indexedIds: readonly (string | number)[];
+    if (hasSearchTerms && !courseCode && !needsShortGapCjkRecall(query)) {
+      try {
+        indexedIds = await chunk.index.search(query, chunk.records.length);
+      } catch (error) {
+        this.invalidateChunk(semester, chunk.index);
+        throw error;
+      }
+    } else {
+      indexedIds = chunk.ids;
+    }
     const shortLatinPrefix =
       terms.length === 1 &&
-      terms[0]!.length <= 3 &&
+      terms[0]!.length === 1 &&
       ![...terms[0]!].some(isCjkCharacter)
         ? (chunk.shortLatinPrefixes.get(terms[0]!) ?? new Set<number>())
         : undefined;
@@ -833,19 +998,20 @@ export class LocalSearchEngine {
         if (
           (shortLatinPrefix
             ? shortLatinPrefix.has(id)
-            : matchesLocalQueryTerms(chunk.records[id], terms)) &&
+            : matchesLocalQueryTerms(chunk.searchRecords[id], terms, {
+                allowShortLatinPrefixes: !originalQuery
+                  .trim()
+                  .split(/\s+/)
+                  .some(isCodeLikeTerm),
+                courseCode,
+              })) &&
           refinementMatcher(chunk.records[id])
         ) {
           ids.push(id);
         }
       }
     }
-    const rankedIds = rankLocalIdsByTerms(
-      chunk.records,
-      ids,
-      terms,
-      chunk.shortLatinRankScores,
-    );
+    const rankedIds = rankLocalIdsByTerms(chunk.searchRecords, ids, terms);
     const start = page * hitsPerPage;
     const selected =
       hitsPerPage === 0 ? [] : rankedIds.slice(start, start + hitsPerPage);
@@ -866,7 +1032,7 @@ export class LocalSearchEngine {
       hitsPerPage,
       processingTimeMS: Math.max(0, Math.round(performance.now() - started)),
       exhaustiveNbHits: true,
-      query,
+      query: originalQuery,
       params: serializeParams(params),
       facets,
     };
@@ -880,7 +1046,9 @@ export class LocalSearchEngine {
     const chunk = await this.getChunk(semester);
     const params = request.params ?? {};
     const facetName = String(params.facetName ?? "");
-    const query = String(params.facetQuery ?? "").toLocaleLowerCase("zh-TW");
+    const query = this.queryTransform(
+      String(params.facetQuery ?? ""),
+    ).toLocaleLowerCase("zh-TW");
     const refinementMatcher = compileRefinements(params, facetName);
     const ids = chunk.records
       .map((_, id) => id)
@@ -893,7 +1061,11 @@ export class LocalSearchEngine {
           ? new Set(facetValues(chunk.records[id], facetName))
           : (chunk.facetValues[id]?.[localIndex] ?? []);
       for (const value of values) {
-        if (value.toLocaleLowerCase("zh-TW").includes(query)) {
+        if (
+          this.searchTextTransform(value)
+            .toLocaleLowerCase("zh-TW")
+            .includes(query)
+        ) {
           counts.set(value, (counts.get(value) ?? 0) + 1);
         }
       }
@@ -914,15 +1086,21 @@ export class LocalSearchEngine {
   async clear(semester?: string) {
     const semesters = semester
       ? [semester]
-      : [...new Set([...this.chunks.keys(), ...this.failedChunks.keys()])];
+      : [
+          ...new Set([
+            ...this.chunks.keys(),
+            ...this.loadedChunks.keys(),
+            ...this.textLoads.keys(),
+          ]),
+        ];
     for (const id of semesters) {
+      this.textGenerations.set(id, (this.textGenerations.get(id) ?? 0) + 1);
       const chunk = await this.chunks.get(id)?.catch(() => undefined);
-      chunk?.index.dispose?.();
-      this.chunks.delete(id);
-      this.failedChunks.delete(id);
+      if (chunk) this.invalidateChunk(id, chunk.index);
+      else this.chunks.delete(id);
       this.textLoads.delete(id);
     }
-    if (!this.chunks.size && !this.failedChunks.size) this.setStatus("idle");
+    if (!this.chunks.size) this.setStatus("idle");
   }
 
   getDefaultSemester() {

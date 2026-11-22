@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Badge } from "@courseweb/ui";
-import { Button } from "@courseweb/ui";
 import {
+  Badge,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -34,6 +34,7 @@ import {
 } from "@/app/[lang]/(mods-pages)/student/planner/lib/status";
 import { useConfirm } from "@/app/[lang]/(mods-pages)/student/planner/lib/use-confirm";
 import useDictionary from "@/dictionaries/useDictionary";
+import { activateOnKey } from "@/lib/activate-on-key";
 
 interface CourseListItemProps {
   course: ItemDocType;
@@ -152,8 +153,11 @@ export function CourseListItem({
       {...listeners}
       {...attributes}
       className={`flex items-center p-2 rounded-md border ${isSelected ? "border-primary" : isMultiSelected ? "border-primary bg-primary/10" : "border-border"}
-        bg-neutral-50 dark:bg-neutral-800 cursor-pointer hover:border-primary transition-colors duration-200 group relative touch-none`}
+        bg-muted/50 cursor-pointer hover:border-primary transition-colors duration-200 group relative touch-none`}
       onClick={onClick}
+      onKeyDown={activateOnKey(() => onClick())}
+      role="button"
+      tabIndex={0}
     >
       {/* Selection checkbox - always rendered, at reduced opacity until hover/focus/selected */}
       <button
@@ -173,7 +177,7 @@ export function CourseListItem({
       >
         <div
           className={`w-4 h-4 rounded border flex items-center justify-center
-          ${isMultiSelected ? "bg-primary border-primary" : "border-neutral-500 bg-neutral-50 dark:bg-neutral-800"}`}
+          ${isMultiSelected ? "bg-primary border-primary" : "border-border bg-muted/50"}`}
         >
           {isMultiSelected && <Check className="h-3 w-3" />}
         </div>
@@ -194,7 +198,7 @@ export function CourseListItem({
           </Badge>
         </div>
         <div className="font-medium truncate">{course.title}</div>
-        <div className="flex items-center mt-1 text-xs text-neutral-400">
+        <div className="flex items-center mt-1 text-xs text-muted-foreground">
           <span>{parentName}</span>
           <span className="mx-1">•</span>
           <span>{semesterStatusText}</span>
@@ -245,7 +249,7 @@ export function CourseListItem({
               {dict.planner.courseList.markAsInProgress}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleStatusChange("planned")}>
-              <CircleDashed className="h-4 w-4 mr-2 text-neutral-400" />
+              <CircleDashed className="h-4 w-4 mr-2 text-muted-foreground" />
               {dict.planner.courseList.markAsPlanned}
             </DropdownMenuItem>
             <DropdownMenuSeparator />

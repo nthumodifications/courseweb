@@ -18,26 +18,76 @@ enum AdminRole {
 }
 
 model User {
-  id                  String               @id @default(uuid())
-  userId              String               @unique
-  name                String
-  nameEn              String               @map("name_en")
-  email               String
-  inschool            Boolean
-  cid                 String?
-  lmsid               String?
-  role                AdminRole            @default(USER)
-  banned              Boolean              @default(false)
-  bannedReason        String?
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  authSessions        AuthSessions[]
-  tokens              Token[]
-  authCodes           AuthCode[]
-  apiKeys             ApiKey[]
-  calendarShareTokens CalendarShareToken[]
-  clientConsents      ClientConsent[]
-  adminActions        AdminAuditLog[]
+  id                    String               @id @default(uuid())
+  userId                String               @unique
+  name                  String
+  nameEn                String               @map("name_en")
+  email                 String
+  inschool              Boolean
+  cid                   String?
+  lmsid                 String?
+  role                  AdminRole            @default(USER)
+  banned                Boolean              @default(false)
+  bannedReason          String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  authSessions          AuthSessions[]
+  tokens                Token[]
+  authCodes             AuthCode[]
+  apiKeys               ApiKey[]
+  calendarShareTokens   CalendarShareToken[]
+  clientConsents        ClientConsent[]
+  adminActions          AdminAuditLog[]
+  courseReviews         CourseReview[]
+  shortNameEdits        CourseShortName[] @relation("CourseShortNameEditor")
+  shortNameRevisions    CourseShortNameRevision[]
+  reviewReports         CourseReviewReport[] @relation("CourseReviewReportReporter")
+  resolvedReviewReports CourseReviewReport[] @relation("CourseReviewReportResolver")
+  pushSubscriptions     PushSubscription[]
+}
+
+model PushSubscription {
+  id                   String   @id @default(uuid())
+  userId               String
+  endpoint             String   @unique
+  p256dh               String
+  auth                 String
+  language             String
+  courseChanges        Boolean  @default(true)
+  announcementSources  String[] @default([])
+  lastCourseChangeId   BigInt   @default(0)
+  lastDigestDate       String?
+  failureCount         Int      @default(0)
+  testWindowStartedAt  DateTime? @db.Timestamptz(3)
+  testCount            Int      @default(0)
+  createdAt            DateTime @default(now())
+  lastSeenAt           DateTime @default(now())
+  user                 User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, lastSeenAt])
+  @@index([courseChanges, lastCourseChangeId])
+  @@map("push_subscriptions")
+}
+
+model PushNotifierLease {
+  id          Int      @id
+  lockedUntil DateTime @db.Timestamptz(3) @map("locked_until")
+  holder      String
+
+  @@map("push_notifier_lease")
+}
+
+model UserStorage {
+  userId       String
+  key          String
+  value        Json
+  updatedAt    Float?
+  lastModified Float
+  deviceId     String?
+
+  @@id([userId, key])
+  @@index([userId])
+  @@map("user_storage")
 }
 
 // Every write an admin makes through the admin center lands here. Role changes
@@ -182,4 +232,115 @@ model CalendarShareToken {
   revokedAt          DateTime?
   createdAt          DateTime  @default(now())
   lastUsedAt         DateTime?
+}
+
+enum CourseReviewStatus {
+  VISIBLE
+  HIDDEN
+  REMOVED
+}
+
+enum CourseReviewSource {
+  NATIVE
+  PTT
+}
+
+enum CourseReviewReportReason {
+  PERSONAL_ATTACK
+  EXAM_LEAK
+  SPAM
+  OFF_TOPIC
+  OTHER
+}
+
+model CourseReview {
+  id            String               @id @default(uuid())
+  userId        String?
+  moduleKey     String
+  instructor    String
+  semester      String?
+  coolness      Int?
+  sweetness     Int?
+  learning      Int?
+  attendance    String?
+  examStyle     String[]
+  body          String
+  source        CourseReviewSource   @default(NATIVE)
+  sourceUrl     String?
+  sourceAuthor  String?
+  sourcePostedAt DateTime?
+  status        CourseReviewStatus   @default(VISIBLE)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  user          User?                @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  reports    CourseReviewReport[]
+
+  @@unique([userId, moduleKey, instructor])
+  @@unique([sourceUrl, instructor])
+  @@index([moduleKey])
+  @@index([instructor])
+  @@index([source])
+}
+
+model CourseReviewReport {
+  id           String                   @id @default(uuid())
+  reviewId     String
+  reason       CourseReviewReportReason
+  note         String?
+  reporterId   String
+  createdAt    DateTime                 @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+  review       CourseReview             @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter     User                     @relation("CourseReviewReportReporter", fields: [reporterId], references: [userId], onDelete: Cascade)
+  resolvedBy   User?                    @relation("CourseReviewReportResolver", fields: [resolvedById], references: [userId], onDelete: SetNull)
+
+  @@unique([reviewId, reporterId])
+  @@index([reviewId])
+  @@index([resolvedAt])
+}
+
+enum CourseShortNameIdentityType {
+  MODULE
+  COURSE_CODE
+}
+
+enum CourseShortNameLanguage {
+  ZH
+  EN
+}
+
+model CourseShortName {
+  id           String                      @id @default(uuid())
+  identityType CourseShortNameIdentityType
+  identityKey  String
+  language     CourseShortNameLanguage
+  shortName    String
+  locked       Boolean                     @default(false)
+  updatedById  String
+  createdAt    DateTime                    @default(now())
+  updatedAt    DateTime                    @updatedAt
+  updatedBy    User                        @relation("CourseShortNameEditor", fields: [updatedById], references: [userId], onDelete: Restrict)
+  revisions    CourseShortNameRevision[]
+
+  @@unique([identityType, identityKey, language])
+  @@index([updatedById])
+  @@map("course_short_names")
+}
+
+// Revisions are inserted for every name edit and admin revert. The API never
+// updates or deletes these rows, preserving the editor and previous value.
+model CourseShortNameRevision {
+  id        String          @id @default(uuid())
+  entryId   String
+  editorId  String
+  shortName String
+  action    String          @default("EDIT")
+  createdAt DateTime        @default(now())
+  entry     CourseShortName @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  editor    User            @relation(fields: [editorId], references: [userId], onDelete: Restrict)
+
+  @@index([entryId, createdAt])
+  @@index([editorId, createdAt])
+  @@map("course_short_name_revisions")
 }

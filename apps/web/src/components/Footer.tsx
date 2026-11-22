@@ -1,6 +1,5 @@
 import { Github, Mail, Instagram, Facebook } from "lucide-react";
 import { Button } from "@courseweb/ui";
-import { Badge } from "@courseweb/ui";
 import FullLogo from "./Branding/FullLogo";
 import NTHUModsLogo from "./Branding/NTHUModsLogo";
 import { Link, useParams } from "react-router-dom";
@@ -10,7 +9,7 @@ import useDictionary from "@/dictionaries/useDictionary";
 const Footer = () => {
   const { lang } = useParams<{ lang: string }>();
   const dict = useDictionary();
-  const routeLang = lang === "en" ? "en" : "zh";
+  const routeLang = lang === "en" || lang === "zh-cn" ? lang : "zh";
   return (
     <div className="py-4 flex flex-col gap-4">
       <div className="flex flex-col md:flex-row justify-between">
@@ -30,23 +29,52 @@ const Footer = () => {
             <a
               target="_blank"
               href="https://github.com/nthumodifications/courseweb"
+              aria-label={dict.footer.github}
             >
-              <Github size="20" className="text-muted-foreground" />
+              <Github
+                size="20"
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
             </a>
           </Button>
           <Button className="h-8 w-8" variant="ghost" size="icon" asChild>
-            <a target="_blank" href="mailto:nthumods@gmail.com">
-              <Mail size="20" className="text-muted-foreground" />
+            <a
+              target="_blank"
+              href="mailto:nthumods@gmail.com"
+              aria-label={dict.footer.email}
+            >
+              <Mail
+                size="20"
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
             </a>
           </Button>
           <Button className="h-8 w-8" variant="ghost" size="icon" asChild>
-            <a target="_blank" href="https://www.instagram.com/nthumods">
-              <Instagram size="20" className="text-muted-foreground" />
+            <a
+              target="_blank"
+              href="https://www.instagram.com/nthumods"
+              aria-label={dict.footer.instagram}
+            >
+              <Instagram
+                size="20"
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
             </a>
           </Button>
           <Button className="h-8 w-8" variant="ghost" size="icon" asChild>
-            <a target="_blank" href="https://facebook.com/nthumods">
-              <Facebook size="20" className="text-muted-foreground" />
+            <a
+              target="_blank"
+              href="https://facebook.com/nthumods"
+              aria-label={dict.footer.facebook}
+            >
+              <Facebook
+                size="20"
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
             </a>
           </Button>
         </div>

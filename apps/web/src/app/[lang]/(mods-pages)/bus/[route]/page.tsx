@@ -12,9 +12,11 @@ import { Route1LineIcon } from "@/components/BusIcons/Route1LineIcon";
 import { Route2LineIcon } from "@/components/BusIcons/Route2LineIcon";
 import { useParams, useNavigate } from "react-router-dom";
 import useDictionary from "@/dictionaries/useDictionary";
+import { intlLocale } from "@/helpers/contentLanguage";
 import { useEffect } from "react";
 import { Language } from "@/types/settings";
 import { Helmet } from "react-helmet-async";
+import { serializeJsonLd } from "@/lib/seo";
 
 type BusRouteDetailsPageProps = {
   params: {
@@ -27,12 +29,11 @@ const BusRouteDetailsPage = () => {
   const dict = useDictionary();
   const navigate = useNavigate();
 
-  const routeNames: Record<string, { zh: string; en: string }> = {
-    main: { zh: "校園公車", en: "Main Campus Bus" },
-    nanda: { zh: "南大校區區間車", en: "Nanda Campus Shuttle" },
+  const routeNames: Record<string, string> = {
+    main: dict.bus.campus_bus,
+    nanda: dict.bus.nanda_shuttle,
   };
-  const routeInfo = routeNames[route] ?? { zh: "校車", en: "Campus Bus" };
-  const routeName = lang === "zh" ? routeInfo.zh : routeInfo.en;
+  const routeName = routeNames[route] ?? dict.bus.fallback_route;
 
   const busRouteJsonLd = [
     {
@@ -42,13 +43,13 @@ const BusRouteDetailsPage = () => {
         {
           "@type": "ListItem",
           position: 1,
-          name: "首頁",
+          name: dict.course.seo.home,
           item: `https://nthumods.com/${lang}`,
         },
         {
           "@type": "ListItem",
           position: 2,
-          name: "校車",
+          name: dict.navigation.bus,
           item: `https://nthumods.com/${lang}/bus`,
         },
         {
@@ -62,10 +63,13 @@ const BusRouteDetailsPage = () => {
     {
       "@context": "https://schema.org",
       "@type": "WebPage",
-      name: `${routeName} - 校車時刻表 | NTHUMods`,
-      description: `查看清華大學校車${routeName}即時時刻表、路線圖與站點資訊`,
+      name: dict.bus.route_page_title.replace("{route}", routeName),
+      description: dict.bus.route_page_description.replace(
+        "{route}",
+        routeName,
+      ),
       url: `https://nthumods.com/${lang}/bus/${route}`,
-      inLanguage: lang === "en" ? "en-US" : "zh-TW",
+      inLanguage: intlLocale(lang),
       isPartOf: { "@type": "WebSite", url: "https://nthumods.com" },
     },
   ];
@@ -73,7 +77,7 @@ const BusRouteDetailsPage = () => {
   const seoHelmet = (
     <Helmet>
       <script type="application/ld+json">
-        {JSON.stringify(busRouteJsonLd)}
+        {serializeJsonLd(busRouteJsonLd)}
       </script>
     </Helmet>
   );
@@ -105,21 +109,13 @@ const BusRouteDetailsPage = () => {
     enabled: route === "nanda",
   });
 
-  const {
-    data: route1BusData,
-    isLoading: isRoute1BusLoading,
-    error: route1BusError,
-  } = useQuery({
+  const { isLoading: isRoute1BusLoading, error: route1BusError } = useQuery({
     queryKey: ["route1Buses"],
     queryFn: getRoute1Buses,
     enabled: route === "route1",
   });
 
-  const {
-    data: route2BusData,
-    isLoading: isRoute2BusLoading,
-    error: route2BusError,
-  } = useQuery({
+  const { isLoading: isRoute2BusLoading, error: route2BusError } = useQuery({
     queryKey: ["route2Buses"],
     queryFn: getRoute2Buses,
     enabled: route === "route2",
@@ -148,9 +144,7 @@ const BusRouteDetailsPage = () => {
       <>
         {seoHelmet}
         <div className="flex justify-center items-center min-h-[200px]">
-          <div className="text-red-500">
-            {dict.bus.load_error}
-          </div>
+          <div className="text-red-500">{dict.bus.load_error}</div>
         </div>
       </>
     );
@@ -172,13 +166,13 @@ const BusRouteDetailsPage = () => {
             },
           ]}
           up={{
-            title: dict.bus.to + dict.bus.tsmc,
+            title: dict.bus.to_tsmc,
             info: mainBusData.toward_TSMC_building_info,
             weekday: mainBusData.weekday_bus_schedule_toward_TSMC_building,
             weekend: mainBusData.weekend_bus_schedule_toward_TSMC_building,
           }}
           down={{
-            title: dict.bus.to + dict.bus.north_gate,
+            title: dict.bus.to_north_gate,
             info: mainBusData.toward_main_gate_info,
             weekday: mainBusData.weekday_bus_schedule_toward_main_gate,
             weekend: mainBusData.weekend_bus_schedule_toward_main_gate,
@@ -202,13 +196,13 @@ const BusRouteDetailsPage = () => {
             },
           ]}
           up={{
-            title: dict.bus.to + dict.bus.nanda,
+            title: dict.bus.to_nanda,
             info: nandaBusData.toward_south_campus_info,
             weekday: nandaBusData.weekday_bus_schedule_toward_south_campus,
             weekend: nandaBusData.weekend_bus_schedule_toward_south_campus,
           }}
           down={{
-            title: dict.bus.to + dict.bus.main_campus,
+            title: dict.bus.to_main_campus,
             info: nandaBusData.toward_main_campus_info,
             weekday: nandaBusData.weekday_bus_schedule_toward_main_campus,
             weekend: nandaBusData.weekend_bus_schedule_toward_main_campus,

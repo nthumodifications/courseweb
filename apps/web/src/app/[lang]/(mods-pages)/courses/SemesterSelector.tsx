@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import useCustomMenu from "@/app/[lang]/(mods-pages)/courses/useCustomMenu";
 import {
   Select,
@@ -8,24 +9,51 @@ import {
   SelectValue,
 } from "@courseweb/ui";
 import { toPrettySemester } from "@/helpers/semester";
-import { lastSemester, semesterInfo } from "@courseweb/shared";
+import { semesterInfo } from "@courseweb/shared";
 import useDictionary from "@/dictionaries/useDictionary";
+import { shouldDefaultSemester } from "./semesterDefault";
+import { useDefaultSemesterId } from "@/hooks/useSemesters";
 
 const SemesterSelector = () => {
   const dict = useDictionary();
+  const [searchParams] = useSearchParams();
+  const hasUserSelectedSemester = useRef(false);
+  const lastDefaultedSemester = useRef<string>();
   // refine semester for semester selector
   const { items, refine, canRefine } = useCustomMenu({
     attribute: "semester",
   });
+  const selectedSemester = items.find((item) => item.isRefined)?.value;
+  const defaultSemester = useDefaultSemesterId();
 
   useEffect(() => {
-    if (canRefine && !items.find((item) => item.isRefined)) {
-      // default to the latest semester
-      refine(lastSemester.id);
+    if (
+      selectedSemester &&
+      !lastDefaultedSemester.current &&
+      searchParams.get("nthu_courses[menu][semester]") === null &&
+      !hasUserSelectedSemester.current
+    ) {
+      lastDefaultedSemester.current = selectedSemester;
     }
-  }, [canRefine, items, refine]);
+    if (
+      shouldDefaultSemester({
+        canRefine,
+        hasRefinedItem: Boolean(selectedSemester),
+        refinedSemester: selectedSemester,
+        hasExplicitSemester:
+          searchParams.get("nthu_courses[menu][semester]") !== null,
+        hasUserSelectedSemester: hasUserSelectedSemester.current,
+        lastDefaultedSemester: lastDefaultedSemester.current,
+        defaultSemester,
+      })
+    ) {
+      if (selectedSemester !== defaultSemester) refine(defaultSemester);
+      lastDefaultedSemester.current = defaultSemester;
+    }
+  }, [canRefine, defaultSemester, refine, searchParams, selectedSemester]);
 
   const handleSelect = (v: string) => {
+    hasUserSelectedSemester.current = true;
     refine(v);
   };
 
@@ -36,12 +64,12 @@ const SemesterSelector = () => {
 
   return (
     <Select value={selected} onValueChange={handleSelect}>
-      <SelectTrigger className="w-[200px] ">
+      <SelectTrigger className="h-10 w-36 border-transparent bg-surface">
         <SelectValue placeholder={dict.course.refine.semester} />
       </SelectTrigger>
       <SelectContent>
         {[...semesterInfo]
-          .sort((a, b) => parseInt(b.id) - parseInt(a.id))
+          .sort((a, b) => Number.parseInt(b.id) - Number.parseInt(a.id))
           .map((item) => (
             <SelectItem value={item.id} key={item.id}>
               {toPrettySemester(item.id)} {dict.course.refine.semester}

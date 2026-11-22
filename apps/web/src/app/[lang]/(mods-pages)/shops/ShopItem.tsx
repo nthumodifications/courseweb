@@ -4,7 +4,9 @@ import { MapPin, MapPinned, Phone, Clock, Info } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { getDiningMapHref } from "@/features/dining/locations";
 import type { DiningShop } from "./types";
+import { checkOpen, getTodayKey } from "./shop-hours";
 import useDictionary from "@/dictionaries/useDictionary";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 
 interface ShopItemProps {
   shop: DiningShop;
@@ -12,291 +14,35 @@ interface ShopItemProps {
     search: string;
     open: boolean;
     area: string;
+    areas?: string[];
   };
 }
 
-const checkOpen = (schedule: string): [boolean, string, string?] => {
-  if (schedule == "24小時") {
-    return [true, "營業中", "24小時營業"];
-  }
-  if (schedule == "") {
-    return [false, "今日休息"];
-  }
-  if (schedule.includes("、")) {
-    const days = [
-      "sunday",
-      "weekday",
-      "weekday",
-      "weekday",
-      "weekday",
-      "weekday",
-      "saturday",
-    ];
-    const today = days[new Date().getDay()];
-    if (today == "weekday") {
-      const timeslot1 = schedule.match(
-        /(?<=(週|周)一(~|至)(週|周)五:?)\d{1,2}:\d{1,2}:\d{1,2}:\d{1,2}(?=、)/,
-      );
-      if (timeslot1) {
-        schedule = schedule.replace(/(\d{1,2}:\d{2}):(\d{1,2}:\d{2})/, "$1-$2");
-      }
-
-      const timeslot = schedule.match(
-        /(?<=(週|周)一(~|至)(週|周)五:?)\d{1,2}:\d{1,2}-\d{1,2}:\d{1,2}(?=、)/,
-      );
-      if (!timeslot) {
-        return [false, "無資訊"];
-      }
-      let [start, end] = timeslot[0].split("-");
-      let startDate = new Date();
-      startDate.setHours(
-        parseInt(start.split(":")[0]),
-        parseInt(start.split(":")[1]),
-        0,
-      );
-      let endDate = new Date();
-      endDate.setHours(
-        parseInt(end.split(":")[0]),
-        parseInt(end.split(":")[1]),
-        0,
-      );
-
-      let now = new Date();
-      if (
-        now < startDate &&
-        startDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      if (
-        now > startDate &&
-        now < endDate &&
-        endDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [true, "即將休息", end + "後休息"];
-      }
-      if (now > startDate && now < endDate) {
-        return [true, "營業中", end + "後休息"];
-      }
-      if (now > endDate) {
-        return [false, "休息中"];
-      }
-      if (now < endDate) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      return [false, "無資訊"];
-    }
-    if (today == "saturday") {
-      const timeslot = schedule.match(
-        /(?<=(週|周)六:?)\d{2}:\d{2}-\d{2}:\d{2}/,
-      );
-      if (!timeslot) {
-        return [false, "無資訊"];
-      }
-      let [start, end] = timeslot[0].split("-");
-      let startDate = new Date();
-      startDate.setHours(
-        parseInt(start.split(":")[0]),
-        parseInt(start.split(":")[1]),
-        0,
-      );
-      let endDate = new Date();
-      endDate.setHours(
-        parseInt(end.split(":")[0]),
-        parseInt(end.split(":")[1]),
-        0,
-      );
-
-      let now = new Date();
-      if (
-        now < startDate &&
-        startDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      if (
-        now > startDate &&
-        now < endDate &&
-        endDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [true, "即將休息", end + "後休息"];
-      }
-      if (now > startDate && now < endDate) {
-        return [true, "營業中", end + "後休息"];
-      }
-      if (now > endDate) {
-        return [false, "休息中"];
-      }
-      if (now < endDate) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      return [false, "無資訊"];
-    }
-    if (today == "sunday") {
-      const timeslot = schedule.match(
-        /(?<=(週|周)日:?)\d{2}:\d{2}-\d{2}:\d{2}/,
-      );
-      if (!timeslot) {
-        return [false, "無資訊"];
-      }
-      let [start, end] = timeslot[0].split("-");
-      let startDate = new Date();
-      startDate.setHours(
-        parseInt(start.split(":")[0]),
-        parseInt(start.split(":")[1]),
-        0,
-      );
-      let endDate = new Date();
-      endDate.setHours(
-        parseInt(end.split(":")[0]),
-        parseInt(end.split(":")[1]),
-        0,
-      );
-
-      let now = new Date();
-      if (
-        now < startDate &&
-        startDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      if (
-        now > startDate &&
-        now < endDate &&
-        endDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [true, "即將休息", end + "後休息"];
-      }
-      if (now > startDate && now < endDate) {
-        return [true, "營業中", end + "後休息"];
-      }
-      if (now > endDate) {
-        return [false, "休息中"];
-      }
-      if (now < endDate) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      return [false, "無資訊"];
-    }
-  }
-  if (schedule.includes(",")) {
-    let timeslots = schedule.split(",").map((slot) => slot.trim());
-    for (let slot of timeslots) {
-      let [start, end] = slot.split("-");
-      let startDate = new Date();
-      startDate.setHours(
-        parseInt(start.split(":")[0]),
-        parseInt(start.split(":")[1]),
-        0,
-      );
-      let endDate = new Date();
-      endDate.setHours(
-        parseInt(end.split(":")[0]),
-        parseInt(end.split(":")[1]),
-        0,
-      );
-
-      let now = new Date();
-      if (
-        now < startDate &&
-        startDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      if (
-        now > startDate &&
-        now < endDate &&
-        endDate.valueOf() - now.valueOf() < 3600 * 1000
-      ) {
-        return [true, "即將休息", end + "後休息"];
-      }
-      if (now > startDate && now < endDate) {
-        return [true, "營業中", end + "後休息"];
-      }
-      if (now > endDate) {
-        continue;
-      }
-      if (now < endDate) {
-        return [false, "即將開始", start + "開始營業"];
-      }
-      return [false, "無資訊"];
-    }
-  }
-  if (schedule.includes("-")) {
-    let [start, end] = schedule.split("-");
-    let startDate = new Date();
-    startDate.setHours(
-      parseInt(start.split(":")[0]),
-      parseInt(start.split(":")[1]),
-      0,
-    );
-    let endDate = new Date();
-    endDate.setHours(
-      parseInt(end.split(":")[0]),
-      parseInt(end.split(":")[1]),
-      0,
-    );
-
-    let now = new Date();
-    if (now < startDate && startDate.valueOf() - now.valueOf() < 3600 * 1000) {
-      return [false, "即將開始", start + "開始營業"];
-    }
-    if (
-      now > startDate &&
-      now < endDate &&
-      endDate.valueOf() - now.valueOf() < 3600 * 1000
-    ) {
-      return [true, "即將休息", end + "後休息"];
-    }
-    if (now > startDate && now < endDate) {
-      return [true, "營業中", end + "後休息"];
-    }
-    if (now > endDate) {
-      return [false, "休息中"];
-    }
-    if (now < endDate) {
-      return [false, "即將開始", start + "開始營業"];
-    }
-    return [false, "無資訊"];
-  }
-  return [false, "無資訊"];
-};
-
 const ShopItem: React.FC<ShopItemProps> = ({ shop, filter }) => {
   const dict = useDictionary();
+  const localizeData = useLocalizedZhData();
   const { lang } = useParams<{ lang: string }>();
   const mapHref = getDiningMapHref(lang, shop.area);
-  const days = [
-    "sunday",
-    "weekday",
-    "weekday",
-    "weekday",
-    "weekday",
-    "weekday",
-    "saturday",
-  ];
-  const today = days[new Date().getDay()];
+  const today = getTodayKey();
 
   let [isOpen, status, message] = checkOpen(shop.schedule[today]);
 
   if (
-    filter &&
-    filter.search &&
+    filter?.search &&
     !shop.name.toLowerCase().includes(filter.search.toLowerCase())
   ) {
     return null;
   }
 
-  if (filter && filter.open && !isOpen) {
+  if (filter?.open && !isOpen) {
     return null;
   }
 
-  if (
-    filter &&
-    filter.area &&
-    filter.area !== shop.area &&
-    filter.area !== "anywhere"
-  ) {
+  if (filter?.area && filter.area !== shop.area && filter.area !== "anywhere") {
+    return null;
+  }
+
+  if (filter?.areas && !filter.areas.includes(shop.area)) {
     return null;
   }
 
@@ -325,10 +71,12 @@ const ShopItem: React.FC<ShopItemProps> = ({ shop, filter }) => {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-col">
-          <span className="font-bold">{shop.name}</span>
+          <span className="font-bold">{localizeData(shop.name)}</span>
           <div className="flex items-center gap-1">
             <MapPin size="14" />
-            <span className="text-muted-foreground text-sm">{shop.area}</span>
+            <span className="text-muted-foreground text-sm">
+              {localizeData(shop.area)}
+            </span>
           </div>
           <div className="flex items-center gap-1 mt-2">
             <div className="flex gap-2 flex-col sm:items-center sm:flex-row">
@@ -339,7 +87,7 @@ const ShopItem: React.FC<ShopItemProps> = ({ shop, filter }) => {
                 {statusLabel}
               </Badge>
               <span className="text-muted-foreground text-sm">
-                {messageLabel}
+                {messageLabel ? localizeData(messageLabel) : messageLabel}
               </span>
             </div>
           </div>
@@ -368,13 +116,17 @@ const ShopItem: React.FC<ShopItemProps> = ({ shop, filter }) => {
           <div className="grid grid-cols-[1.5rem_auto]">
             <Clock size="14" className="self-center" />
             <span className="text-muted-foreground text-sm">
-              {shop.schedule[today] || dict.shops.closed_today}
+              {shop.schedule[today]
+                ? localizeData(shop.schedule[today])
+                : dict.shops.closed_today}
             </span>
           </div>
           {shop.note && (
             <div className="grid grid-cols-[1.5rem_auto]">
               <Info size="14" className="mt-1" />
-              <span className="text-muted-foreground text-sm">{shop.note}</span>
+              <span className="text-muted-foreground text-sm">
+                {localizeData(shop.note)}
+              </span>
             </div>
           )}
         </div>

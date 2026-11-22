@@ -1,7 +1,17 @@
 import { useSettings } from "@/hooks/contexts/settings";
 import useDictionary from "@/dictionaries/useDictionary";
-import { Badge } from "@courseweb/ui";
 import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
   Table,
   TableBody,
   TableCell,
@@ -15,32 +25,26 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@courseweb/ui";
 
 import { GradeObject } from "@/types/grades";
 import { toPrettySemester } from "@/helpers/semester";
-import { lazy, Suspense, useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@courseweb/ui";
-import { Card, CardContent, CardHeader, CardTitle } from "@courseweb/ui";
-import { Button } from "@courseweb/ui";
+import { Suspense, useState } from "react";
 import { useMediaQuery } from "usehooks-ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@courseweb/ui";
 import { ExternalLink } from "lucide-react";
-import { distinct } from "rxjs";
+import { lazyWithRetry } from "@/lib/chunk-recovery";
 
-const GPAChart = lazy(() =>
+const GPAChart = lazyWithRetry(() =>
   import("./GPAChart").then((m) => ({ default: m.GPAChart })),
 );
-const ClassRankChart = lazy(() =>
+const ClassRankChart = lazyWithRetry(() =>
   import("./ClassRankChart").then((m) => ({ default: m.ClassRankChart })),
 );
-const DeptRankChart = lazy(() =>
+const DeptRankChart = lazyWithRetry(() =>
   import("./DeptRankChart").then((m) => ({ default: m.DeptRankChart })),
 );
 
@@ -55,7 +59,11 @@ const SemesterGradeCard = ({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant={"outline"} size={"icon"}>
+        <Button
+          variant={"outline"}
+          size={"icon"}
+          aria-label={dict.a11y.view_semester_details}
+        >
           <ExternalLink className="w-4 h-4" />
         </Button>
       </DialogTrigger>
@@ -87,7 +95,7 @@ const SemesterGradeCard = ({
             </TableBody>
           </Table>
           <Table className="w-full">
-            <TableHeader className="text-slate-900 text-base font-bold leading-normal">
+            <TableHeader className="text-foreground text-base font-bold leading-normal">
               {dict.grade.credit}
             </TableHeader>
             <TableBody>
@@ -118,7 +126,7 @@ const SemesterGradeCard = ({
             </TableBody>
           </Table>
           <Table className="w-full">
-            <TableHeader className="text-slate-900 text-base font-bold leading-normal">
+            <TableHeader className="text-foreground text-base font-bold leading-normal">
               {dict.grade.ranking}
             </TableHeader>
             <TableBody>
@@ -156,20 +164,18 @@ const SemesterGradeCard = ({
 
 const GradeCard = ({ title, data }: { title: string; data: string }) => (
   <div className=" p-2 flex-col justify-center items-center gap-2 inline-flex flex-1">
-    <div className="text-center text-zinc-500 dark:text-zinc-400 text-sm font-medium leading-none">
+    <div className="text-center text-muted-foreground text-sm font-medium leading-none">
       {title}
     </div>
-    <div className="text-center text-zinc-900 dark:text-zinc-100 text-2xl font-semibold">
-      {data}
-    </div>
+    <div className="text-center text-foreground text-xl font-bold">{data}</div>
   </div>
 );
 
 const GradeOverview = ({ grades }: { grades: GradeObject }) => {
   const dict = useDictionary();
   return (
-    <div className="w-full rounded-lg shadow border border-slate-200 dark:border-slate-800 dark:divide-slate-800 justify-start items-start inline-flex flex-col md:flex-row flex-wrap divide-y md:divide-y-0 divide-x-0 md:divide-x divide-slate-200 overflow-hidden">
-      <div className="w-full md:w-auto flex-[3] justify-start items-start inline-flex divide-x divide-slate-200 dark:divide-slate-800">
+    <div className="w-full rounded-lg shadow border border-border justify-start items-start inline-flex flex-col md:flex-row flex-wrap divide-y md:divide-y-0 divide-x-0 md:divide-x divide-border overflow-hidden">
+      <div className="w-full md:w-auto flex-[3] justify-start items-start inline-flex divide-x divide-border">
         <GradeCard
           title={dict.grade.gpa}
           data={grades.ranking.cumulative.letter.gpa}
@@ -183,7 +189,7 @@ const GradeOverview = ({ grades }: { grades: GradeObject }) => {
           data={grades.credits.pending_credits.toString()}
         />
       </div>
-      <div className="w-full md:w-auto flex-[2] justify-start items-start inline-flex divide-x divide-slate-200 dark:divide-slate-800">
+      <div className="w-full md:w-auto flex-[2] justify-start items-start inline-flex divide-x divide-border">
         <GradeCard
           title={dict.grade.class_rank}
           data={grades.ranking.cumulative.letter.letter_cum_class_rank}
@@ -202,10 +208,6 @@ const GradesViewer = ({ grades }: { grades: GradeObject }) => {
   const [selectedSemester, setSelectedSemester] = useState<string>("All");
   const [semesterSort, setSemesterSort] = useState<"asc" | "desc">("asc");
 
-  // get unique semesters
-  const semesters = Array.from(
-    new Set(grades.ranking.data.map((grade) => grade.year + grade.semester)),
-  ).toReversed();
   // grades might have semesters that are not in ranking
   const gradesSemesters = Array.from(
     new Set(grades.grades.map((grade) => grade.year + grade.semester)),
@@ -241,14 +243,15 @@ const GradesViewer = ({ grades }: { grades: GradeObject }) => {
   const dict = useDictionary();
 
   return (
-    <div className="px-6 pb-12 flex-col justify-start items-start gap-12 inline-flex w-full overflow-x-hidden">
-      <div className="w-full pt-8 flex-col justify-start items-start gap-4 inline-flex">
+    <div className="px-6 pb-6 flex-col justify-start items-start gap-6 inline-flex w-full overflow-x-hidden">
+      <div className="w-full pt-6 flex-col justify-start items-start gap-4 inline-flex">
         <div className="w-full self-stretch flex-col justify-center items-center gap-2 flex">
-          <div className="self-stretch text-zinc-900 dark:text-zinc-100 text-3xl font-semibold leading-9">
+          <div className="self-stretch text-foreground text-xl font-bold leading-9">
             {dict.grade.overview}
           </div>
-          <div className="self-stretch text-zinc-900 dark:text-zinc-100 text-sm font-normal leading-tight">
-            {dict.grade.as_of} {grades.ranking.cumulative.letter.gpa_cum_year_tw}
+          <div className="self-stretch text-foreground text-sm font-normal leading-tight">
+            {dict.grade.as_of}{" "}
+            {grades.ranking.cumulative.letter.gpa_cum_year_tw}
           </div>
         </div>
         <GradeOverview grades={grades} />
@@ -306,7 +309,7 @@ const GradesViewer = ({ grades }: { grades: GradeObject }) => {
         <TabsContent value="courses">
           <Table className="w-full">
             <TableHeader>
-              <TableRow className="[&>th]:font-bold [&>th]:text-slate-900 dark:[&>th]:text-slate-100">
+              <TableRow className="[&>th]:font-bold [&>th]:text-foreground">
                 <TableHead>{dict.grade.course_name}</TableHead>
                 <TableHead className="hidden md:table-cell">
                   {dict.course.credits}
@@ -319,70 +322,67 @@ const GradesViewer = ({ grades }: { grades: GradeObject }) => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {displayedSemesters
-                .map((semester, index) => (
-                  <>
-                    <TableRow key={index}>
-                      <TableCell
-                        colSpan={3}
-                        className="text-zinc-950 dark:text-zinc-50 text-2xl font-semibold leading-loose"
+              {displayedSemesters.flatMap((semester, index) => (
+                <>
+                  <TableRow key={index}>
+                    <TableCell
+                      colSpan={3}
+                      className="text-foreground text-xl font-bold leading-loose"
+                    >
+                      {toPrettySemester(semester)}
+                    </TableCell>
+                  </TableRow>
+                  {displayGrades
+                    .filter((c) => c.year + c.semester == semester)
+                    .map((grade, index) => (
+                      <TableRow
+                        key={index + index * 10}
+                        className="[&>td]:py-2"
                       >
-                        {toPrettySemester(semester)}
-                      </TableCell>
-                    </TableRow>
-                    {displayGrades
-                      .filter((c) => c.year + c.semester == semester)
-                      .map((grade, index) => (
-                        <TableRow
-                          key={index + index * 10}
-                          className="[&>td]:py-2"
-                        >
-                          <TableCell>
-                            <div className="flex-col justify-center items-start gap-2.5 inline-flex">
-                              <div className="inline-flex flex-col">
-                                <span className="text-slate-400 dark:text-slate-600 text-xs">
-                                  {grade.course_id}
-                                </span>
-                                <span>
-                                  {language == "en"
-                                    ? grade.name_en
-                                    : grade.name_zh}
-                                </span>
-                              </div>
-                              {grade.ge_description && (
-                                <div>
-                                  <Badge
-                                    className="text-xs min-w-0 rounded-lg"
-                                    variant="default"
-                                  >
-                                    {dict.course.tags.general_education}：
-                                    {grade.ge_type} -{" "}
-                                    {grade.ge_description}
-                                  </Badge>
-                                </div>
-                              )}
+                        <TableCell>
+                          <div className="flex-col justify-center items-start gap-2 inline-flex">
+                            <div className="inline-flex flex-col">
+                              <span className="text-muted-foreground text-xs">
+                                {grade.course_id}
+                              </span>
+                              <span>
+                                {language == "en"
+                                  ? grade.name_en
+                                  : grade.name_zh}
+                              </span>
                             </div>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {grade.credits}
-                          </TableCell>
-                          <TableCell>{grade.grade}</TableCell>
-                          <TableCell>{grade.ranking}</TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {grade.t_scores}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                  </>
-                ))
-                .flat()}
+                            {grade.ge_description && (
+                              <div>
+                                <Badge
+                                  className="text-xs min-w-0 rounded-lg"
+                                  variant="default"
+                                >
+                                  {dict.course.tags.general_education}：
+                                  {grade.ge_type} - {grade.ge_description}
+                                </Badge>
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          {grade.credits}
+                        </TableCell>
+                        <TableCell>{grade.grade}</TableCell>
+                        <TableCell>{grade.ranking}</TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          {grade.t_scores}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </>
+              ))}
             </TableBody>
           </Table>
         </TabsContent>
         <TabsContent value="semester">
           <Table className="w-full">
             <TableHeader>
-              <TableRow className="[&>th]:font-bold [&>th]:text-slate-900 dark:[&>th]:text-slate-100">
+              <TableRow className="[&>th]:font-bold [&>th]:text-foreground">
                 <TableHead className="min-w-[72px] break-all">
                   {dict.grade.semester}
                 </TableHead>
@@ -463,13 +463,13 @@ const GradesViewer = ({ grades }: { grades: GradeObject }) => {
       </Tabs>
       {!isMobile && (
         <div className="w-full flex-col justify-start items-start gap-4 md:inline-flex hidden">
-          <div className="text-zinc-900 dark:text-zinc-100 text-3xl font-semibold leading-9">
+          <div className="text-foreground text-xl font-bold leading-9">
             {dict.grade.score_curve}
           </div>
           <div className="flex flex-row flex-wrap gap-6">
             <Card className=" min-w-[300px] flex-1">
               <CardHeader>
-              <CardTitle>{dict.grade.gpa}</CardTitle>
+                <CardTitle>{dict.grade.gpa}</CardTitle>
               </CardHeader>
               <CardContent>
                 <Suspense fallback={null}>

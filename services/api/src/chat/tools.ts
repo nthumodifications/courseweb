@@ -1,12 +1,12 @@
 import type { FunctionDeclaration } from "@google/genai";
 import { Type } from "@google/genai";
 import type { Context } from "hono";
+import { z } from "zod";
 import acaCalendar from "../aca-calendar";
 import bus from "../bus";
 import supabase_server from "../config/supabase_server";
-import { getAlgoliaClients, isAlgoliaUnusableError } from "../config/algolia";
 import sports from "../sports";
-import searchFallback from "../search-fallback";
+import { searchSupabase } from "../search-fallback";
 import weather from "../weather";
 import {
   findFreePeriods,
@@ -24,35 +24,14 @@ import {
   setCachedRequirements,
 } from "../graduation/cache";
 import { findRequirementsPDF, scrapeAllColleges } from "../graduation/scraper";
+import {
+  eligibilitySummary,
+  type EligibilityLevel,
+  type StudentForEligibility,
+} from "../course-eligibility";
 
 const MAX_RESULT_ITEMS = 15;
-const SEARCH_ATTRIBUTES = [
-  "raw_id",
-  "objectID",
-  "course",
-  "department",
-  "class",
-  "name_zh",
-  "name_en",
-  "teacher_zh",
-  "teacher_en",
-  "credits",
-  "times",
-  "venues",
-  "language",
-  "semester",
-  "brief",
-  "keywords",
-  "restrictions",
-  "note",
-  "prerequisites",
-  "capacity",
-  "enrolled",
-  "closed_mark",
-  "cross_discipline",
-  "ge_type",
-  "ge_target",
-];
+const MAX_COMPARE_QUERIES = 8;
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -115,7 +94,7 @@ export const getCurrentSemester = (date = new Date()) => {
 };
 
 const quoteFilterValue = (value: string) =>
-  value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  value.replaceAll("\\", String.raw`\\`).replaceAll('"', String.raw`\"`);
 
 const buildCourseFilters = (semester?: string, department?: string) =>
   [
@@ -125,11 +104,38 @@ const buildCourseFilters = (semester?: string, department?: string) =>
     .filter((filter): filter is string => Boolean(filter))
     .join(" AND ");
 
+type StudentFilters = {
+  level?: EligibilityLevel;
+  year?: number;
+  unit?: string;
+};
+
+const studentFiltersFromArgs = (
+  args: Record<string, unknown>,
+): StudentFilters | undefined => {
+  const level = args.level;
+  const year = args.year;
+  const unit = args.unit;
+  if (
+    typeof level !== "string" &&
+    typeof year !== "number" &&
+    typeof unit !== "string"
+  )
+    return undefined;
+  return {
+    level: typeof level === "string" ? (level as EligibilityLevel) : undefined,
+    year: typeof year === "number" ? year : undefined,
+    unit: typeof unit === "string" ? unit : undefined,
+  };
+};
+
 const toCourseSummary = (
   value: unknown,
   briefLength = 450,
+  student?: StudentForEligibility,
 ): UnknownRecord => {
   const course = asRecord(value);
+  const restrictions = trimText(course.restrictions, 500);
   const result: UnknownRecord = {
     raw_id: course.raw_id ?? course.objectID,
     course: course.course,
@@ -147,7 +153,8 @@ const toCourseSummary = (
     capacity: course.capacity,
     enrolled: course.enrolled,
     closed_mark: course.closed_mark,
-    restrictions: trimText(course.restrictions, 500),
+    restrictions,
+    eligibility: eligibilitySummary(restrictions, student),
     note: trimText(course.note, 500),
     prerequisites: trimText(course.prerequisites, 500),
     cross_discipline: asStringArray(course.cross_discipline),
@@ -196,48 +203,13 @@ const searchWithFallback = async (
   department?: string,
 ): Promise<SearchResult> => {
   const filters = buildCourseFilters(semester, department);
-  let lastError: unknown;
-
-  for (const index of getAlgoliaClients(c)) {
-    try {
-      return (await index.search(query, {
-        hitsPerPage: fetchLimit,
-        attributesToRetrieve: SEARCH_ATTRIBUTES,
-        filters: filters || undefined,
-      })) as SearchResult;
-    } catch (error) {
-      lastError = error;
-      if (!isAlgoliaUnusableError(error)) throw error;
-    }
-  }
-
-  const params = new URLSearchParams({
-    q: query,
-    hitsPerPage: String(fetchLimit),
-    attributesToRetrieve: JSON.stringify(SEARCH_ATTRIBUTES),
+  const result = await searchSupabase(c, {
+    query: query.trim(),
+    hitsPerPage: fetchLimit,
+    filters: filters || undefined,
+    useSearchProjection: true,
   });
-  if (filters) params.set("filters", filters);
-
-  try {
-    const payload = asRecord(
-      await requestJson(searchFallback, `/?${params.toString()}`, c),
-    );
-    const data = asRecord(payload.data);
-    return {
-      hits: Array.isArray(data.hits) ? data.hits : [],
-      nbHits: typeof data.nbHits === "number" ? data.nbHits : undefined,
-    };
-  } catch (fallbackError) {
-    throw new Error(
-      `Course search unavailable: ${
-        fallbackError instanceof Error
-          ? fallbackError.message
-          : lastError instanceof Error
-            ? lastError.message
-            : "unknown error"
-      }`,
-    );
-  }
+  return { hits: result.hits, nbHits: result.nbHits };
 };
 
 const searchCourses = async (
@@ -246,17 +218,18 @@ const searchCourses = async (
   limit = MAX_RESULT_ITEMS,
   semester?: string,
   department?: string,
+  student?: StudentFilters,
 ): Promise<UnknownRecord> => {
   const outputLimit = asPositiveLimit(limit, 10);
   const result = await searchWithFallback(
     c,
     query.trim(),
-    Math.max(outputLimit, 15),
+    outputLimit,
     semester,
     department,
   );
   const hits = trimList(result.hits ?? [], outputLimit).map((hit) =>
-    toCourseSummary(hit, 450),
+    toCourseSummary(hit, 450, student),
   );
   return {
     query,
@@ -297,11 +270,11 @@ const getCourseDetails = async (
   result.reserve = course.reserve;
 
   const syllabusValue = course.course_syllabus;
-  const syllabus = Array.isArray(syllabusValue)
-    ? syllabusValue[0]
-    : syllabusValue && typeof syllabusValue === "object"
-      ? syllabusValue
-      : undefined;
+  let syllabus: UnknownRecord | undefined;
+  if (Array.isArray(syllabusValue)) syllabus = syllabusValue[0];
+  else if (syllabusValue && typeof syllabusValue === "object") {
+    syllabus = syllabusValue;
+  }
   if (syllabus) {
     result.syllabus = {
       brief: trimText(syllabus.brief, 1200),
@@ -314,7 +287,10 @@ const getCourseDetails = async (
   return result;
 };
 
-const currentCourses = (userContext: UserContext | undefined, semester: string) =>
+const currentCourses = (
+  userContext: UserContext | undefined,
+  semester: string,
+) =>
   trimList(
     (userContext?.selectedCourses ?? []).filter(
       (course) => !course.semester || course.semester === semester,
@@ -334,6 +310,7 @@ const findFreeCourses = async (
   const selected = currentCourses(userContext, semester);
   const occupied = getOccupiedSlots(selected);
   const limit = asPositiveLimit(args.limit, 10);
+  const student = studentFiltersFromArgs(args);
   const result = await searchWithFallback(
     c,
     typeof args.query === "string" ? args.query.trim() : "",
@@ -342,7 +319,7 @@ const findFreeCourses = async (
     typeof args.department === "string" ? args.department : undefined,
   );
   const courses = (result.hits ?? [])
-    .map(toCourseSummary)
+    .map((course) => toCourseSummary(course, 450, student))
     .filter((course) => {
       const slots = parseTimeSlots(
         Array.isArray(course.times)
@@ -500,12 +477,11 @@ const getBusDepartures = async (c: Context, args: Record<string, unknown>) => {
   };
 };
 
-const semesterLabel = (semester: string) =>
-  semester.endsWith("10")
-    ? "上學期"
-    : semester.endsWith("20")
-      ? "下學期"
-      : undefined;
+const semesterLabel = (semester: string) => {
+  if (semester.endsWith("10")) return "上學期";
+  if (semester.endsWith("20")) return "下學期";
+  return undefined;
+};
 
 const getSportsOpeningTimes = async (
   c: Context,
@@ -518,10 +494,12 @@ const getSportsOpeningTimes = async (
       : "";
   const semester =
     typeof args.semester === "string" && args.semester
-      ? semesterLabel(args.semester) ?? args.semester
-      : semesterLabel(getCurrentSemester()) ?? "上學期";
+      ? (semesterLabel(args.semester) ?? args.semester)
+      : (semesterLabel(getCurrentSemester()) ?? "上學期");
   const today = currentTaipeiDateParts().weekday;
-  const facilities = Array.isArray(payload.facilities) ? payload.facilities : [];
+  const facilities = Array.isArray(payload.facilities)
+    ? payload.facilities
+    : [];
   const selected = facilities.filter((facility) => {
     if (!requested) return true;
     const item = asRecord(facility);
@@ -538,8 +516,9 @@ const getSportsOpeningTimes = async (
       const item = asRecord(facility);
       const schedules = Array.isArray(item.schedules) ? item.schedules : [];
       const schedule =
-        schedules.find((candidate) => asRecord(candidate).semester === semester) ??
-        schedules[0];
+        schedules.find(
+          (candidate) => asRecord(candidate).semester === semester,
+        ) ?? schedules[0];
       const scheduleRecord = asRecord(schedule);
       const hours = asRecord(scheduleRecord.hours);
       return {
@@ -585,12 +564,167 @@ const loadGraduationData = async (c: Context) => {
   return colleges;
 };
 
+const toolSemester = z
+  .string()
+  .trim()
+  .regex(/^\d{5}$/, "semester must be a five-digit semester code")
+  .optional();
+const optionalText = (max: number) => z.string().trim().max(max).optional();
+const courseId = z.string().trim().min(1).max(100);
+const resultLimit = z.number().int().min(1).max(MAX_RESULT_ITEMS).optional();
+const studentLevel = z
+  .enum([
+    "undergraduate",
+    "master",
+    "doctoral",
+    "special-program",
+    "advanced-student",
+    "international-student",
+    "secondary-teacher-education",
+    "primary-teacher-education",
+    "male",
+    "female",
+  ])
+  .optional();
+const studentYear = z.number().int().min(1).max(10).optional();
+const studentUnit = optionalText(120);
+
+const compareQueries = z
+  .string()
+  .trim()
+  .min(1)
+  .max(800)
+  .superRefine((value, context) => {
+    const queries = value
+      .split(",")
+      .map((query) => query.trim())
+      .filter(Boolean);
+    if (queries.length === 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "queries must contain at least one search term",
+      });
+    } else if (queries.length > MAX_COMPARE_QUERIES) {
+      context.addIssue({
+        code: z.ZodIssueCode.too_big,
+        type: "array",
+        maximum: MAX_COMPARE_QUERIES,
+        inclusive: true,
+        message: `queries may contain at most ${MAX_COMPARE_QUERIES} search terms`,
+      });
+    }
+    if (queries.some((query) => query.length > 200)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "each search term must be at most 200 characters",
+      });
+    }
+  });
+
+const TOOL_ARGUMENT_SCHEMAS = {
+  search_courses: z
+    .object({
+      query: z.string().trim().min(1).max(200),
+      semester: toolSemester,
+      limit: resultLimit,
+      level: studentLevel,
+      year: studentYear,
+      unit: studentUnit,
+    })
+    .strict(),
+  get_course_details: z.object({ courseId }).strict(),
+  compare_courses: z
+    .object({
+      queries: compareQueries,
+      department: optionalText(120),
+      semester: toolSemester,
+      level: studentLevel,
+      year: studentYear,
+      unit: studentUnit,
+    })
+    .strict(),
+  list_departments: z.object({ query: optionalText(120) }).strict(),
+  get_graduation_requirements: z
+    .object({
+      department: z.string().trim().min(1).max(120),
+      entranceYear: z
+        .string()
+        .trim()
+        .regex(/^\d{2,3}$/),
+    })
+    .strict(),
+  find_courses_in_free_periods: z
+    .object({
+      query: optionalText(200),
+      department: optionalText(120),
+      semester: toolSemester,
+      limit: resultLimit,
+      level: studentLevel,
+      year: studentYear,
+      unit: studentUnit,
+    })
+    .strict(),
+  check_timetable_conflicts: z
+    .object({
+      courseIds: z.array(courseId).min(1).max(MAX_RESULT_ITEMS),
+      semester: toolSemester,
+    })
+    .strict(),
+  get_academic_calendar: z
+    .object({
+      startDate: z
+        .string()
+        .trim()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional(),
+      endDate: z
+        .string()
+        .trim()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional(),
+    })
+    .strict(),
+  get_bus_departures: z
+    .object({
+      busType: z
+        .enum(["all", "main", "nanda", "red", "green", "route1", "route2"])
+        .optional(),
+      direction: z.enum(["up", "down"]).optional(),
+      day: z.enum(["current", "weekday", "weekend"]).optional(),
+      limit: resultLimit,
+    })
+    .strict(),
+  get_sports_opening_times: z
+    .object({ facility: optionalText(120), semester: toolSemester })
+    .strict(),
+  get_weather: z.object({}).strict(),
+} as const;
+
+type ToolName = keyof typeof TOOL_ARGUMENT_SCHEMAS;
+
+const formatToolArgumentError = (toolName: string, error: z.ZodError) => {
+  const issue = error.issues[0];
+  return `Invalid arguments for ${toolName}: ${issue?.message ?? "invalid object"}`;
+};
+
+export function validateToolArguments(
+  toolName: string,
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  const schema = TOOL_ARGUMENT_SCHEMAS[toolName as ToolName];
+  if (!schema) throw new Error(`Unknown tool: ${toolName}`);
+  const parsed = schema.safeParse(args);
+  if (!parsed.success)
+    throw new Error(formatToolArgumentError(toolName, parsed.error));
+  return parsed.data as Record<string, unknown>;
+}
+
 // Keep every declaration within the provider-neutral JSON-schema subset in the chat contract.
 export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "search_courses",
     description:
-      "Search NTHU courses by topic, name, course code, or instructor. Defaults to the current semester and returns raw_ids.",
+      "Search NTHU courses by topic, name, course code, or instructor. Defaults to the current semester and returns raw_ids plus parsed eligibility. Optional level/year/unit arguments annotate each course with can_select; they never filter results. Pass unit exactly as the student wrote it and treat unknown as requiring a check of the restriction text.",
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -602,7 +736,35 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
           type: Type.STRING,
           description: "Optional five-digit semester, such as 11510",
         },
-        limit: { type: Type.NUMBER, description: "Maximum results, default 10" },
+        limit: {
+          type: Type.NUMBER,
+          description: "Maximum results, default 10",
+        },
+        level: {
+          type: Type.STRING,
+          enum: [
+            "undergraduate",
+            "master",
+            "doctoral",
+            "special-program",
+            "advanced-student",
+            "international-student",
+            "secondary-teacher-education",
+            "primary-teacher-education",
+            "male",
+            "female",
+          ],
+          description: "Optional student level for eligibility annotation",
+        },
+        year: {
+          type: Type.NUMBER,
+          description: "Optional student year, from 1 to 10",
+        },
+        unit: {
+          type: Type.STRING,
+          description:
+            "Optional student department/programme, exactly as the student wrote it",
+        },
       },
       required: ["query"],
     },
@@ -624,26 +786,51 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
   {
     name: "compare_courses",
-    description: "Search several course topics and compare their current offerings.",
+    description:
+      "Search several course topics and compare their current offerings.",
     parameters: {
       type: Type.OBJECT,
       properties: {
-        queries: { type: Type.STRING, description: "Comma-separated course topics" },
-        department: { type: Type.STRING, description: "Optional department code" },
-        semester: { type: Type.STRING, description: "Optional five-digit semester" },
+        queries: {
+          type: Type.STRING,
+          description: "Comma-separated course topics",
+        },
+        department: {
+          type: Type.STRING,
+          description: "Optional department code",
+        },
+        semester: {
+          type: Type.STRING,
+          description: "Optional five-digit semester",
+        },
+        level: {
+          type: Type.STRING,
+          description: "Optional student level for eligibility annotation",
+        },
+        year: {
+          type: Type.NUMBER,
+          description: "Optional student year",
+        },
+        unit: {
+          type: Type.STRING,
+          description:
+            "Optional student department/programme, exactly as the student wrote it",
+        },
       },
       required: ["queries"],
     },
   },
   {
     name: "list_departments",
-    description: "List Chinese department names used by graduation requirement records.",
+    description:
+      "List Chinese department names used by graduation requirement records.",
     parameters: {
       type: Type.OBJECT,
       properties: {
         query: {
           type: Type.STRING,
-          description: "Optional Chinese name, English name, or department code to narrow the list",
+          description:
+            "Optional Chinese name, English name, or department code to narrow the list",
         },
       },
       required: [],
@@ -656,8 +843,14 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     parameters: {
       type: Type.OBJECT,
       properties: {
-        department: { type: Type.STRING, description: "Exact Chinese department name" },
-        entranceYear: { type: Type.STRING, description: "ROC entrance year, such as 113" },
+        department: {
+          type: Type.STRING,
+          description: "Exact Chinese department name",
+        },
+        entranceYear: {
+          type: Type.STRING,
+          description: "ROC entrance year, such as 113",
+        },
       },
       required: ["department", "entranceYear"],
     },
@@ -669,10 +862,35 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     parameters: {
       type: Type.OBJECT,
       properties: {
-        query: { type: Type.STRING, description: "Optional topic, name, or instructor" },
-        department: { type: Type.STRING, description: "Optional department code" },
-        semester: { type: Type.STRING, description: "Optional five-digit semester" },
-        limit: { type: Type.NUMBER, description: "Maximum matches, default 10" },
+        query: {
+          type: Type.STRING,
+          description: "Optional topic, name, or instructor",
+        },
+        department: {
+          type: Type.STRING,
+          description: "Optional department code",
+        },
+        semester: {
+          type: Type.STRING,
+          description: "Optional five-digit semester",
+        },
+        limit: {
+          type: Type.NUMBER,
+          description: "Maximum matches, default 10",
+        },
+        level: {
+          type: Type.STRING,
+          description: "Optional student level for eligibility annotation",
+        },
+        year: {
+          type: Type.NUMBER,
+          description: "Optional student year",
+        },
+        unit: {
+          type: Type.STRING,
+          description:
+            "Optional student department/programme, exactly as the student wrote it",
+        },
       },
       required: [],
     },
@@ -689,7 +907,10 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
           items: { type: Type.STRING },
           description: "Candidate course raw_ids from search results",
         },
-        semester: { type: Type.STRING, description: "Optional five-digit semester" },
+        semester: {
+          type: Type.STRING,
+          description: "Optional five-digit semester",
+        },
       },
       required: ["courseIds"],
     },
@@ -701,8 +922,14 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     parameters: {
       type: Type.OBJECT,
       properties: {
-        startDate: { type: Type.STRING, description: "Optional ISO date YYYY-MM-DD" },
-        endDate: { type: Type.STRING, description: "Optional ISO date YYYY-MM-DD" },
+        startDate: {
+          type: Type.STRING,
+          description: "Optional ISO date YYYY-MM-DD",
+        },
+        endDate: {
+          type: Type.STRING,
+          description: "Optional ISO date YYYY-MM-DD",
+        },
       },
       required: [],
     },
@@ -721,14 +948,18 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
         direction: {
           type: Type.STRING,
           enum: ["up", "down"],
-          description: "up toward TSMC/Nanda, down toward the main gate/main campus",
+          description:
+            "up toward TSMC/Nanda, down toward the main gate/main campus",
         },
         day: {
           type: Type.STRING,
           enum: ["current", "weekday", "weekend"],
           description: "Use current for next departures",
         },
-        limit: { type: Type.NUMBER, description: "Maximum departures, default 10" },
+        limit: {
+          type: Type.NUMBER,
+          description: "Maximum departures, default 10",
+        },
       },
       required: [],
     },
@@ -740,8 +971,14 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     parameters: {
       type: Type.OBJECT,
       properties: {
-        facility: { type: Type.STRING, description: "Optional Chinese or English facility name" },
-        semester: { type: Type.STRING, description: "Optional five-digit semester" },
+        facility: {
+          type: Type.STRING,
+          description: "Optional Chinese or English facility name",
+        },
+        semester: {
+          type: Type.STRING,
+          description: "Optional five-digit semester",
+        },
       },
       required: [],
     },
@@ -759,8 +996,9 @@ export async function executeTool(
   args: Record<string, unknown>,
   userContext?: UserContext,
 ): Promise<unknown> {
+  const validatedArgs = validateToolArguments(toolName, args);
   const semester =
-    (typeof args.semester === "string" && args.semester) ||
+    (typeof validatedArgs.semester === "string" && validatedArgs.semester) ||
     userContext?.currentSemester ||
     getCurrentSemester();
 
@@ -768,35 +1006,30 @@ export async function executeTool(
     case "search_courses":
       return searchCourses(
         c,
-        typeof args.query === "string" ? args.query : "",
-        typeof args.limit === "number" ? args.limit : undefined,
+        validatedArgs.query as string,
+        validatedArgs.limit as number | undefined,
         semester,
+        undefined,
+        studentFiltersFromArgs(validatedArgs),
       );
 
     case "get_course_details":
-      if (typeof args.courseId !== "string" || !args.courseId.trim()) {
-        throw new Error("courseId is required");
-      }
-      return getCourseDetails(c, args.courseId.trim());
+      return getCourseDetails(c, validatedArgs.courseId as string);
 
     case "compare_courses": {
-      const queries =
-        typeof args.queries === "string"
-          ? args.queries
-              .split(",")
-              .map((query) => query.trim())
-              .filter(Boolean)
-              .slice(0, MAX_RESULT_ITEMS)
-          : [];
-      if (queries.length === 0)
-        throw new Error("queries must contain at least one search term");
-      const department =
-        typeof args.department === "string" ? args.department : undefined;
+      const queries = (validatedArgs.queries as string)
+        .split(",")
+        .map((query) => query.trim())
+        .filter(Boolean);
+      const department = validatedArgs.department as string | undefined;
+      const student = studentFiltersFromArgs(validatedArgs);
       return {
         semester,
         filters_applied: { department: department ?? null },
         results: await Promise.all(
-          queries.map(async (query) => searchCourses(c, query, 5, semester, department)),
+          queries.map(async (query) =>
+            searchCourses(c, query, 5, semester, department, student),
+          ),
         ),
       };
     }
@@ -813,8 +1046,9 @@ export async function executeTool(
           ),
         })),
       );
-      const query =
-        typeof args.query === "string" ? args.query.trim().toLocaleLowerCase() : "";
+      const query = ((validatedArgs.query as string | undefined) ?? "")
+        .trim()
+        .toLocaleLowerCase();
       const matchingDepartments = query
         ? departments.filter((department) =>
             `${department.college} ${department.department}`
@@ -832,14 +1066,14 @@ export async function executeTool(
     }
 
     case "get_graduation_requirements": {
-      const department =
-        typeof args.department === "string" ? args.department.trim() : "";
-      const entranceYear =
-        typeof args.entranceYear === "string" ? args.entranceYear.trim() : "";
-      if (!department || !entranceYear)
-        throw new Error("department and entranceYear are required");
+      const department = (validatedArgs.department as string).trim();
+      const entranceYear = (validatedArgs.entranceYear as string).trim();
       const colleges = await loadGraduationData(c);
-      const result = await findRequirementsPDF(colleges, department, entranceYear);
+      const result = await findRequirementsPDF(
+        colleges,
+        department,
+        entranceYear,
+      );
       if (!result) {
         return {
           found: false,
@@ -859,19 +1093,19 @@ export async function executeTool(
     }
 
     case "find_courses_in_free_periods":
-      return findFreeCourses(c, args, userContext);
+      return findFreeCourses(c, validatedArgs, userContext);
 
     case "check_timetable_conflicts":
-      return checkConflicts(c, args, userContext);
+      return checkConflicts(c, validatedArgs, userContext);
 
     case "get_academic_calendar":
-      return getCalendar(c, args);
+      return getCalendar(c, validatedArgs);
 
     case "get_bus_departures":
-      return getBusDepartures(c, args);
+      return getBusDepartures(c, validatedArgs);
 
     case "get_sports_opening_times":
-      return getSportsOpeningTimes(c, args);
+      return getSportsOpeningTimes(c, validatedArgs);
 
     case "get_weather":
       return getWeather(c);

@@ -1,4 +1,41 @@
 {
+  "a11y": {
+    "close": "Close",
+    "clear": "Clear",
+    "search": "Search",
+    "refresh": "Refresh",
+    "previous": "Previous",
+    "next": "Next",
+    "remove": "Remove",
+    "delete": "Delete",
+    "copy": "Copy",
+    "open": "Open",
+    "add_to_timetable": "Add course to timetable",
+    "view_course_details": "View course details",
+    "view_semester_details": "View semester details",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "settings": "Settings",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "send": "Send",
+    "cancel": "Cancel",
+    "toggle": "Toggle",
+    "calendar": "Calendar",
+    "color_picker": "Choose a color",
+    "course_search": "Course search",
+    "course_filters": "Course filters",
+    "map_legend": "Map legend",
+    "map_search": "Map search",
+    "help": "Help",
+    "login": "Sign in",
+    "install_app": "Install app",
+    "date_contribution": "Contribute course dates",
+    "apps": "Apps",
+    "grades": "Grades",
+    "timetable_course": "Course options",
+    "course_picker": "Course picker"
+  },
   "today": {
     "schedule_title": "Today's Schedule",
     "noclass": "No Classes Today",
@@ -37,9 +74,27 @@
       "semester_ended": "Semester ended",
       "days_left": "days left in semester",
       "no_data": "No semester data"
+    },
+    "current_semester": {
+      "in_semester": "AC{year} Sem {semester}, Week {week}",
+      "holiday": "Holiday"
     }
   },
   "timetable": {
+    "course_changes": {
+      "summary": "{count} courses in your timetable changed",
+      "summary_singular": "{count} course in your timetable changed",
+      "dismiss": "Got it",
+      "removed": "Removed from the course list",
+      "reappeared": "Back in the course list",
+      "change_separator": " ・ ",
+      "detail_date_separator": ", "
+    },
+    "seo": {
+      "application_name": "NTHUMods Timetable",
+      "page_title": "Timetable Management | NTHUMods",
+      "page_description": "Plan and manage your NTHU course timetable with ease."
+    },
     "actions": {
       "download": "Download",
       "share": "Share/Sync",
@@ -48,14 +103,18 @@
       "more_options": "More",
       "sync_ccxp": "Sync from CCXP",
       "group_dept": "Group dept. by colors",
+      "group_dept_short": "By dept.",
       "sort_by_credits": "Sort by credits"
     },
     "course_actions": {
       "course_location": "Course Location",
-      "location_unavailable": "This course has no mapped venue"
+      "location_unavailable": "This course has no mapped venue",
+      "hide_course": "Hide course from timetable",
+      "show_course": "Show course"
     },
     "credits": "credits",
     "course": "courses",
+    "semester_suffix": "semester",
     "display_settings": "Display Settings",
     "priority": "Priority",
     "conflict": "Schedule conflict",
@@ -75,15 +134,38 @@
     "lock_order": "Lock Course Order",
     "reset_default": "Reset to Default",
     "no_courses": "No Courses Added (yet)",
+    "no_courses_added": "No courses added yet",
+    "course_data_loading": "Loading saved courses…",
+    "course_data_error": "Saved course details could not be loaded. Your course IDs are still saved.",
+    "unresolved_courses": "{count} course(s) could not be loaded; they are still saved.",
     "all_courses": "All Courses",
     "view": {
       "import_title": "Import courses to this device?",
-      "import_description": "Importing courses will overwrite all your courses.",
+      "import_description": "Importing adds these courses to your timetable without removing other semesters.",
       "import_semester": "Import this semester",
       "import_all": "Import all",
       "no_venue": "No venue",
       "courses_unit": "courses",
-      "total_credits": "total credits"
+      "total_credits": "total credits",
+      "ccxp_summary": "From CCXP · {semester} · {added} new · {already} already in your timetable",
+      "ccxp_status_new": "New",
+      "ccxp_status_already": "Already added",
+      "ccxp_status_removed": "Removed if replaced",
+      "ccxp_merge": "Merge into my timetable",
+      "ccxp_replace": "Replace this semester",
+      "ccxp_replace_title": "Replace this semester?",
+      "ccxp_replace_description": "This removes {count} courses.",
+      "ccxp_replace_confirm": "Replace",
+      "ccxp_unknown_title": "Courses not imported",
+      "ccxp_unknown_more": "and {count} more",
+      "ccxp_load_error": "Course data could not be loaded. Nothing was changed.",
+      "ccxp_syncing": "Waiting for timetable data to settle.",
+      "ccxp_unknown_reasons": {
+        "malformed": "invalid course number format",
+        "semester": "does not belong to this semester",
+        "unknown": "course not found",
+        "limit": "over the import limit"
+      }
     },
     "sidebar": {
       "groups": "Groups",
@@ -92,6 +174,7 @@
       "member": "member",
       "members": "members",
       "download_export": "Download / export",
+      "subscribe_calendar": "Subscribe to calendar",
       "share_timetable": "Share timetable",
       "customizations": "Customizations",
       "community": "Community"
@@ -146,11 +229,33 @@
       "found": "Found",
       "search_placeholder": "Search for your course..."
     },
+    "seo": {
+      "title": "NTHU {department} course list | NTHUMods",
+      "description": "Browse all NTHU {department} courses and search course selection information.",
+      "home": "Home",
+      "course_breadcrumb": "Courses",
+      "page_description": "Browse all NTHU {department} courses"
+    },
     "search": {
       "limited_mode": "Search is running in limited mode — some filters and ranking may be unavailable.",
       "dismiss_limited_mode": "Dismiss limited search mode",
       "no_more_results": "No more results",
       "no_results": "No matching courses",
+      "views": {
+        "label": "Course display",
+        "list": "List",
+        "table": "Table",
+        "grid": "Grid",
+        "columns": {
+          "code": "Code",
+          "title": "Course",
+          "time_location": "Time and location",
+          "credits": "Credits",
+          "enrollment": "Enrollment",
+          "language": "Language",
+          "actions": "Actions"
+        }
+      },
       "ai_search": {
         "toggle": "Enable AI search",
         "toggle_off": "Disable AI search",
@@ -171,10 +276,65 @@
     "timetable": {
       "title": "Timetable"
     },
+    "selection_period": {
+      "title": "Course selection",
+      "schedule_title": "{semester} Course selection schedule",
+      "dialog_description": "Course selection phases arranged by date.",
+      "starts_in_days": "Starts in {days} days",
+      "starts_tomorrow": "Starts tomorrow",
+      "starts_today": "Starts today",
+      "in_progress": "In progress",
+      "finished": "Finished",
+      "bar_in_progress_until": "In progress · until {date}",
+      "bar_in_progress_until_compact": "Now · {date}",
+      "bar_starts_in_days": "Starts in {days} days · {date}",
+      "bar_starts_in_days_compact": "{days}d · {date}",
+      "bar_starts_tomorrow": "Starts tomorrow · {date}",
+      "bar_starts_tomorrow_compact": "Tmr · {date}",
+      "bar_starts_today": "Starts today · {date}",
+      "bar_starts_today_compact": "Today · {date}",
+      "bar_link": "Course selection schedule",
+      "bar_link_compact": "Schedule",
+      "view_schedule": "View full schedule",
+      "current": "Now",
+      "next": "Next",
+      "open_now": "Within published dates",
+      "opens_today": "Opens today",
+      "opens_in": "Opens in {days} days",
+      "date_format": "MMM d",
+      "date_format_short": "M/d",
+      "date_format_bar": "MMM d",
+      "date_weekday_template": "{date} ({weekday})",
+      "date_weekday_prefix": "Week ",
+      "no_data": "No selection dates available",
+      "phases": {
+        "round-1": "1st selection round",
+        "round-2": "2nd selection round",
+        "round-3": "3rd selection round",
+        "new-students": "New and transfer student selection",
+        "add-drop": "Add/drop",
+        "inter-school": "Inter-school selection",
+        "withdrawal": "Course withdrawal"
+      },
+      "bar_phases": {
+        "round-1": "Round 1",
+        "round-2": "Round 2",
+        "round-3": "Round 3",
+        "new-students": "New students",
+        "add-drop": "Add/drop",
+        "inter-school": "Inter-school",
+        "withdrawal": "Withdrawal"
+      },
+      "audience": {
+        "new-students": "New and transfer students",
+        "inter-school": "Inter-school students"
+      }
+    },
     "refine": {
       "title": "Refine",
       "semester": "Semester",
       "level": "Level",
+      "course_level": "Course Level",
       "language": "Instruction Language",
       "department": "Departments",
       "specialization": "Specialization",
@@ -192,6 +352,8 @@
       "16_weeks": "16 Weeks",
       "others": "Others",
       "clear": "Clear all",
+      "clear_section": "Clear",
+      "more_filters": "More filters",
       "special_tags": "Special tags",
       "ge_filters": "GE Filters",
       "timetable_empty": "Find empty",
@@ -213,16 +375,53 @@
     },
     "details": {
       "semester": "Semester",
+      "past_grade_statistics": "Past Grade Statistics",
+      "past_grade_statistics_gpa": "GPA / 4.3",
+      "past_grade_statistics_percent": "Percentage",
+      "past_grade_statistics_contributed": "Data contributed by students through the school system.",
+      "overall_grade_summary": "Overall grade summary",
+      "overall_grade_summary_enrollment": "{count} enrollments across {semesters} semesters",
+      "overall_grade_summary_trend_up": "Up {difference} since {semester}",
+      "overall_grade_summary_trend_down": "Down {difference} since {semester}",
+      "overall_grade_summary_trend_flat": "No change since {semester}",
+      "overall_grade_summary_source": "Based on student-contributed historical grade statistics.",
       "language": "Instruction Language",
       "reserved": "Reserved",
       "capacity": "Capacity",
+      "enrollment": "Enrollment",
       "venue_time": "Venue & Time",
       "class": "Class",
       "brief": "Brief",
       "remarks": "Remarks",
       "description": "Description",
       "restrictions": "Restrictions",
+      "changes": {
+        "title": "Changes",
+        "fields": {
+          "times": "Time",
+          "venues": "Venue",
+          "teacher": "Instructor",
+          "teacher_zh": "Instructor",
+          "teacher_en": "Instructor",
+          "capacity": "Capacity",
+          "reserve": "Reserved places",
+          "credits": "Credits",
+          "closed_mark": "Course status",
+          "no_extra_selection": "Extra selection",
+          "note": "Notes",
+          "restrictions": "Restrictions",
+          "course": "Course"
+        },
+        "removed": "Removed from the course list",
+        "reappeared": "Back in the course list",
+        "feed_link": "See all changes in this department",
+        "empty": "None",
+        "true_value": "Yes",
+        "false_value": "No",
+        "value_separator": ", "
+      },
       "prerequesites": "Prerequisites",
+      "prerequisite_based_on_offering": "Based on the {semester} offering",
       "timetable": "Timetable",
       "course_list": "Course List",
       "no_venues": "No Venues",
@@ -231,10 +430,62 @@
       "dialog_title": "Course Details",
       "open_new_tab": "Open in new tab",
       "missing_time": "Time unavailable",
+      "favourite_unavailable": "This favourite is unavailable in the selected semester",
       "no_favourites": "No favourites added yet",
       "taken": "Taken",
       "restriction_prefix": "Restrictions: ",
       "note_prefix": "Notes: ",
+      "audience_tags": {
+        "title": "Audience",
+        "year_grade": {
+          "year-1": "Year 1",
+          "year-2": "Year 2",
+          "year-3": "Year 3",
+          "year-4": "Year 4"
+        },
+        "scoped_years": {
+          "undergraduate": {
+            "year-1": "Undergraduate Year 1",
+            "year-2": "Undergraduate Year 2",
+            "year-3": "Undergraduate Year 3",
+            "year-4": "Undergraduate Year 4"
+          },
+          "graduate": {
+            "year-1": "Graduate Year 1",
+            "year-2": "Graduate Year 2",
+            "year-3": "Graduate Year 3",
+            "year-4": "Graduate Year 4"
+          },
+          "master": {
+            "year-1": "Master's Year 1",
+            "year-2": "Master's Year 2",
+            "year-3": "Master's Year 3",
+            "year-4": "Master's Year 4"
+          },
+          "doctoral": {
+            "year-1": "Doctoral Year 1",
+            "year-2": "Doctoral Year 2",
+            "year-3": "Doctoral Year 3",
+            "year-4": "Doctoral Year 4"
+          }
+        },
+        "undergraduate": "Undergraduates",
+        "graduate": "Graduate students",
+        "master": "Master's",
+        "doctoral": "Doctoral",
+        "own_department": "Own department",
+        "male": "Male students",
+        "female": "Female students",
+        "international": "International students",
+        "restriction_suffix": "only",
+        "exclusion_prefix": "Excludes",
+        "priority_suffix": "first",
+        "groups": {
+          "restriction": "Only",
+          "exclusion": "Excluded",
+          "priority": "Priority"
+        }
+      },
       "prerequisites_available": "Prerequisites available",
       "semester_time_venue": "Semester / Time & Venue",
       "instructor": "Instructor",
@@ -249,7 +500,6 @@
         "gpa": "GPA",
         "percent": "Percentage"
       },
-      "ptt": "PTT Reviews",
       "comments_signin_title": "Sign in to view and post reviews.",
       "comments_signin_description": "Share your course experience to help other students decide.",
       "review_terms": {
@@ -266,13 +516,110 @@
       "review_suffix": "review",
       "compulsory": "Compulsory",
       "elective": "Elective",
-      "cross_discipline": "Cross Discipline",
+      "cross_discipline": "Cross-disciplinary programs",
       "first_specialization": "First Specialization",
       "second_specialization": "Second Specialization",
-      "ptt_title": "PTT Reviews",
       "ptt_disclaimer": "PTT reviews are from the NTHU_Course board and are not moderated by NTHUMods. The reviews do not represent the views of NTHUMods. If you find any inappropriate content, please report to the board itself.",
+      "native_reviews": {
+        "title": "Course reviews",
+        "count": "{count} reviews",
+        "average_coolness": "Chill",
+        "average_sweetness": "Sweetness",
+        "average_learning": "Learned",
+        "not_enough_for_average": "Averages appear after at least 3 reviews.",
+        "empty": "No reviews yet. Share your experience to help others choose.",
+        "sign_in": "Sign in to share your experience",
+        "sign_in_prompt": "Sign in to write a review",
+        "anonymous_note": "Reviews are shown anonymously.",
+        "write": "Write a review",
+        "review_past": "Review past courses",
+        "unlock_prompt": "Review a course you took before to see all reviews.",
+        "unlock_sign_in": "Sign in and review a past course to see all reviews.",
+        "source_link": "Original",
+        "edit": "Edit",
+        "delete": "Delete",
+        "report": "Report",
+        "report_title": "Report this review",
+        "report_reason": "Reason",
+        "report_note": "Additional note (optional)",
+        "report_submit": "Submit report",
+        "report_success": "Your report was received.",
+        "report_personal_attack": "Personal attack",
+        "report_exam_leak": "Exam leak",
+        "report_spam": "Spam",
+        "report_off_topic": "Off topic",
+        "report_other": "Other",
+        "course": "Course",
+        "instructor": "Instructor",
+        "semester": "Semester taken",
+        "coolness": "Chill",
+        "coolness_low": "Hard",
+        "coolness_high": "Chill",
+        "sweetness": "Sweetness",
+        "sweetness_low": "Harsh",
+        "sweetness_high": "Sweet",
+        "learning": "Learned",
+        "learning_low": "Little",
+        "learning_high": "A lot",
+        "attendance": "Attendance",
+        "exam_style": "Assessment style",
+        "body": "Experience",
+        "attendance_none": "No attendance checks",
+        "attendance_sometimes": "Sometimes",
+        "attendance_every_class": "Every class",
+        "exam_written": "Written exam",
+        "exam_oral": "Oral exam",
+        "exam_project": "Project",
+        "exam_report": "Report",
+        "exam_none": "No exam or assignment",
+        "form_create_title": "Share your course experience",
+        "form_edit_title": "Edit review",
+        "save": "Save review",
+        "cancel": "Cancel",
+        "characters": "{count}/3000 characters",
+        "body_hint": "You can rate only, or write 30 characters or more.",
+        "required": "Complete all fields.",
+        "body_too_short": "The experience must be at least 30 characters.",
+        "body_too_long": "The experience cannot exceed 3000 characters.",
+        "rating_required": "Rate all three categories.",
+        "rating_placeholder": "1–5",
+        "select_instructor": "Select an instructor",
+        "all_instructors": "All instructors",
+        "edited": "Edited",
+        "error_already_reviewed": "You have already reviewed this course and instructor.",
+        "error_rate_limited": "You have reached the limit of new reviews for the past 24 hours. Try again later.",
+        "error_rate_limited_hours": "You have reached the limit of new reviews for the past 24 hours. Try again in about {count} hours.",
+        "error_rate_limited_minutes": "You have reached the limit of new reviews for the past 24 hours. Try again in about {count} minutes.",
+        "error_report_rate_limited": "You have reached the limit of reports for the past 24 hours. Try again later.",
+        "error_banned": "You cannot submit a review right now.",
+        "error_removed": "This review was removed and cannot be edited.",
+        "error_generic": "The review could not be submitted. Try again later.",
+        "error_delete_not_found": "This review is no longer available.",
+        "error_delete_generic": "The review could not be deleted. Try again later.",
+        "delete_confirm": "Delete this review?",
+        "prompt": {
+          "title": "Remember the courses you took this semester?",
+          "description": "Take a few minutes to help other students ({count} left to review)",
+          "cta": "Review courses",
+          "snooze": "Later"
+        },
+        "past_page": {
+          "title": "Review past courses",
+          "sign_in": "Sign in to review past courses.",
+          "empty": "No past courses in your timetable.",
+          "reviewed": "Reviewed",
+          "edit": "Edit",
+          "save": "Save",
+          "saved": "Saved",
+          "add_body": "Add written experience",
+          "remove_body": "Hide written experience",
+          "body_placeholder": "Optional: write 30 characters or more.",
+          "error": "Could not save this review. Try again later."
+        }
+      },
       "important_dates": "Important Dates",
       "view_ccxp_syllabus": "View Original Webpage",
+      "module_history": "Course history",
       "ai_summary": {
         "generate": "Generate AI summary",
         "title": "AI course summary",
@@ -283,8 +630,245 @@
         "unavailable": "The AI summary service is temporarily unavailable.",
         "workload": "Workload",
         "difficulty": "Difficulty"
-      }
+      },
+      "structured_comment": {
+        "separator": ":",
+        "attendance": "Attendance required",
+        "past_materials": "Past exam materials",
+        "extra_selection": "Extra enrollment",
+        "prerequisite": "Suggested prerequisites",
+        "method": "Class format",
+        "grading": "Grading",
+        "exam_type": "Exam/assignment format",
+        "instructor_personality": "Instructor preferences/personality",
+        "additional": "Additional comments",
+        "yes_no_placeholder": "Yes/No, add details...",
+        "prerequisite_placeholder": "Suggested prerequisites",
+        "method_placeholder": "Class format",
+        "grading_placeholder": "Grading",
+        "exam_type_placeholder": "Exam/assignment format",
+        "instructor_personality_placeholder": "Instructor preferences/personality",
+        "additional_placeholder": "Additional comments",
+        "yes": "Yes",
+        "no": "No"
+      },
+      "seo": {
+        "course_description": "NTHU {department} {course} course",
+        "provider_alternate_name": "國立清華大學",
+        "instructor_separator": ", ",
+        "home": "Home",
+        "course_breadcrumb": "Courses",
+        "page_description": "{semester} {course} course information at NTHU",
+        "title": "{course} {instructors} - {semester} NTHU {department} course",
+        "description": "NTHU {semester} {course} ({courseEn}) course information, taught by {instructors}. View the syllabus, historical grades, and student reviews.",
+        "open_graph_description": "NTHU {course} ({courseEn}), taught by {instructors}, {semester}. View the syllabus and historical information.",
+        "twitter_description": "NTHU {course}, taught by {instructors}, {semester}.",
+        "open_graph_title": "{course} - {department} | NTHUMods"
+      },
+      "prerequisite_original": "Show original text",
+      "prerequisite_applies_to": "Applies to: ",
+      "prerequisite_all_students": "all students",
+      "prerequisite_grade_above": "or above",
+      "prerequisite_not_taken_prefix": "Not taken",
+      "prerequisite_and": "and",
+      "prerequisite_requires": "Requires",
+      "prerequisite_unlocks": "Unlocks",
+      "prerequisite_group_any": "Any one of",
+      "prerequisite_group_all": "All of",
+      "prerequisite_group_not_taken": "Must not have taken",
+      "prerequisite_aria_any": "any one of",
+      "prerequisite_aria_all": "all of",
+      "prerequisite_aria_not_taken": "not having taken",
+      "prerequisite_aria_separator": ", ",
+      "prerequisite_aria_group_separator": "; and ",
+      "prerequisite_aria_requires_separator": " ",
+      "prerequisite_aria_unlock_separator": " ",
+      "prerequisite_aria_sentence_end": ".",
+      "prerequisite_show_more": "Show {count} more courses"
+    },
+    "module": {
+      "title": "Course module",
+      "history": "Offering history",
+      "offering_history": "Offering history",
+      "offering_details": "Offerings by semester",
+      "variant_count_prefix": "This code has",
+      "variant_count_suffix": "course titles",
+      "variant_picker": "Choose a course title",
+      "semester": "semester",
+      "semesters_count": "semesters",
+      "instructors": "Instructors",
+      "show_all": "Show all",
+      "show_fewer": "Show fewer",
+      "clear_instructor_filter": "Clear instructor filter",
+      "capacity": "Capacity",
+      "credits_unit": "credits",
+      "view_offering": "View offering",
+      "default_section": "default",
+      "not_available": "—",
+      "recent_offering": "Most recent",
+      "filters": {
+        "department": "Department",
+        "credits": "Credits",
+        "language": "Instruction language",
+        "languageOptions": {
+          "english": "English",
+          "chinese": "Chinese",
+          "bilingual": "Chinese and English",
+          "other": "Other"
+        },
+        "termOffered": "Term offered",
+        "termOptions": {
+          "fall": "Fall",
+          "spring": "Spring",
+          "both": "Fall and spring"
+        },
+        "recentlyOffered": "Recently offered",
+        "recentOptions": {
+          "latest": "Latest semester",
+          "3": "Last 3 semesters",
+          "6": "Last 6 semesters",
+          "10": "Last 10 semesters"
+        },
+        "level": "Course level",
+        "levelOptions": {
+          "1000": "1000",
+          "2000": "2000",
+          "3000": "3000",
+          "4000": "4000",
+          "5000": "5000+"
+        },
+        "englishTaught": "English-taught",
+        "englishTaughtOptions": {
+          "yes": "Yes"
+        }
+      },
+      "sort": {
+        "label": "Sort by",
+        "relevance": "Relevance",
+        "courseCode": "Course code",
+        "mostRecent": "Most recently offered",
+        "timesOffered": "Times offered",
+        "fillRate": "Fill rate"
+      },
+      "search_title": "Search course modules",
+      "search_description": "Search one course across its recorded semesters.",
+      "search_placeholder": "Search by course code, title, or instructor...",
+      "search_prompt": "Search for a course code, title, or instructor to find its history.",
+      "search_examples": ["Calculus", "Programming", "CS 1355"],
+      "search_no_results": "No matching course modules",
+      "search_results": "course modules",
+      "search_other_modules": "Search other courses",
+      "no_offerings": "No offerings found",
+      "invalid_key": "This course module link is invalid.",
+      "availability": {
+        "terms": {
+          "fall": "Fall",
+          "spring": "Spring",
+          "summer": "Summer"
+        },
+        "status": {
+          "every_year": "Every year",
+          "most_years": "Most years",
+          "some_years": "Some years",
+          "once": "Offered once",
+          "stopped": "No longer offered",
+          "never": "Never"
+        }
+      },
+      "academic_years": "academic years",
+      "view_all_semesters": "See every semester",
+      "demand": {
+        "title": "Demand",
+        "caption": "Students enrolled as a share of seats each semester. Above 100% means extra students were added.",
+        "full": "Full",
+        "seats": "seats"
+      },
+      "stats": {
+        "recent_fill": "Recent fill rate",
+        "recent_fill_hint": "Last four semesters, enrolled over seats",
+        "average_score": "Average grade",
+        "percent_scale": "percent scale",
+        "gpa_scale": "GPA scale",
+        "classes": "classes",
+        "usual_time": "Usual time slot",
+        "language": "Language"
+      },
+      "brief": "About this course",
+      "brief_from": "From the {semester} syllabus",
+      "average_short": "avg"
+    },
+    "instructor": {
+      "title": "Instructor",
+      "description": "course offerings across recorded semesters.",
+      "departments": "Departments taught",
+      "offerings": "Course offerings",
+      "grades": "Grade history",
+      "average_grade": "Average grade",
+      "namesake_notice": "This name may be shared by more than one instructor. English names seen:",
+      "research_portal": "Search the NTHU Research Portal"
     }
+  },
+  "course_changes": {
+    "meta_title": "Course changes",
+    "meta_description": "See recent changes to NTHU courses, grouped by department and course.",
+    "title": "Course changes",
+    "days_label": "Recent changes",
+    "days_7": "7 days",
+    "days_14": "14 days",
+    "days_30": "30 days",
+    "department_label": "Department",
+    "all_departments": "All departments",
+    "no_results": "No course changes in this period.",
+    "course_fallback": "Course details unavailable"
+  },
+  "course_insights": {
+    "title": "Course Insights",
+    "at_a_glance": "At a glance",
+    "semester_label": "Semester",
+    "modules_sections": "Modules / sections",
+    "departments": "Departments",
+    "seats": "Seats",
+    "english_share": "English-taught share",
+    "change_vs_last_year": "vs same term last year",
+    "percentage_points": "{value} pp",
+    "fullest_sections": "Fullest sections",
+    "course": "Course",
+    "section": "Section",
+    "enrolled_capacity": "Enrolled / capacity",
+    "fill_rate": "Fill",
+    "department_demand": "Department demand",
+    "show_all_departments": "Show all {count} departments",
+    "show_fewer_departments": "Show top 20",
+    "show_all_buildings": "Show all {count} buildings",
+    "show_fewer_buildings": "Show top 10",
+    "when_classes_meet": "Class times",
+    "schedule_table_label": "Sections by weekday and period",
+    "schedule_cell_label": "{day}, period {period}: {count} sections",
+    "new_modules": "New this semester",
+    "new_lookback": "Not offered in the previous {count} semesters",
+    "show_more": "Show more",
+    "show_less": "Show less",
+    "prior_history_unavailable": "Prior-semester history is not available",
+    "no_new_modules": "No modules meet this comparison",
+    "discontinued_modules": "Not offered this semester",
+    "no_discontinued_modules": "No modules meet this comparison",
+    "semester_trends": "Semester trends",
+    "modules": "Modules",
+    "average_class_size": "Average class size",
+    "busiest_buildings": "Busiest buildings",
+    "building": "Building",
+    "sections": "Sections",
+    "no_course_data": "No course data for this semester",
+    "no_fullness_data": "No sections have published enrollment and capacity",
+    "no_schedule_data": "No meeting-time data",
+    "no_building_data": "No mapped building venues",
+    "weekday_monday": "Mon",
+    "weekday_tuesday": "Tue",
+    "weekday_wednesday": "Wed",
+    "weekday_thursday": "Thu",
+    "weekday_friday": "Fri",
+    "weekday_saturday": "Sat",
+    "weekday_sunday": "Sun"
   },
   "navigation": {
     "today": "Today",
@@ -295,7 +879,27 @@
     "bus": "Bus",
     "laundry": "Dorm Laundry",
     "apps": "Apps",
-    "admin": "Admin Center"
+    "admin": "Admin Center",
+    "youbike": "YouBike 2.0"
+  },
+  "admin_short_names": {
+    "title": "Course short names",
+    "empty": "No short names yet.",
+    "locked": "Locked",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "revert": "Revert",
+    "reason": "Reason required",
+    "revision": "Revision",
+    "editor": "Edited by",
+    "updated": "Updated",
+    "identity_module": "Course module",
+    "identity_course_code": "Course code",
+    "language_zh": "Chinese",
+    "language_en": "English",
+    "edit_action": "Edit",
+    "revert_action": "Revert",
+    "action_failed": "Could not save this change."
   },
   "command_palette": {
     "placeholder": "Type a command…",
@@ -391,7 +995,62 @@
     "load_error": "Failed to load library vacancy status",
     "try_again": "Try again",
     "data_source": "Data source:",
-    "source_name": "NTHU Library Booking System (libsms)"
+    "source_name": "NTHU Library Booking System (libsms)",
+    "lost_found_title": "Lost and found",
+    "lost_found_search_placeholder": "Search item, date, or location",
+    "lost_found_show_more": "Show more",
+    "lost_found_filter_type": "Filter by item type",
+    "lost_found_all_types": "All item types",
+    "lost_found_no_results": "No matching lost items found",
+    "lost_found_refresh": "Refresh lost and found",
+    "lost_found_load_error": "Lost-and-found data is unavailable",
+    "lost_found_data_source": "Lost-and-found data:",
+    "lost_found_source_name": "NTHU Library Lost and Found System"
+  },
+  "directory": {
+    "title": "Campus Directory",
+    "meta_title": "Campus Directory",
+    "meta_description": "Find NTHU unit phone numbers, extensions, and email addresses.",
+    "search_placeholder": "Search unit names",
+    "extension": "Ext.",
+    "copy": "Copy",
+    "website": "Unit website",
+    "refresh": "Refresh",
+    "load_error": "The campus directory is unavailable",
+    "try_again": "Try again",
+    "no_results": "No matching units found",
+    "data_source": "Data source:",
+    "source_name": "NTHU Telephone Directory"
+  },
+  "usage_forecast": {
+    "learning": "Learning how busy these places usually get — predictions appear after about two weeks of data, including two weekends.",
+    "verdict_quieter": "Quieter than usual",
+    "verdict_usual": "About usual",
+    "verdict_busier": "Busier than usual",
+    "verdict_unexpected_closed": "Unusually empty",
+    "verdict_stale": "Count may be stuck",
+    "sentence_busy_until": "Usually busy until {time}",
+    "sentence_gets_busy_around": "Usually gets busy around {time}",
+    "sentence_usually_quietest": "Usually quietest {window}",
+    "sentence_forecast": "About {value} {unit} in an hour",
+    "details": "Show busy-time details",
+    "day_picker": "Choose a weekday",
+    "today": "Today",
+    "typical": "Typical",
+    "observed": "Observed",
+    "predicted": "Predicted",
+    "now": "Now",
+    "chart_summary": "Typical busyness from {start} to {end}; the current hour is {current}",
+    "chart_summary_day": "Typical busyness from {start} to {end}",
+    "peak_reference_people": "About {value} people at peak",
+    "peak_reference_vacancy": "About {value} seats in use at peak",
+    "busiest_label": "Busiest:",
+    "quietest_label": "Quietest:",
+    "no_pattern": "No typical pattern is available for this day yet.",
+    "accuracy": "Typically within ±{value} {unit}",
+    "people_unit": "people",
+    "space_unit": "seats",
+    "free_seats_unit": "free seats"
   },
   "laundry": {
     "title": "Dorm Laundry",
@@ -436,11 +1095,53 @@
     "machine_number": "{type} {number}",
     "progress": "Cycle progress"
   },
+  "announcements": {
+    "meta_title": "Campus Announcements",
+    "meta_description": "Follow NTHU offices and departments to keep up with campus deadlines and news.",
+    "search_placeholder": "Search announcement titles",
+    "followed_tab": "Followed sources",
+    "matches_tab": "Matches",
+    "filter_source": "Filter by followed source",
+    "all_followed": "All followed sources",
+    "manage_follows": "Manage follows",
+    "manage_follows_description": "Choose the campus sources shown in your feed.",
+    "manage_keywords": "Manage keywords",
+    "manage_keywords_description": "Find matching announcements across all campus sources.",
+    "keyword_placeholder": "Add a keyword",
+    "add_keyword": "Add",
+    "remove_keyword": "Remove keyword",
+    "keyword_suggestions": "Suggested keywords",
+    "suggested_keywords": ["scholarship", "exchange", "internship", "jobs"],
+    "source_search_placeholder": "Search sources",
+    "source_language": {
+      "zh_tw": "Chinese",
+      "en": "English"
+    },
+    "load_error": "Announcements are unavailable",
+    "try_again": "Try again",
+    "no_results": "No followed announcements found",
+    "no_keyword_matches": "No announcements match your keywords",
+    "no_keywords": "No keywords set",
+    "new_matches_count": "{count} new keyword matches since your last visit",
+    "show_more": "Show more",
+    "attribution_prefix": "Data:",
+    "attribution_name": "NTHU-SA NTHU-Data-API"
+  },
   "bus": {
     "north_gate": "North Gate",
     "tsmc": "TSMC",
     "nanda": "Nanda Campus",
+    "to_tsmc": "To TSMC",
+    "to_north_gate": "To North Gate",
+    "to_nanda": "To Nanda",
+    "to_main_campus": "To Main Campus",
     "main_campus": "Main Campus",
+    "leave_by": "Leave by {time}",
+    "campus_transfer": "Campus transfer: {from} → {to} — take {line} at {departure} (arrives by {arrival}).",
+    "campus_transfer_too_short": "Campus transfer: {from} → {to} — the gap is too short for any campus bus.",
+    "campus_transfer_no_bus": "Campus transfer: {from} → {to} — no campus bus remains for this transfer.",
+    "next_class": "Next class: {name}",
+    "next_class_venue": "Venue: {venue}",
     "service_over": "Service Over",
     "red_line": "Red Line",
     "green_line": "Green Line",
@@ -456,17 +1157,96 @@
     "weekdays": "Weekdays",
     "weekends": "Weekends",
     "to": "To ",
+    "departing_from_gen2": "Dep. from GEN II",
+    "line_83": "Bus 83",
+    "campus_bus": "Main Campus Bus",
+    "nanda_shuttle": "Nanda Campus Shuttle",
+    "fallback_route": "Campus Bus",
+    "page_title": "Bus schedules | NTHUMods",
+    "page_description": "View real-time NTHU bus schedules, including campus buses and Nanda campus shuttles.",
+    "route_page_title": "{route} - Bus schedules | NTHUMods",
+    "route_page_description": "View real-time {route} bus schedules, route maps, and stop information.",
     "schedule": "Departure Schedule",
     "load_error": "Failed to load bus data. Please try again later.",
     "invalid_line": "Invalid line",
     "large_bus": "Large bus",
-    "friday_closed": "No service Friday"
+    "friday_closed": "No service Friday",
+    "city_buses": "City buses",
+    "add_line": "Add a line",
+    "city_catalogue": "Choose a bus to follow",
+    "my_buses": "My buses",
+    "campus_suggestions": "Suggested near campus",
+    "browse_lines": "All lines",
+    "search_city_buses": "Search line, destination, or stop",
+    "pilot_routes": "Pilot bus",
+    "pilot_routes_caption": "TDX lists the pilot bus as one line with multiple directions.",
+    "more_directions": "+{count} more directions",
+    "other_city_routes": "Other city buses",
+    "intercity_routes": "Intercity buses",
+    "intercity_routes_caption": "Timetables are not provided here; check the operator page.",
+    "add_bus": "Add to my buses",
+    "remove_bus": "Remove from my buses",
+    "directions": "Directions",
+    "stops": "stops",
+    "previous_trip": "Previous trip",
+    "next_trip": "Next trip",
+    "head_to": "To",
+    "no_timetable": "No timetable published for this day",
+    "frequency_window": "Every",
+    "no_route_matches": "No matching routes",
+    "no_campus_stop": "No campus-near stop",
+    "city_unavailable": "City bus data is not available yet. Campus shuttle schedules are still available.",
+    "city_stop": "Campus stop",
+    "realtime": "Real-time",
+    "scheduled": "Scheduled",
+    "city_no_service": "No upcoming service",
+    "approaching": "Arriving soon",
+    "minutes": "min",
+    "countdown_minute": "min",
+    "countdown_hour": "h",
+    "tomorrow": "Tomorrow",
+    "days_after": "In {days} days {time}",
+    "operator_times": "View operator times",
+    "times_not_available": "Times not available here",
+    "pin": "Pin bus stop",
+    "unpin": "Unpin bus stop",
+    "back_to_bus": "Back to buses",
+    "loading": "Loading…",
+    "campus_widget_title": "Campus Bus",
+    "widget_title": "Campus and city buses",
+    "no_departures": "No departures today",
+    "direction": "Direction",
+    "realtime_arriving": "Arriving",
+    "realtime_last_bus": "Last bus passed",
+    "realtime_scheduled": "Sched. {time}",
+    "realtime_not_operating": "Not in service today",
+    "realtime_updated_at": "Updated {time}",
+    "realtime_tab": "Real-time",
+    "timetable_tab": "Timetable",
+    "map_tab": "Map",
+    "locate_me": "Find nearest stop",
+    "nearest_stop": "Nearest stop: {stop} · {distance}",
+    "location_denied": "Location permission is off, so the nearest stop can't be shown.",
+    "location_unavailable": "Couldn't get your location.",
+    "map_buses": "{count} running · updated {time}",
+    "map_no_buses": "No bus is running on this route right now",
+    "map_live_unavailable": "Live bus positions are temporarily unavailable.",
+    "bus_marker": "{plate} · updated {time}",
+    "fallback_unavailable": "Live bus data is temporarily unavailable. Showing the scheduled timetable.",
+    "fallback_unsupported": "Live tracking isn't available for this route. Showing the scheduled timetable.",
+    "fallback_no_bus": "No bus is running on this route right now. Showing the scheduled timetable."
   },
   "settings": {
     "navigation_aria": "Settings navigation",
     "quick_navigation": "Quick Navigation",
     "open_navigation": "Open navigation menu",
     "close_navigation": "Close navigation menu",
+    "search": {
+      "label": "Search settings",
+      "placeholder": "Search settings...",
+      "clear": "Clear settings search",
+      "no_results": "No settings match “{query}”"
+    },
     "move_item": "Move item",
     "appearance": {
       "title": "Appearance",
@@ -511,6 +1291,13 @@
         "comfortable": "Default",
         "spacious": "Spacious"
       },
+      "transition_speed": {
+        "title": "Transition Speed",
+        "instant": "Instant",
+        "fast": "Fast",
+        "default": "Default",
+        "slow": "Slow"
+      },
       "background": {
         "title": "Background",
         "from": "From",
@@ -552,14 +1339,66 @@
       "signout": "Sign Out",
       "title": "Account",
       "description": "NTHU AIS Login",
+      "syncDescription": "Sign in to sync your timetable and settings across devices.",
+      "syncTitle": "Timetable sync",
+      "syncStatus": {
+        "signedOut": "Saved on this device only",
+        "syncing": "Syncing",
+        "synced": "Last synced {time}",
+        "syncedNoTime": "Synced",
+        "error": "Sync failed; saved on this device"
+      },
+      "restoreTitle": "Restore timetable backup",
+      "restoreDescription": "Choose a local backup to restore.",
+      "restoreSyncErrorDescription": "Restore is available once sync works again.",
+      "restoreAction": "Restore from backup",
+      "restoreSavedAt": "Saved {time}",
+      "restoreSummary": "{semesters} semesters · {courses} courses",
+      "restoreConfirmTitle": "Restore this timetable?",
+      "restoreConfirmDescription": "This replaces your current timetable. Your current timetable will be backed up first.",
+      "restoreConfirmDescriptionEmpty": "Your current timetable is empty.",
+      "restoreConfirm": "Restore",
       "ccxp": {
         "title": "Proxy Login into your NTHU AIS Account",
-        "description": "Access more features by connecting with NTHU AIS securely."
+        "description": "Access more features by connecting with NTHU AIS securely.",
+        "import_title": "CCXP timetable import",
+        "import_description": "Use ccxp-lite to import a timetable from CCXP.",
+        "import_link": "Open ccxp-lite"
       },
       "logoutDescription": "Are you sure you want to log out?",
       "logoutConfimation": "Log out?",
       "keepLocalData": "Keep data locally",
       "logout": "Logout"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "device": {
+        "title": "Notifications on this device"
+      },
+      "course_changes": {
+        "title": "Course changes in my timetable",
+        "description": "Room, time, or cancellation changes."
+      },
+      "announcement_digest": {
+        "title": "Daily digest from followed announcements",
+        "description": "Uses the offices you follow on the announcements page.",
+        "announcements_link": "Open announcements"
+      },
+      "test": {
+        "title": "Send a test notification",
+        "action": "Send test",
+        "sent": "Test notification sent"
+      },
+      "states": {
+        "signed_out": "Sign in to get notifications",
+        "unsupported": "Notifications are not supported in this browser",
+        "ios_not_installed": "Add NTHUMods to your Home Screen first",
+        "permission_denied": "Notifications are blocked in your browser settings",
+        "not_configured": "Not available yet",
+        "error": "Could not load notification settings",
+        "loading": "Checking notification support"
+      },
+      "retry": "Retry"
     },
     "display": {
       "title": "Display",
@@ -568,6 +1407,11 @@
       },
       "language": {
         "title": "Language"
+      },
+      "language_options": {
+        "zh": "繁體中文",
+        "en": "English",
+        "zh_cn": "简体中文"
       },
       "compact_header": {
         "title": "Compact Header"
@@ -581,6 +1425,12 @@
     },
     "timetable": {
       "title": "Timetable",
+      "home_campus": "Home campus",
+      "home_campus_options": {
+        "none": "Not set",
+        "main": "Main Campus",
+        "nanda": "Nanda Campus"
+      },
       "vertical_preview": "Vertical Preview",
       "default_view": {
         "title": "Default View",
@@ -616,6 +1466,12 @@
         "base": "Medium",
         "lg": "Large"
       },
+      "title_behavior": "Course title",
+      "title_behavior_options": {
+        "fit": "Fit",
+        "one_line": "1 line",
+        "two_lines": "2 lines"
+      },
       "font_family": "Slot font family",
       "font_family_options": {
         "system": "System",
@@ -625,6 +1481,14 @@
         "serif": "Serif",
         "mono": "Monospace",
         "rounded": "Rounded"
+      },
+      "auto_color": {
+        "title": "Automatic colors",
+        "by_department": "Auto-color by department",
+        "by_time_of_day": "Auto-color by time of day",
+        "confirm_title": "Apply automatic colors?",
+        "confirm_description": "This replaces manual colors for courses in the current semester.",
+        "confirm": "Apply colors"
       },
       "move_up": "Move up",
       "move_down": "Move down",
@@ -667,6 +1531,20 @@
         "description": "Replace Today page with a customizable widget grid",
         "columns": "Columns",
         "widgets": "Widgets",
+        "manage_widgets": "Manage widgets",
+        "manage_widgets_description": "Choose which widgets appear on Today.",
+        "empty": "No widgets",
+        "view_full_page": "View full page",
+        "widget_settings": {
+          "title": "Widget settings",
+          "weather_days": "Forecast days",
+          "countdown_title": "Countdown label",
+          "countdown_date": "Target date",
+          "countdown_default_label": "Days left",
+          "upcoming_days": "Date range (days)",
+          "upcoming_count": "Events shown",
+          "reset": "Reset"
+        },
         "widget_options": {
           "schedule": {
             "title": "Schedule"
@@ -678,14 +1556,50 @@
             "title": "Quick links"
           },
           "notepad": {
-            "title": "Notepad"
+            "title": "Notepad",
+            "placeholder": "Write your notes..."
           },
           "countdown": {
             "title": "Countdown"
           },
+          "course-selection": {
+            "title": "Course selection"
+          },
           "bus": {
             "title": "Bus schedule"
+          },
+          "library": {
+            "title": "Library seats"
+          },
+          "laundry": {
+            "title": "Laundry"
+          },
+          "sports-venues": {
+            "title": "Sports venues"
+          },
+          "youbike": {
+            "title": "YouBike"
+          },
+          "shops": {
+            "title": "Shops open now"
+          },
+          "upcoming-events": {
+            "title": "Upcoming events"
+          },
+          "grades": {
+            "title": "Grades and GPA"
+          },
+          "announcements": {
+            "title": "Campus announcements"
           }
+        },
+        "weather": {
+          "title": "Hsinchu Weather",
+          "rain": "Rain",
+          "high": "High",
+          "low": "Low",
+          "missing_value": "—",
+          "unavailable": "Weather unavailable"
         }
       }
     },
@@ -766,12 +1680,74 @@
       "placeholder_title": "What feature or bug are you reporting?",
       "known_issues": "Known issues",
       "label_description": "Details",
-      "detail_hint": "Include as much detail as possible. Add a contact method if you want a reply.",
+      "detail_hint": "Include as much detail as possible so we can reproduce the problem.",
       "markdown_hint": "Markdown is supported.",
       "feedback": "Feedback",
-      "retrying": "Retrying…",
       "submitting": "Submitting…",
-      "submit": "Submit"
+      "submit": "Submit",
+      "success_title": "Issue submitted",
+      "success_description": "Thank you for your feedback. We will look into it.",
+      "success_description_with_diagnostics": "Thank you for your feedback. The anonymous diagnostics were included.",
+      "report_type": "Type",
+      "report_area": "Area",
+      "type_bug": "Bug",
+      "type_missing_data": "Missing or wrong data",
+      "type_suggestion": "Suggestion",
+      "type_praise": "Praise",
+      "area_timetable": "Timetable",
+      "area_search": "Course search",
+      "area_sync_login": "Sync or login",
+      "area_bus": "Bus",
+      "area_other": "Other",
+      "expected": "What did you expect?",
+      "expected_placeholder": "The result you expected",
+      "actual": "What happened?",
+      "actual_placeholder": "The result you saw",
+      "placeholder_description": "Steps, context, or anything else that may help us reproduce this.",
+      "public_warning_title": "This report will be public",
+      "public_warning_description": "Do not include your name, email, student ID, phone number, tokens, or timetable details.",
+      "diagnostics_attach": "Attach anonymous diagnostics to help troubleshoot",
+      "diagnostics_attached": "Anonymous diagnostics will be attached.",
+      "diagnostics_opted_out": "No diagnostics will be attached.",
+      "diagnostics_see_attached": "See what is attached",
+      "diagnostics_app_version": "App version",
+      "diagnostics_build_commit": "Build commit",
+      "diagnostics_route": "Route",
+      "diagnostics_language": "Language",
+      "diagnostics_theme": "Theme",
+      "diagnostics_browser": "Browser",
+      "diagnostics_os": "OS",
+      "diagnostics_viewport": "Viewport",
+      "diagnostics_viewport_size": "Viewport size",
+      "diagnostics_online": "Online",
+      "diagnostics_service_worker": "Service worker",
+      "diagnostics_service_worker_waiting_worker": "Waiting worker exists",
+      "diagnostics_signed_in": "Signed in",
+      "diagnostics_enabled_local_feature_flags": "Enabled local feature flags",
+      "diagnostics_client_error_count": "Client error count",
+      "diagnostics_client_error_names": "Client error names",
+      "diagnostics_service_worker_none": "None",
+      "diagnostics_service_worker_installing": "Installing",
+      "diagnostics_service_worker_waiting": "Waiting",
+      "diagnostics_service_worker_active": "Active",
+      "diagnostics_none": "None",
+      "yes": "Yes",
+      "no": "No",
+      "likely_duplicates": "Possible matches",
+      "validation_error": "Validation error",
+      "verification_required": "Please complete the verification.",
+      "title_invalid": "Enter a title between 7 and 180 characters.",
+      "description_invalid": "Please provide at least 10 characters of details.",
+      "expected_actual_required": "For bugs, tell us what you expected and what happened.",
+      "description_too_long": "Please shorten the report before submitting.",
+      "verification_failed": "Verification failed",
+      "verification_failed_description": "Refresh the page and complete the verification again.",
+      "too_many_requests": "Too many requests",
+      "too_many_requests_description": "Please wait a moment before submitting another report.",
+      "server_error": "Server error",
+      "server_error_description": "The report could not be submitted. Please try again later.",
+      "submission_failed": "Submission failed",
+      "submission_failed_description": "The report could not be submitted. Please try again."
     }
   },
   "venues": {
@@ -815,30 +1791,44 @@
       "action": "Go Settings",
       "text": "You can change your theme in the settings page."
     },
+    "new_semester": {
+      "title": "{semester} courses are now available",
+      "link": "View"
+    },
     "dismiss": "Dismiss"
   },
   "applist": {
     "title": "Apps",
+    "quick_links_title": "Quick Links",
+    "pinned_widget_empty": "Pin shortcuts from the Apps page",
     "to_ccxp": "NTHU AIS",
     "empty_pinned_apps_reminder": "Pin your most used apps here!",
     "pinned_apps_title": "Pinned Apps",
     "edit_pinned_apps_title": "Edit Pinned Apps",
     "beta": "Beta",
     "categories": {
-      "campuslife": "Campus Life",
-      "course": "Courses",
-      "club": "Clubs",
-      "other": "Others"
+      "courses": "Courses",
+      "studies": "My Studies",
+      "transport": "Getting Around",
+      "facilities": "Campus Facilities",
+      "services": "Food and Services",
+      "links": "Links"
     },
     "apps": {
       "courses": "Course Search",
+      "course-changes": "Course Changes",
+      "course-insights": "Course Insights",
+      "modules": "Course Modules",
       "chat": "AI Course Assistant",
       "venues": "Venues",
       "campus-map": "Interactive Campus Map",
       "bus": "Bus",
       "laundry": "Dorm Laundry",
+      "youbike": "YouBike 2.0 Availability",
       "sports-venues": "Sports Venue Occupancy",
       "library": "Library Vacancy",
+      "announcements": "Campus Announcements",
+      "directory": "Campus Directory",
       "shops": "Shops",
       "calendar": "Calendar",
       "timetable-community": "Community Timetables",
@@ -871,16 +1861,99 @@
       "copy_image_unsupported_description": "Your browser does not support copying to the clipboard.",
       "download_error": "Download Failed",
       "download_error_description": "Failed to download the calendar file. Please try again or contact support.",
-      "close": "Close"
+      "close": "Close",
+      "image_filename_prefix": "timetable"
     },
     "ShareSyncTimetableDialog": {
       "title": "Share & Sync Your Timetable",
       "description": "Send this link to your friends to share your timetable or to yourself to keep your timetable synced on all devices.",
+      "short_link_error_title": "Short link error",
+      "short_link_error_description": "Failed to generate short link. Please try again later.",
+      "link_label": "Link",
       "category:qr": "QR Code",
       "category:links": "Links",
       "links": {
-        "email": "Send Email"
+        "email": "Send Email",
+        "google": "Add to Google Calendar",
+        "apple": "Add to Apple Calendar",
+        "outlook": "Outlook",
+        "copy_link": "Copy link",
+        "copied": "Copied",
+        "copied_description": "Link copied to clipboard",
+        "calendar_name": "NTHUMods Timetable",
+        "include": "Include",
+        "classes": "Classes",
+        "events": "My events",
+        "academic": "Academic calendar",
+        "subscription_hint": "This live subscription follows timetable changes; Google refreshes about every 12–24 hours.",
+        "signed_out_hint": "Sign in to get a link that follows your timetable.",
+        "reset_link": "Reset link",
+        "resetting_link": "Resetting link…",
+        "reset_hint": "Old subscriptions stop updating after you reset the link.",
+        "reset_error": "Could not reset the calendar link. Please try again.",
+        "live_feed_error": "Live link unavailable; this link will not follow changes.",
+        "live_feed_loading": "Loading the live subscription…",
+        "retry_live_feed": "Try again",
+        "reset_confirm_title": "Reset calendar link?",
+        "reset_confirm_description": "Existing subscriptions on every device will stop updating.",
+        "reset_confirm_cancel": "Cancel",
+        "reset_confirm_action": "Reset link"
       }
+    },
+    "ShareTimetableDialog": {
+      "live": "Live",
+      "snapshot": "Snapshot",
+      "public": "Public",
+      "show_qr": "Show QR",
+      "hide_qr": "Hide QR",
+      "delete": "Delete",
+      "note_placeholder": "e.g. \"No attendance required\"",
+      "save": "Save",
+      "error": "Error",
+      "group_created": "Group created — share the link below",
+      "open_group": "Open group",
+      "create_another": "Create another",
+      "group_name": "Group name",
+      "group_name_placeholder": "e.g. CS Friends 113-2",
+      "semester": "Semester",
+      "nickname": "Your nickname",
+      "nickname_placeholder": "How you appear",
+      "group_timetable_hint": "Your timetable for {semester} will be linked automatically.",
+      "create_group": "Create Group",
+      "share_link_created": "Share link created!",
+      "share_id": "Share ID: {id}",
+      "share_link_deleted": "Share link deleted",
+      "share_timetable": "Share Timetable",
+      "sign_in_to_share": "Sign in to share your timetable.",
+      "no_semesters_selected": "No semesters selected",
+      "courses_count": "{count} courses",
+      "semesters_count": "{count} semesters",
+      "selected_semester_summary": "{semester} · {count} courses",
+      "selected_semesters_summary": "{semesterCount} semesters · {courseCount} courses",
+      "create_link": "Create Link",
+      "my_links": "My Links",
+      "groups": "Groups",
+      "name_optional": "Name (optional)",
+      "timetable_placeholder": "{semester} Timetable",
+      "semesters": "Semesters",
+      "live_sync": "Live sync",
+      "live_sync_description": "Viewers always see your latest courses",
+      "public_gallery": "Public gallery",
+      "public_gallery_description": "Appears in community timetable browser",
+      "anonymous": "Anonymous",
+      "anonymous_description": "Hide your identity from viewers",
+      "course_notes": "Course notes",
+      "course_notes_description": "Add notes visible to anyone viewing your timetable.",
+      "grades_context": "Grades & difficulty (optional)",
+      "grades_context_description": "Help juniors understand this semester. Optional.",
+      "grade_placeholder": "Grade (A+, A, ...)",
+      "difficulty_placeholder": "Difficulty 1-5",
+      "attendance_placeholder": "Attendance",
+      "generating": "Generating...",
+      "generate_share_link": "Generate Share Link",
+      "select_semester_hint": "Select at least one semester",
+      "add_courses_hint": "Add courses first",
+      "no_links": "No share links yet. Create one in the \"Create Link\" tab."
     },
     "DateContributeForm": {
       "title": "Contribute Dates",
@@ -906,14 +1979,19 @@
       "sign_in_required": "Sign in to contribute dates for this course"
     },
     "ShortNameContributeForm": {
-      "title": "Contribute a short course name",
-      "description": "Add a short name to make this course easier to identify.",
+      "title": "Edit short course name",
+      "description": "Use a short name students recognize.",
       "dont_abuse": "Please do not abuse the system.",
       "accurate_relevant": "Enter only accurate and relevant information.",
-      "privacy": "Your submission will contain your student ID and be publicly visible.",
+      "privacy": "Short names are public. Administrators can see who edited them.",
       "placeholder": "Short course name",
       "cancel": "Cancel",
-      "submit": "Submit"
+      "submit": "Save",
+      "short_name": "Short name",
+      "add": "Add a short name",
+      "no_short_name": "No short name",
+      "edit": "Edit",
+      "save_failed": "Could not save the short name. Try again."
     },
     "ShareCourseButton": {
       "share_prefix": "Share: ",
@@ -937,6 +2015,17 @@
     "no_phone": "None",
     "area_placeholder": "Select area",
     "area_all": "Anywhere",
+    "no_open": "No shops are open now",
+    "pick_for_me": "Pick for me",
+    "pick_summary": "Picked from {count} places open now",
+    "pick_again": "Pick again",
+    "pick_hide": "Not this one",
+    "pick_close": "Close pick for me",
+    "pick_include_snacks": "Include convenience stores and drinks",
+    "pick_reset_hidden": "Reset exclusions ({count})",
+    "pick_no_open": "Nothing is open right now",
+    "pick_no_open_area": "Nothing is open right now in {area}",
+    "separator": "·",
     "load_error": "Unable to load shop data.",
     "view_on_map": "View on map",
     "map_unavailable": "This location is not yet covered by the campus map"
@@ -954,6 +2043,14 @@
     "dashboard": {
       "title": "Personalized Dashboard",
       "description": "View your courses, assignments, and exams."
+    },
+    "demo": {
+      "date_today": "May 7 Wed",
+      "date_tomorrow": "May 8",
+      "course_programming": "Programming",
+      "course_linear_algebra": "Linear Algebra",
+      "course_data_structures": "Data Structures",
+      "course_computer_networks": "Computer Networks"
     },
     "bus": {
       "title": "Bus Schedules",
@@ -1040,6 +2137,7 @@
     "sign_in": "Sign in",
     "predicted_term_gpa": "Predicted term GPA",
     "projected_cumulative_gpa": "Projected cumulative GPA",
+    "widget_empty": "No GPA data yet.",
     "credits_counted": "Credits counted",
     "current_gpa": "Starting cumulative GPA",
     "completed_credits": "Credits before history",
@@ -1222,13 +2320,19 @@
     "no_results": "No results found.",
     "try_again": "Try Again",
     "load_error": "The data could not be loaded.",
+    "not_available": "—",
     "submit": "Submit",
     "save": "Save",
     "error": "Error",
     "coming_soon": "Coming Soon",
     "share": "Share",
     "testing": "Testing",
-    "redirecting": "Redirecting…"
+    "redirecting": "Redirecting…",
+    "drag_to_reorder": "Drag to reorder",
+    "remove_widget": "Remove widget",
+    "not_found_title": "Page Not Found | NTHUMods",
+    "not_found_description": "The page you are looking for does not exist or has been removed.",
+    "not_found_heading": "Page not found"
   },
   "auth": {
     "timeout_title": "Authentication timeout",
@@ -1266,6 +2370,10 @@
     "privacy_policy": "Privacy Policy",
     "proxy_login": "Proxy Login",
     "design_system": "Design System",
+    "github": "Open GitHub repository",
+    "email": "Email NTHUMods",
+    "instagram": "Open Instagram profile",
+    "facebook": "Open Facebook page",
     "copyright": "All rights reserved.",
     "disclaimer": "NTHUMods is not affiliated with National Tsing Hua University. But my graduation depends on them so don't worry."
   },
@@ -1302,6 +2410,65 @@
     "how_to_contribute": {
       "title": "How You Can Contribute",
       "description": "NTHUMods is a 100% student-led, open source project. We rely on the support of our contributors and the NTHU community to keep this platform alive and thriving. Every contribution, no matter how small, makes a real difference in the lives of thousands of students!"
+    },
+    "course_statistics": {
+      "title": "Share course statistics",
+      "description": "Share the school's course average and standard-deviation table. It says nothing about you.",
+      "school_url": "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/",
+      "school_name": "NTHU CCXP",
+      "copied": "Copied",
+      "detected": "Detected ACIXSTORE value: {value}",
+      "open_guide": "How to share course statistics",
+      "open_school": "Open the school system",
+      "step_indicator": "Guide step",
+      "step_label": "Go to step {step}",
+      "back": "Back",
+      "next": "Next",
+      "retry": "Retry remaining semesters",
+      "finish": "Done",
+      "steps": {
+        "open_school": {
+          "title": "Open the school system",
+          "description": "Go to the school system and sign in with your student account."
+        },
+        "find_code": {
+          "title": "Find the ACIXSTORE code",
+          "description": "After signing in, look at the browser address bar.",
+          "caption": "Copy exactly the value after ACIXSTORE= and before the next &."
+        },
+        "paste": {
+          "title": "Paste the code",
+          "description": "Paste the value, the full address-bar URL, or the ACIXSTORE= fragment."
+        },
+        "result": {
+          "title": "Contribution status",
+          "description": "Review the result for each semester below."
+        }
+      },
+      "session_label": "ACIXSTORE value",
+      "privacy": "The value is used once and is not stored.",
+      "submit": "Share course statistics",
+      "loading": "Sharing course statistics…",
+      "progress": "Sharing semester {completed} of {total}…",
+      "result": "Saved {courses} course statistics across {semesters} semesters.",
+      "already_up_to_date": "Course statistics are already up to date for {count} semesters.",
+      "no_data": "No course statistics were available for these semesters.",
+      "no_data_count": "No course statistics were available for {count} semesters.",
+      "semester_status": {
+        "saved": "Saved",
+        "already_up_to_date": "Already up to date",
+        "no_data": "No data"
+      },
+      "errors": {
+        "invalid_session": "That ACIXSTORE value is not valid.",
+        "session_expired": "The CCXP session has expired. Copy a new ACIXSTORE value and try again.",
+        "school_unreachable": "The school system could not be reached. Try again later.",
+        "school_response_invalid": "The school system returned an unexpected page.",
+        "invalid_semester": "The selected semester was not accepted by the school system.",
+        "storage_error": "The course statistics could not be saved. Try again later.",
+        "rate_limited": "Too many contributions are being processed. Retry the remaining semesters shortly.",
+        "unknown": "The course statistics could not be shared. Try again later."
+      }
     },
     "financial_support": {
       "title": "💰 Financial Support",
@@ -1992,7 +3159,7 @@
         },
         {
           "title": "Basic password handling process",
-          "description": ""
+          "description": "The password handling process follows standard secure practices."
         }
       ],
       "separator": ": ",
@@ -2032,6 +3199,9 @@
     "or_our": "or visit our",
     "github_repository": "GitHub repository",
     "github_link": "here",
+    "personal_link": "Open personal website",
+    "github_profile": "Open GitHub profile",
+    "linkedin_profile": "Open LinkedIn profile",
     "recruitment_intro": "Want to help NTHUMods grow?",
     "recruitment_link": "See our open roles",
     "core_team": "Core team",
@@ -2120,12 +3290,69 @@
     "description": "The latest NTHUMods releases and changes.",
     "release": "Release",
     "whats_new": "What's new",
+    "new": "New",
     "dismiss": "Dismiss",
     "view_all": "View all changes",
+    "actions": {
+      "bus": "Explore city buses",
+      "modules": "Explore course modules",
+      "prerequisites": "View prerequisites",
+      "search": "Open course search",
+      "timetable": "Open your timetable",
+      "usage": "See usage forecasts",
+      "youbike": "Explore YouBike"
+    },
+    "previous": "Previous",
+    "next": "Next",
+    "finish": "Done",
     "types": {
       "feature": "Feature",
       "improvement": "Improvement",
       "fix": "Fix"
+    },
+    "preview": {
+      "bus": {
+        "line_83": "Bus 83",
+        "line_blue": "Blue line",
+        "campus_line": "Red line",
+        "campus_destination": "To TSMC Building",
+        "destination_83": "North Gate",
+        "destination_blue": "Zhuzhong",
+        "countdown_83": "1 hr 21 min"
+      },
+      "search": {
+        "loading": "Loading",
+        "loaded": "Loaded",
+        "loading_state": "While the index loads",
+        "offline_state": "Search offline too"
+      },
+      "smaller": {
+        "items": {
+          "course_header": "Course detail headers now keep even spacing",
+          "usage_forecast": "Gym and library pages now show usage forecasts"
+        }
+      }
     }
+  },
+  "youbike": {
+    "title": "YouBike 2.0",
+    "tabs": {
+      "all": "All",
+      "main": "Main Campus",
+      "nanda": "Nanda Campus",
+      "mine": "My Stations"
+    },
+    "regular_bikes": "Regular",
+    "available_bikes": "bikes",
+    "ebikes": "e-Bikes",
+    "empty_docks": "Empty Docks",
+    "out_of_service": "Out of Service",
+    "no_stations": "No stations found",
+    "no_my_stations": "No pinned stations yet",
+    "pin": "Pin Station",
+    "unpin": "Unpin Station",
+    "last_updated": "Last Updated",
+    "search_placeholder": "Search station or road...",
+    "open_in_google_maps": "View on Google Maps"
   }
 }

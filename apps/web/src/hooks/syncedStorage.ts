@@ -13,6 +13,24 @@ export interface SyncedData<T> {
   deviceId: string;
 }
 
+/** Keep the previous account-scoped record available without adding recovery UI. */
+export const writeSyncedStorageBackup = <T>(
+  storageKey: string,
+  data: SyncedData<T>,
+) => {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(
+      getSyncedStorageBackupKey(storageKey),
+      JSON.stringify(data),
+    );
+  } catch {
+    // Backups are best effort; a full or unavailable localStorage must not
+    // prevent the normal remote-wins reconciliation.
+  }
+};
+
 export type MergeData<T> = (local: T, remote: T) => T;
 
 export const ANONYMOUS_SYNCED_STORAGE_NAMESPACE = "nthumods-storage-anonymous";
@@ -42,8 +60,119 @@ export const getSyncedStorageNamespace = (subject?: string | null) => {
 export const getSyncedStorageKey = (key: string, subject?: string | null) =>
   `${getSyncedStorageNamespace(subject)}-${key}`;
 
+export const getSyncedStorageBackupKey = (storageKey: string) =>
+  `${storageKey}__backup`;
+
+export interface CourseBackup<T = Record<string, string[]>> {
+  savedAt: number;
+  value: T;
+}
+
+const COURSE_BACKUP_LIMIT = 3;
+const COURSE_BACKUP_MAX_JSON_BYTES = 32 * 1024;
+
+export const getCourseBackupKey = (namespace: string) =>
+  `nthumods-backup-${namespace}-courses`;
+
+const hasCourses = (value: unknown) =>
+  isRecord(value) &&
+  Object.values(value).some(
+    (semesterCourses) =>
+      Array.isArray(semesterCourses) && semesterCourses.length > 0,
+  );
+
+const isCourseBackup = (value: unknown): value is CourseBackup =>
+  isRecord(value) &&
+  isFiniteNumber(value.savedAt) &&
+  isRecord(value.value) &&
+  hasCourses(value.value);
+
+export const listCourseBackups = <T = Record<string, string[]>>(
+  namespace: string,
+): CourseBackup<T>[] => {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const raw = window.localStorage.getItem(getCourseBackupKey(namespace));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? (parsed.filter(isCourseBackup) as CourseBackup<T>[])
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Support can inspect `listCourseBackups(namespace)` in devtools and call
+ * `restoreCourseBackup(namespace, 0)` to retrieve the newest value. This
+ * helper only returns data; support must explicitly write the returned value.
+ */
+export const restoreCourseBackup = <T = Record<string, string[]>>(
+  namespace: string,
+  index: number,
+): T | undefined => {
+  if (!Number.isInteger(index) || index < 0) return undefined;
+  return listCourseBackups<T>(namespace)[index]?.value;
+};
+
+export const saveCourseBackup = <T>(namespace: string, value: T) => {
+  if (typeof window === "undefined" || !hasCourses(value)) return;
+
+  try {
+    const previous = listCourseBackups<T>(namespace);
+    const next = [
+      { savedAt: Date.now(), value },
+      ...previous.filter((backup) => !valuesEqual(backup.value, value)),
+    ].slice(0, COURSE_BACKUP_LIMIT);
+    let serialized = JSON.stringify(next);
+    while (
+      next.length > 1 &&
+      serialized.length > COURSE_BACKUP_MAX_JSON_BYTES
+    ) {
+      next.pop();
+      serialized = JSON.stringify(next);
+    }
+    if (serialized.length > COURSE_BACKUP_MAX_JSON_BYTES) return;
+    window.localStorage.setItem(getCourseBackupKey(namespace), serialized);
+  } catch {
+    // Backups are best effort; unavailable, malformed, or full storage must
+    // never prevent the normal local or remote timetable write.
+  }
+};
+
+export const deleteCourseBackups = (namespace: string) => {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.removeItem(getCourseBackupKey(namespace));
+  } catch {
+    // Best effort cleanup when localStorage is unavailable.
+  }
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
+
+/** Empty snapshots are valid values; callers use timestamps to handle clears. */
+const isMergeableValue = (value: unknown): boolean => {
+  if (value === null || value === undefined) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "string") return value.length > 0;
+  if (isRecord(value)) {
+    const values = Object.values(value);
+    return values.length > 0 && values.some(isMergeableValue);
+  }
+  return true;
+};
+
+const canMergeValues = (local: unknown, remote: unknown) =>
+  (Array.isArray(local) && Array.isArray(remote)) ||
+  (isRecord(local) &&
+    !Array.isArray(local) &&
+    isRecord(remote) &&
+    !Array.isArray(remote));
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
@@ -94,14 +223,14 @@ const legacyScheduleToSlots = (schedule: unknown): CustomTimetableSlot[] => {
       const flush = () => {
         if (group.length === 0) return;
         const first = scheduleTimeSlots[group[0]!];
-        const last = scheduleTimeSlots[group[group.length - 1]!];
+        const last = scheduleTimeSlots[group.at(-1)!];
         if (first && last) {
           slots.push({ day, start: first.start, end: last.end });
         }
         group = [];
       };
       for (const period of sorted) {
-        if (group.length > 0 && period !== group[group.length - 1]! + 1) {
+        if (group.length > 0 && period !== group.at(-1)! + 1) {
           flush();
         }
         group.push(period);
@@ -169,11 +298,12 @@ export const normalizeSyncedData = <T = unknown>(
   now = Date.now(),
 ): SyncedData<T> => {
   if (isRecord(data) && "value" in data) {
-    const lastModified = isFiniteNumber(data.lastModified)
-      ? data.lastModified
-      : isFiniteNumber(data.updatedAt)
-        ? data.updatedAt
-        : now;
+    let lastModified = now;
+    if (isFiniteNumber(data.lastModified)) {
+      lastModified = data.lastModified;
+    } else if (isFiniteNumber(data.updatedAt)) {
+      lastModified = data.updatedAt;
+    }
     const updatedAt = isFiniteNumber(data.updatedAt)
       ? data.updatedAt
       : lastModified;
@@ -220,8 +350,106 @@ export const migrateLegacySyncedData = <T = unknown>(
 export const nextUpdatedAt = (previous: number, now = Date.now()) =>
   Math.max(now, previous + 1);
 
-export const valuesEqual = (left: unknown, right: unknown) =>
-  JSON.stringify(left) === JSON.stringify(right);
+const isJsonOmittedValue = (value: unknown) =>
+  value === undefined ||
+  typeof value === "function" ||
+  typeof value === "symbol";
+
+const normalizeJsonNumber = (value: number) =>
+  Number.isFinite(value) ? (Object.is(value, -0) ? 0 : value) : null;
+
+const valueAfterToJSON = (value: unknown): unknown => {
+  if (
+    value === null ||
+    (typeof value !== "object" && typeof value !== "function")
+  ) {
+    return value;
+  }
+
+  const toJSON = (value as { toJSON?: unknown }).toJSON;
+  return typeof toJSON === "function" ? toJSON.call(value) : value;
+};
+
+/**
+ * Compare values at the JSON storage boundary without depending on object key
+ * insertion order. Object members omitted by JSON.stringify remain omitted;
+ * array members omitted by JSON.stringify compare as null, and array order is
+ * significant.
+ */
+export const valuesEqual = (left: unknown, right: unknown): boolean => {
+  if (isJsonOmittedValue(left) || isJsonOmittedValue(right)) {
+    return isJsonOmittedValue(left) && isJsonOmittedValue(right);
+  }
+
+  const leftJsonValue = valueAfterToJSON(left);
+  const rightJsonValue = valueAfterToJSON(right);
+  if (leftJsonValue !== left || rightJsonValue !== right) {
+    return valuesEqual(leftJsonValue, rightJsonValue);
+  }
+
+  if (typeof left === "number" || typeof right === "number") {
+    if (typeof left === "number" && typeof right === "number") {
+      return normalizeJsonNumber(left) === normalizeJsonNumber(right);
+    }
+    if (typeof left === "number" && !Number.isFinite(left)) {
+      return right === null;
+    }
+    if (typeof right === "number" && !Number.isFinite(right)) {
+      return left === null;
+    }
+    return false;
+  }
+
+  if (Object.is(left, right)) return true;
+
+  if (left instanceof Date || right instanceof Date) {
+    if (!(left instanceof Date) || !(right instanceof Date)) return false;
+    const leftTime = left.getTime();
+    const rightTime = right.getTime();
+    return (
+      leftTime === rightTime ||
+      (Number.isNaN(leftTime) && Number.isNaN(rightTime))
+    );
+  }
+
+  if (
+    typeof left !== "object" ||
+    left === null ||
+    typeof right !== "object" ||
+    right === null
+  ) {
+    return false;
+  }
+
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right)) return false;
+    if (left.length !== right.length) return false;
+
+    for (let index = 0; index < left.length; index += 1) {
+      const value = left[index];
+      const leftValue = isJsonOmittedValue(value) ? null : value;
+      const rightValue = isJsonOmittedValue(right[index]) ? null : right[index];
+      if (!valuesEqual(leftValue, rightValue)) return false;
+    }
+    return true;
+  }
+
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const leftKeys = Object.keys(left).filter(
+    (key) => !isJsonOmittedValue(leftRecord[key]),
+  );
+  const rightKeys = Object.keys(right).filter(
+    (key) => !isJsonOmittedValue(rightRecord[key]),
+  );
+  if (leftKeys.length !== rightKeys.length) return false;
+  const rightKeySet = new Set(rightKeys);
+
+  return leftKeys.every(
+    (key) =>
+      rightKeySet.has(key) && valuesEqual(leftRecord[key], rightRecord[key]),
+  );
+};
 
 export interface SyncedUpload {
   merge: boolean;
@@ -231,6 +459,7 @@ export interface SyncedReconciliation<T> {
   data: SyncedData<T>;
   persistLocal: boolean;
   upload?: SyncedUpload;
+  backupLocal?: boolean;
 }
 
 /**
@@ -244,6 +473,7 @@ export const reconcileSyncedData = <T>(options: {
   mergeData?: MergeData<T>;
   initial: boolean;
   deviceId: string;
+  remoteReadSuccessful?: boolean;
   now?: number;
 }): SyncedReconciliation<T> => {
   const {
@@ -252,28 +482,48 @@ export const reconcileSyncedData = <T>(options: {
     mergeData,
     initial,
     deviceId,
+    remoteReadSuccessful = true,
     now = Date.now(),
   } = options;
 
+  if (!remoteReadSuccessful) {
+    return { data: local, persistLocal: false };
+  }
+
+  const localIsUninitialized = local.updatedAt < 0;
+  const canUploadLocal = !localIsUninitialized;
+  const remoteResult = (data: SyncedData<T>): SyncedReconciliation<T> => ({
+    data,
+    persistLocal: !valuesEqual(local, data),
+    ...(!localIsUninitialized &&
+      remote &&
+      !valuesEqual(local.value, remote.value) && { backupLocal: true }),
+  });
+
   if (initial) {
-    if (!remote) {
+    if (!remote || remote.updatedAt < 0) {
       return {
         data: local,
         persistLocal: false,
-        ...(local.updatedAt >= 0 && { upload: { merge: Boolean(mergeData) } }),
+        ...(canUploadLocal && { upload: { merge: Boolean(mergeData) } }),
       };
     }
 
-    if (mergeData) {
+    if (localIsUninitialized) return remoteResult(remote);
+    if (
+      mergeData &&
+      canMergeValues(local.value, remote.value) &&
+      isMergeableValue(local.value) &&
+      isMergeableValue(remote.value)
+    ) {
       const mergedValue = mergeData(local.value, remote.value);
       if (valuesEqual(local.value, remote.value)) {
-        return {
-          data: local.updatedAt >= remote.updatedAt ? local : remote,
-          persistLocal: true,
-        };
+        return local.updatedAt >= remote.updatedAt
+          ? { data: local, persistLocal: false }
+          : remoteResult(remote);
       }
       if (valuesEqual(mergedValue, remote.value)) {
-        return { data: remote, persistLocal: true };
+        return remoteResult(remote);
       }
 
       const updatedAt = nextUpdatedAt(
@@ -293,26 +543,29 @@ export const reconcileSyncedData = <T>(options: {
       };
     }
 
-    const localWins = local.updatedAt >= remote.updatedAt;
-    return {
-      data: localWins ? local : remote,
-      persistLocal: true,
-      ...(localWins && { upload: { merge: false } }),
-    };
+    if (local.updatedAt >= remote.updatedAt) {
+      return {
+        data: local,
+        persistLocal: false,
+        ...(canUploadLocal && { upload: { merge: false } }),
+      };
+    }
+    return remoteResult(remote);
   }
 
-  if (!remote) {
+  if (!remote || remote.updatedAt < 0) {
     return {
       data: local,
       persistLocal: false,
-      ...(local.updatedAt >= 0 && { upload: { merge: false } }),
+      ...(canUploadLocal && { upload: { merge: false } }),
     };
   }
+  if (localIsUninitialized) return remoteResult(remote);
   if (local.updatedAt > remote.updatedAt) {
     return { data: local, persistLocal: false, upload: { merge: false } };
   }
   if (local.updatedAt < remote.updatedAt) {
-    return { data: remote, persistLocal: true };
+    return remoteResult(remote);
   }
   return { data: local, persistLocal: false };
 };

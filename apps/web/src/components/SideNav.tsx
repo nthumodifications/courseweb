@@ -3,7 +3,7 @@ import { FC, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSettings } from "@/hooks/contexts/settings";
 import useDictionary from "@/dictionaries/useDictionary";
-import { cn, useSidebar } from "@courseweb/ui";
+import { Badge, cn, useSidebar } from "@courseweb/ui";
 import { useLocalStorage } from "usehooks-ts";
 import {
   DEFAULT_SIDEBAR_NAV_ITEMS,
@@ -11,6 +11,8 @@ import {
   SidebarNavItemId,
 } from "@/app/[lang]/(mods-pages)/settings/SidebarNavSection";
 import { useAdminIdentity } from "@/app/[lang]/admin/api";
+import { hasReleaseActionForHref } from "./Changelog/changelogLogic";
+import { useUnseenRelease } from "./Changelog/useUnseenRelease";
 
 const SideNav: FC = () => {
   const location = useLocation();
@@ -19,6 +21,7 @@ const SideNav: FC = () => {
   const dict = useDictionary();
   const navigate = useNavigate();
   const { setOpenMobile, isMobile } = useSidebar();
+  const unseenRelease = useUnseenRelease();
   const [navItems] = useLocalStorage<SidebarNavItemConfig[]>(
     "sidebar_nav_items",
     DEFAULT_SIDEBAR_NAV_ITEMS,
@@ -81,14 +84,22 @@ const SideNav: FC = () => {
   return (
     <nav className="h-full w-full flex flex-col justify-start items-start gap-3">
       {visibleLinks.map((link) => (
-        <div
-          className={`w-full flex flex-row items-center justify-start gap-2 rounded-md cursor-pointer transition font-medium px-3 py-1.5 ${link.href === pathname ? "bg-primary text-primary-foreground" : "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground"}`}
+        <button
+          type="button"
+          aria-label={link.title}
+          className={`w-full flex flex-row items-center justify-start gap-2 text-left rounded-md cursor-pointer transition font-medium px-3 py-1.5 ${link.href === pathname ? "bg-primary text-primary-foreground" : "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground"}`}
           key={link.id}
           onClick={handleLinkClick(link.href)}
         >
           <span className="w-6 h-6">{link.icon}</span>
           <span className="flex-1 font-medium">{link.title}</span>
-        </div>
+          {unseenRelease &&
+            hasReleaseActionForHref(unseenRelease, link.href) && (
+              <Badge variant="secondary" className="shrink-0">
+                {dict.changelog.new}
+              </Badge>
+            )}
+        </button>
       ))}
 
       {adminIdentity?.isAdmin && (
@@ -96,6 +107,7 @@ const SideNav: FC = () => {
         // one is new, and a div with an onClick is unreachable by keyboard.
         <button
           type="button"
+          aria-label={dict.navigation.admin}
           className={cn(
             "w-full flex flex-row items-center justify-start gap-2 rounded-md cursor-pointer transition font-medium px-3 py-1.5",
             isAdminRoute
@@ -107,7 +119,9 @@ const SideNav: FC = () => {
           <span className="w-6 h-6">
             <I.ShieldCheck strokeWidth="2" />
           </span>
-          <span className="flex-1 text-left font-medium">{dict.navigation.admin}</span>
+          <span className="flex-1 text-left font-medium">
+            {dict.navigation.admin}
+          </span>
         </button>
       )}
     </nav>

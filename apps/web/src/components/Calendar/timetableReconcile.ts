@@ -1,4 +1,5 @@
 import { CalendarEvent } from "./calendar.types";
+import { valuesEqual } from "@/hooks/syncedStorage";
 
 /**
  * The fields that are persisted for a timetable-generated event. The actual
@@ -53,17 +54,13 @@ const eventsEqual = (
   // Keep the pure API useful with the compact { id, courseId } shape too.
   // Real RxDB documents contain these required fields, so metadata changes
   // still produce an upsert in the application path.
-  if (
-    !fullEventFields.every((field) =>
-      Object.prototype.hasOwnProperty.call(right, field),
-    )
-  ) {
+  if (!fullEventFields.every((field) => Object.hasOwn(right, field))) {
     return true;
   }
 
   const leftComparable = comparableEvent(left);
   const rightComparable = comparableEvent(right);
-  return JSON.stringify(leftComparable) === JSON.stringify(rightComparable);
+  return valuesEqual(leftComparable, rightComparable);
 };
 
 /**

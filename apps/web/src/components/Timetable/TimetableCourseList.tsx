@@ -6,20 +6,35 @@ import {
   GripVertical,
   Loader2,
   Settings,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useSettings } from "@/hooks/contexts/settings";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { useNavigate } from "react-router-dom";
 import useDictionary from "@/dictionaries/useDictionary";
-import { lazy, Suspense, useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import useSyncedStorage from "@/hooks/useSyncedStorage";
+import { hasConflictingTimeslots, hasSameCourse } from "@/helpers/courses";
+import { MinimalCourse } from "@/types/courses";
 import {
-  hasConflictingTimeslots,
-  hasSameCourse,
-  hasTimes,
-} from "@/helpers/courses";
-import { MinimalCourse, RawCourseID } from "@/types/courses";
-import { Button } from "@courseweb/ui";
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Separator,
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+  Switch,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@courseweb/ui";
+import { getTimetableCourseListStatus } from "@/helpers/timetable";
 import {
   DndContext,
   closestCenter,
@@ -36,30 +51,23 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
+  useSortable,
 } from "@dnd-kit/sortable";
-import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
 import {
   restrictToVerticalAxis,
   restrictToWindowEdges,
 } from "@dnd-kit/modifiers";
-import { Popover, PopoverContent, PopoverTrigger } from "@courseweb/ui";
 import Compact from "@uiw/react-color-compact";
-import { Separator } from "@courseweb/ui";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@courseweb/ui";
 import { TimetableItemDrawer } from "./TimetableItemDrawer";
-import { Switch } from "@courseweb/ui";
-import { Label } from "@courseweb/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@courseweb/ui";
+import { isCourseHidden } from "@/helpers/timetableVisibility";
+import { UnresolvedCoursesNotice } from "./UnresolvedCoursesNotice";
+import CourseListItem from "@/components/Courses/CourseListItem";
+import type { CourseDefinition } from "@/config/supabase";
+import { lazyWithRetry } from "@/lib/chunk-recovery";
 
-const DownloadTimetableDialogLazy = lazy(
+const DownloadTimetableDialogLazy = lazyWithRetry(
   () => import("./DownloadTimetableDialog"),
 );
 export const DownloadTimetableDialogDynamic = ({
@@ -68,29 +76,40 @@ export const DownloadTimetableDialogDynamic = ({
 }: {
   icsfileLink: string;
   children?: React.ReactNode;
-}) => (
-  <Suspense
-    fallback={
-      <Button variant="ghost" size="icon" className="h-8 w-8" disabled>
-        <Loader2 className="w-4 h-4 animate-spin" />
-      </Button>
-    }
-  >
-    <DownloadTimetableDialogLazy icsfileLink={icsfileLink}>
-      {children}
-    </DownloadTimetableDialogLazy>
-  </Suspense>
-);
+}) => {
+  const dict = useDictionary();
+  return (
+    <Suspense
+      fallback={
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          aria-label={dict.common.loading}
+          disabled
+        >
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+        </Button>
+      }
+    >
+      <DownloadTimetableDialogLazy icsfileLink={icsfileLink}>
+        {children}
+      </DownloadTimetableDialogLazy>
+    </Suspense>
+  );
+};
 
-const ShareSyncTimetableDialogLazy = lazy(
+const ShareSyncTimetableDialogLazy = lazyWithRetry(
   () => import("./ShareSyncTimetableDialog"),
 );
 export const ShareSyncTimetableDialogDynamic = ({
   shareLink,
   webcalLink,
+  children,
 }: {
   shareLink: string;
   webcalLink: string;
+  children?: React.ReactNode;
 }) => (
   <Suspense
     fallback={
@@ -99,14 +118,13 @@ export const ShareSyncTimetableDialogDynamic = ({
       </Button>
     }
   >
-    <ShareSyncTimetableDialogLazy
-      shareLink={shareLink}
-      webcalLink={webcalLink}
-    />
+    <ShareSyncTimetableDialogLazy shareLink={shareLink} webcalLink={webcalLink}>
+      {children}
+    </ShareSyncTimetableDialogLazy>
   </Suspense>
 );
 
-const CourseSearchContainerLazy = lazy(
+const CourseSearchContainerLazy = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/courses/CourseSearchContainer"),
 );
 export const CourseSearchContainerDynamic = () => (
@@ -115,7 +133,9 @@ export const CourseSearchContainerDynamic = () => (
   </Suspense>
 );
 
-const ShareTimetableDialogLazy = lazy(() => import("./ShareTimetableDialog"));
+const ShareTimetableDialogLazy = lazyWithRetry(
+  () => import("./ShareTimetableDialog"),
+);
 export const ShareTimetableDialogDynamic = ({
   children,
   initialTab,
@@ -158,14 +178,17 @@ const TimetableCourseListItem = ({
   priority: number;
   displaySettings: DisplaySettings;
 }) => {
-  const { language } = useSettings();
   const dict = useDictionary();
 
-  const handleCopyClipboard = (id: RawCourseID) => {
-    navigator.clipboard.writeText(id);
-  };
-  const { deleteCourse, colorMap, setColor, currentColors } =
-    useUserTimetable();
+  const {
+    deleteCourse,
+    colorMap,
+    setColor,
+    currentColors,
+    preferences,
+    setPreferences,
+  } = useUserTimetable();
+  const isHidden = isCourseHidden(course.raw_id, preferences.hiddenCourses);
 
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({ id: course.raw_id, disabled: displaySettings.lockOrder });
@@ -177,125 +200,139 @@ const TimetableCourseListItem = ({
 
   return (
     <div
-      className="flex flex-row gap-2 items-center max-w-3xl"
+      className={`min-w-0 max-w-3xl ${isHidden ? "text-muted-foreground" : ""}`}
       ref={setNodeRef}
       style={style}
     >
-      {!displaySettings.lockOrder && (
-        <GripVertical
-          className="w-4 h-4 text-muted-foreground"
-          {...attributes}
-          {...listeners}
-        />
-      )}
-      <Popover>
-        <PopoverTrigger asChild>
-          <div className="p-1 rounded-md hover:outline outline-1 outline-border mr-2">
-            <div
-              className="w-4 h-4 rounded-full"
-              style={{ backgroundColor: colorMap[course.raw_id] }}
-            ></div>
-          </div>
-        </PopoverTrigger>
-        <PopoverContent className="p-0">
-          <Compact
-            color={colorMap[course.raw_id]}
-            onChange={(color) => {
-              setColor(course.raw_id, color.hex);
-            }}
-            colors={currentColors}
-          />
-        </PopoverContent>
-      </Popover>
       <TimetableItemDrawer course={course}>
-        <div className="flex flex-col flex-1">
-          {displaySettings.showCourseCode && (
-            <div className="text-xs text-muted-foreground">
-              {course.department} {course.course}
-            </div>
-          )}
-          {displaySettings.englishNames !== "replace" && (
-            <div className="">
-              {course.name_zh}{" "}
-              <span className="text-muted-foreground">
-                {course.teacher_zh.join(",")}
-              </span>
-            </div>
-          )}
-          {displaySettings.englishNames === "replace" && (
-            <>
-              <div className="font-medium text-sm">{course.name_en}</div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {course.teacher_en.join(",")}
+        <div className="min-w-0">
+          <CourseListItem
+            course={course as CourseDefinition}
+            englishNames={displaySettings.englishNames}
+            showCourseCode={displaySettings.showCourseCode}
+            showVenue={displaySettings.showVenue}
+            showCredits={displaySettings.showCredits}
+            showPriority={false}
+            showSyllabusDetails={false}
+            showEnrollment={false}
+            showAdditionalTags={false}
+            showChevron={false}
+            compact
+            alignSideItemsTop
+            priority={priority}
+            missingTimeLabel={dict.course.details.missing_time}
+            dimmed={isHidden}
+            onCourseClick={() => undefined}
+            leading={
+              <div
+                className="flex shrink-0 flex-row items-center gap-2"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                {!displaySettings.lockOrder && (
+                  <GripVertical
+                    className="w-4 h-4 text-muted-foreground"
+                    {...attributes}
+                    {...listeners}
+                  />
+                )}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <div className="p-1 rounded-md hover:outline outline-1 outline-border">
+                      <div
+                        className="w-4 h-4 rounded-full"
+                        style={{ backgroundColor: colorMap[course.raw_id] }}
+                      ></div>
+                    </div>
+                  </PopoverTrigger>
+                  <PopoverContent className="p-0">
+                    <Compact
+                      color={colorMap[course.raw_id]}
+                      onChange={(color) => {
+                        setColor(course.raw_id, color.hex);
+                      }}
+                      colors={currentColors}
+                    />
+                  </PopoverContent>
+                </Popover>
               </div>
-            </>
-          )}
-          {displaySettings.englishNames === "add" && (
-            <div className={"text-xs"}>
-              {course.name_en} - {course.teacher_en.join(",")}
-            </div>
-          )}
-          <div className="mt-1 flex flex-row gap-1 text-muted-foreground flex-wrap">
-            {displaySettings.showVenue &&
-              course.venues?.map((venue, index) => {
-                const time = course.times![index];
-                return (
-                  <div
-                    key={index}
-                    className="px-2 py-0.5 bg-foreground/10 mr-1 rounded-md text-xs whitespace-nowrap"
+            }
+            actions={
+              <div
+                className="flex flex-row space-x-2 items-center"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                {hasConflict && (
+                  <HoverCard>
+                    <HoverCardTrigger asChild>
+                      <AlertTriangle className="w-6 h-6 text-red-500" />
+                    </HoverCardTrigger>
+                    <HoverCardContent>
+                      <span>{dict.timetable.conflict}</span>
+                    </HoverCardContent>
+                  </HoverCard>
+                )}
+                {isDuplicate && (
+                  <HoverCard>
+                    <HoverCardTrigger asChild>
+                      <Copy className="w-6 h-6 text-yellow-500" />
+                    </HoverCardTrigger>
+                    <HoverCardContent>
+                      <span>{dict.timetable.duplicate}</span>
+                    </HoverCardContent>
+                  </HoverCard>
+                )}
+                <div className="flex flex-row">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    title={
+                      isHidden
+                        ? dict.timetable.course_actions.show_course
+                        : dict.timetable.course_actions.hide_course
+                    }
+                    aria-label={
+                      isHidden
+                        ? dict.timetable.course_actions.show_course
+                        : dict.timetable.course_actions.hide_course
+                    }
+                    aria-pressed={isHidden}
+                    onClick={() =>
+                      setPreferences((previous) => {
+                        const hiddenCourses = { ...previous.hiddenCourses };
+                        if (isCourseHidden(course.raw_id, hiddenCourses)) {
+                          delete hiddenCourses[course.raw_id];
+                        } else {
+                          hiddenCourses[course.raw_id] = true;
+                        }
+                        return { ...previous, hiddenCourses };
+                      })
+                    }
                   >
-                    {venue}{" "}
-                    {hasTimes(course as MinimalCourse)
-                      ? time
-                      : dict.course.details.missing_time}
-                  </div>
-                );
-              })}
-            {displaySettings.showCredits && (
-              <div className="px-2 py-0.5 bg-foreground/10 mr-1 rounded-md text-xs whitespace-nowrap">
-                {course.credits} {dict.course.credits}
+                    {isHidden ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                  <Button
+                    className="rounded-l-none"
+                    variant="outline"
+                    size="icon"
+                    aria-label={dict.a11y.delete}
+                    onClick={() => deleteCourse(course.raw_id)}
+                  >
+                    <Trash className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
-            )}
-            {displaySettings.showPriority && priority != 0 && (
-              <span className="px-2 py-0.5 bg-foreground text-muted mr-1 rounded-md text-xs whitespace-nowrap">
-                {priority} {dict.timetable.priority}
-              </span>
-            )}
-          </div>
+            }
+          />
         </div>
       </TimetableItemDrawer>
-      <div className="flex flex-row space-x-2 items-center">
-        {hasConflict && (
-          <HoverCard>
-            <HoverCardTrigger asChild>
-              <AlertTriangle className="w-6 h-6 text-red-500" />
-            </HoverCardTrigger>
-            <HoverCardContent>
-              <span>{dict.timetable.conflict}</span>
-            </HoverCardContent>
-          </HoverCard>
-        )}
-        {isDuplicate && (
-          <HoverCard>
-            <HoverCardTrigger asChild>
-              <Copy className="w-6 h-6 text-yellow-500" />
-            </HoverCardTrigger>
-            <HoverCardContent>
-              <span>{dict.timetable.duplicate}</span>
-            </HoverCardContent>
-          </HoverCard>
-        )}
-        <div className="flex flex-row">
-          <Button
-            className="rounded-l-none"
-            variant="outline"
-            size="icon"
-            onClick={() => deleteCourse(course.raw_id)}
-          >
-            <Trash className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
     </div>
   );
 };
@@ -311,8 +348,14 @@ export const TimetableCourseList = ({
   const dict = useDictionary();
   const navigate = useNavigate();
 
-  const { getSemesterCourses, courses, addCourse, colorMap, setCourses } =
-    useUserTimetable();
+  const {
+    getSemesterCourses,
+    getSemesterUnresolvedCourseIds,
+    setCourses,
+    isLoading,
+    isFetchingCourses,
+    error,
+  } = useUserTimetable();
 
   const defaultSettings: DisplaySettings = {
     englishNames: "add",
@@ -337,6 +380,13 @@ export const TimetableCourseList = ({
   const totalCredits = useMemo(() => {
     return displayCourseData.reduce((acc, cur) => acc + (cur?.credits ?? 0), 0);
   }, [displayCourseData]);
+  const unresolvedCourseIds = getSemesterUnresolvedCourseIds(semester);
+  const listStatus = getTimetableCourseListStatus(
+    isLoading,
+    error,
+    displayCourseData.length,
+    unresolvedCourseIds.length,
+  );
 
   const duplicates = useMemo(
     () => hasSameCourse(displayCourseData as MinimalCourse[]),
@@ -384,11 +434,16 @@ export const TimetableCourseList = ({
     const { active, over } = event;
     if (!over) return;
     if (active.id !== over.id) {
-      const courseCopy = [...courses[semester]];
-      const oldIndex = courseCopy.indexOf(active.id as string);
-      const newIndex = courseCopy.indexOf(over.id as string);
-      const newCourseCopy = arrayMove(courseCopy, oldIndex, newIndex);
-      setCourses({ ...courses, [semester]: newCourseCopy });
+      setCourses((currentCourses) => {
+        const courseCopy = [...(currentCourses[semester] ?? [])];
+        const oldIndex = courseCopy.indexOf(active.id as string);
+        const newIndex = courseCopy.indexOf(over.id as string);
+        if (oldIndex < 0 || newIndex < 0) return currentCourses;
+        return {
+          ...currentCourses,
+          [semester]: arrayMove(courseCopy, oldIndex, newIndex),
+        };
+      });
     }
   }
 
@@ -399,7 +454,7 @@ export const TimetableCourseList = ({
           !vertical
             ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 "
             : "flex flex-col"
-        } gap-4 flex-wrap`}
+        } gap-4`}
       >
         <DndContext
           sensors={sensors}
@@ -419,11 +474,9 @@ export const TimetableCourseList = ({
               <TimetableCourseListItem
                 key={course.raw_id}
                 course={course as MinimalCourse}
-                hasConflict={
-                  !!timeConflicts.find(
-                    (ts) => ts.course.raw_id == course.raw_id,
-                  )
-                }
+                hasConflict={timeConflicts.some(
+                  (ts) => ts.course.raw_id == course.raw_id,
+                )}
                 isDuplicate={duplicates.includes(course.raw_id)}
                 priority={peAndGeAllocation.indexOf(course.raw_id) + 1}
                 displaySettings={displaySettings}
@@ -431,9 +484,33 @@ export const TimetableCourseList = ({
             ))}
           </SortableContext>
         </DndContext>
-        {displayCourseData.length == 0 && (
+        {listStatus === "loading" && (
+          <div
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+            role="status"
+          >
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {dict.timetable.course_data_loading}
+          </div>
+        )}
+        {listStatus === "error" && (
+          <div
+            className="flex items-center gap-2 text-sm text-destructive"
+            role="alert"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            {dict.timetable.course_data_error}
+          </div>
+        )}
+        {unresolvedCourseIds.length > 0 &&
+          !isFetchingCourses &&
+          listStatus !== "loading" &&
+          listStatus !== "error" && (
+            <UnresolvedCoursesNotice count={unresolvedCourseIds.length} />
+          )}
+        {listStatus === "empty" && (
           <div className="flex flex-col items-center space-y-4">
-            <span className="text-lg font-semibold text-muted-foreground">
+            <span className="text-lg font-medium text-muted-foreground">
               {dict.timetable.no_courses}
             </span>
             <div className="flex flex-row gap-2">
@@ -472,7 +549,7 @@ export const TimetableCourseList = ({
                   }
                 >
                   <SelectTrigger className="w-[120px]">
-                  <SelectValue placeholder={dict.timetable.select_display} />
+                    <SelectValue placeholder={dict.timetable.select_display} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="add">

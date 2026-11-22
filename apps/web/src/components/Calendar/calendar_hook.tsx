@@ -32,12 +32,14 @@ import {
   migrateEventToV2,
   TimetableSyncDocType,
 } from "@/config/rxdb";
-import { Badge, toast } from "@courseweb/ui";
+import { Badge } from "@courseweb/ui";
 import { replicateRxCollection } from "rxdb/plugins/replication";
 import { useAuth } from "react-oidc-context";
 import authClient from "@/config/auth";
 import { RxCollection, WithDeleted } from "rxdb";
 import useDictionary from "@/dictionaries/useDictionary";
+import useUserTimetable from "@/hooks/contexts/useUserTimetable";
+import { isCourseHidden } from "@/helpers/timetableVisibility";
 
 export type CalendarReplicationStatus =
   | "idle"
@@ -69,7 +71,7 @@ export const isNotAuthorisedReplicationError = (error: unknown) => {
 const replicationErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-const combinedReplicationStatus = (
+export const combinedReplicationStatus = (
   eventStatus: CalendarReplicationStatus,
   timetableStatus: CalendarReplicationStatus,
 ) => {
@@ -126,6 +128,7 @@ export const useCalendarProvider = () => {
     "Birthday",
     "Anniversary",
   ]);
+  const { preferences } = useUserTimetable();
   const [eventSyncReady, setEventSyncReady] = useState(false);
   const [timetableSyncReady, setTimetableSyncReady] = useState(false);
   const eventsCol = useRxCollection("events");
@@ -428,8 +431,14 @@ export const useCalendarProvider = () => {
   const { result: eventStore } = useRxQuery(eventsCol?.find());
   const events =
     useMemo(() => {
-      return eventStore.map((e) => {
+      return eventStore.flatMap((e) => {
         const event = e.toJSON() as Required<EventDocType>;
+        if (
+          event.courseId &&
+          isCourseHidden(event.courseId, preferences.hiddenCourses)
+        ) {
+          return [];
+        }
         return {
           ...event,
           start: new Date(event.start),
@@ -441,7 +450,7 @@ export const useCalendarProvider = () => {
             : {}),
         } as CalendarEventInternal;
       });
-    }, [eventStore]) ?? [];
+    }, [eventStore, preferences.hiddenCourses]) ?? [];
 
   const displayContainer = useRef<HTMLDivElement>(null);
 
@@ -490,7 +499,7 @@ export const useCalendarProvider = () => {
             }),
           });
           break;
-        case UpdateType.FOLLOWING:
+        case UpdateType.FOLLOWING: {
           // Keep only the occurrences before the selected one. Count rules
           // must remain counts; their value is not a timestamp.
           const { displayStart, ...originalEvent } = event;
@@ -510,6 +519,7 @@ export const useCalendarProvider = () => {
             },
           });
           break;
+        }
         case UpdateType.ALL:
           //remove all events
           //@ts-ignore
@@ -546,7 +556,7 @@ export const useCalendarProvider = () => {
       return;
     } else if (oldEvent.repeat && newEvent.repeat) {
       switch (type) {
-        case UpdateType.THIS:
+        case UpdateType.THIS: {
           //add this event to the list of excluded dates
           await eventsCol!.findOne(newEvent.id).update({
             $set: {
@@ -571,7 +581,8 @@ export const useCalendarProvider = () => {
             actualEnd: getActualEndDate(newEvent1),
           });
           break;
-        case UpdateType.FOLLOWING:
+        }
+        case UpdateType.FOLLOWING: {
           //set the repeat end date to the new event start date
           const newEvent2 = {
             ...oldEvent,
@@ -621,6 +632,7 @@ export const useCalendarProvider = () => {
             actualEnd: getActualEndDate(newEvent3),
           });
           break;
+        }
         case UpdateType.ALL:
           //just update the event
           {

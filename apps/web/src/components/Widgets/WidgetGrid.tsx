@@ -15,19 +15,27 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useLocalStorage } from "usehooks-ts";
-import {
-  DashboardConfig,
-  DEFAULT_DASHBOARD_CONFIG,
-  WidgetConfig,
-} from "@/types/widget";
+import { WidgetConfig } from "@/types/widget";
+import { useDashboardConfig } from "@/hooks/useDashboardConfig";
 import ScheduleWidget from "./ScheduleWidget";
 import WeatherWidget from "./WeatherWidget";
 import PinnedAppsWidget from "./PinnedAppsWidget";
 import NotepadWidget from "./NotepadWidget";
 import CountdownWidget from "./CountdownWidget";
+import CourseSelectionWidget from "./CourseSelectionWidget";
 import BusWidget from "./BusWidget";
+import LibraryWidget from "./LibraryWidget";
+import LaundryWidget from "./LaundryWidget";
+import SportsVenuesWidget from "./SportsVenuesWidget";
+import YouBikeWidget from "./YouBikeWidget";
+import ShopsWidget from "./ShopsWidget";
+import UpcomingEventsWidget from "./UpcomingEventsWidget";
+import GradesWidget from "./GradesWidget";
+import AnnouncementsWidget from "./AnnouncementsWidget";
 import { cn } from "@/lib/utils";
+import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
+import { WidgetManagementDialog } from "./WidgetManagementDialog";
+import useDictionary from "@/dictionaries/useDictionary";
 
 // Individual sortable widget wrapper
 const SortableWidget: FC<{
@@ -49,13 +57,13 @@ const SortableWidget: FC<{
   };
 
   const dragHandleProps = { ...attributes, ...listeners };
+  const commonProps = {
+    onRemove: () => onRemove(widget.id),
+    dragHandleProps,
+    isDragging,
+  };
 
   const renderWidget = () => {
-    const commonProps = {
-      onRemove: () => onRemove(widget.id),
-      dragHandleProps,
-      isDragging,
-    };
     switch (widget.type) {
       case "schedule":
         return <ScheduleWidget {...commonProps} />;
@@ -67,8 +75,26 @@ const SortableWidget: FC<{
         return <NotepadWidget {...commonProps} />;
       case "countdown":
         return <CountdownWidget {...commonProps} />;
+      case "course-selection":
+        return <CourseSelectionWidget {...commonProps} />;
       case "bus":
         return <BusWidget {...commonProps} />;
+      case "library":
+        return <LibraryWidget {...commonProps} />;
+      case "laundry":
+        return <LaundryWidget {...commonProps} />;
+      case "sports-venues":
+        return <SportsVenuesWidget {...commonProps} />;
+      case "youbike":
+        return <YouBikeWidget {...commonProps} />;
+      case "shops":
+        return <ShopsWidget {...commonProps} />;
+      case "upcoming-events":
+        return <UpcomingEventsWidget {...commonProps} />;
+      case "grades":
+        return <GradesWidget {...commonProps} />;
+      case "announcements":
+        return <AnnouncementsWidget {...commonProps} />;
       default:
         return null;
     }
@@ -80,17 +106,23 @@ const SortableWidget: FC<{
       style={style}
       className={cn(isDragging && "z-50 relative")}
     >
-      {renderWidget()}
+      <WidgetErrorBoundary
+        widgetId={widget.id}
+        widgetType={widget.type}
+        onRemove={commonProps.onRemove}
+        dragHandleProps={dragHandleProps}
+        isDragging={isDragging}
+      >
+        {renderWidget()}
+      </WidgetErrorBoundary>
     </div>
   );
 };
 
 // Main widget grid component
 const WidgetGrid: FC = () => {
-  const [config, setConfig] = useLocalStorage<DashboardConfig>(
-    "widget_config_v1",
-    DEFAULT_DASHBOARD_CONFIG,
-  );
+  const dict = useDictionary();
+  const [config, setConfig] = useDashboardConfig();
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -151,15 +183,24 @@ const WidgetGrid: FC = () => {
         strategy={rectSortingStrategy}
       >
         <div className={cn("grid gap-4 p-4", colClass)}>
-          {activeWidgets.map((widget) => (
-            <SortableWidget
-              key={widget.id}
-              widget={widget}
-              onRemove={handleRemove}
-            />
-          ))}
+          {activeWidgets.length > 0 ? (
+            activeWidgets.map((widget) => (
+              <SortableWidget
+                key={widget.id}
+                widget={widget}
+                onRemove={handleRemove}
+              />
+            ))
+          ) : (
+            <p className="col-span-full text-sm text-muted-foreground">
+              {dict.settings.calendar.widget_dashboard.empty}
+            </p>
+          )}
         </div>
       </SortableContext>
+      <div className="px-4 pb-4">
+        <WidgetManagementDialog />
+      </div>
     </DndContext>
   );
 };

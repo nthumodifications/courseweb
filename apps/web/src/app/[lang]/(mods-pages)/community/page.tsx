@@ -7,14 +7,18 @@ import {
 } from "@/hooks/useTimetableShare";
 import client from "@/config/api";
 import { toPrettySemester } from "@/helpers/semester";
-import { semesterInfo } from "@courseweb/shared";
+import { useSemesters } from "@/hooks/useSemesters";
 import { MinimalCourse } from "@/types/courses";
 import { createTimetableFromCourses } from "@/helpers/timetable";
 import Timetable from "@/components/Timetable/Timetable";
 import { renderTimetableSlot } from "@/helpers/timetable_course";
-import { Button } from "@courseweb/ui";
-import { Badge } from "@courseweb/ui";
 import {
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
   Select,
   SelectContent,
   SelectItem,
@@ -23,12 +27,6 @@ import {
 } from "@courseweb/ui";
 import { Loader2, Globe, RefreshCw, Camera, Star } from "lucide-react";
 import useDictionary from "@/dictionaries/useDictionary";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@courseweb/ui";
 
 function TimetableCard({
   share,
@@ -125,7 +123,7 @@ function TimetableDetailDialog({
   const courseIds = share.courses[activeSem] ?? [];
 
   const { data: courses = [] } = useQuery({
-    queryKey: ["courses", [...courseIds].sort()],
+    queryKey: ["courses", [...courseIds].sort((a, b) => a.localeCompare(b))],
     queryFn: async () => {
       if (!courseIds.length) return [];
       const res = await client.course.$get({ query: { courses: courseIds } });
@@ -149,6 +147,7 @@ function TimetableDetailDialog({
                   <button
                     key={sem}
                     type="button"
+                    aria-pressed={activeSem === sem}
                     onClick={() => setActiveSem(sem)}
                     className={`px-2 py-0.5 rounded text-xs font-normal border transition-colors ${
                       activeSem === sem
@@ -221,6 +220,7 @@ function TimetableDetailDialog({
 }
 
 const CommunityPage = () => {
+  const semesterInfo = useSemesters();
   const dict = useDictionary();
   const [selectedSemester, setSelectedSemester] = useState<string>("all");
   const [offset, setOffset] = useState(0);

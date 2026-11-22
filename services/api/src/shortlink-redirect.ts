@@ -2,13 +2,14 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { env } from "hono/adapter";
 import { z } from "zod";
+import { getSafeShortlinkUrl } from "./utils/shortlink-url";
 
 const endpoint = (key: string, accountID: string, namespaceID: string) =>
   `https://api.cloudflare.com/client/v4/accounts/${accountID}/storage/kv/namespaces/${namespaceID}/values/${encodeURIComponent(key)}`;
 
 const app = new Hono().get(
   "/:slug",
-  zValidator("param", z.object({ slug: z.string() })),
+  zValidator("param", z.object({ slug: z.string().trim().min(1).max(128) })),
   async (c) => {
     const { slug } = c.req.valid("param");
     const {
@@ -46,17 +47,12 @@ const app = new Hono().get(
       return c.json({ error: { message: "Link does not exist" } }, 404);
     }
 
-    // Validate URL is a safe http/https URL
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return c.json({ error: { message: "Invalid redirect URL" } }, 400);
-      }
-    } catch {
+    const safeUrl = getSafeShortlinkUrl(url);
+    if (!safeUrl) {
       return c.json({ error: { message: "Invalid redirect URL" } }, 400);
     }
 
-    return c.redirect(url);
+    return c.redirect(safeUrl);
   },
 );
 

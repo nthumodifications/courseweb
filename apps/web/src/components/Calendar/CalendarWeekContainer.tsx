@@ -1,15 +1,12 @@
 import { eachHourOfInterval, format, addMinutes } from "date-fns";
-import { cn } from "@courseweb/ui";
-import { Separator } from "@courseweb/ui";
+import { cn, Separator, getNearestTime } from "@courseweb/ui";
 import {
   differenceInTaipeiCalendarDays,
   endOfTaipeiDay,
   formatTaipei,
-  fromTaipeiDateKey,
   getTaipeiAcademicCalendarQuery,
   getTaipeiDateKey,
   isSameTaipeiMonth,
-  isTaipeiDateKey,
   isTaipeiToday,
   setTaipeiWallClock,
   startOfTaipeiDay,
@@ -34,11 +31,12 @@ import { CalendarEventInternal } from "./calendar.types";
 import { useSettings } from "@/hooks/contexts/settings";
 import client from "@/config/api";
 import { AddEventButton } from "./AddEventButton";
-import { getNearestTime } from "@courseweb/ui";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import useCourseDates from "@/hooks/useCourseDates";
 import { getLocale } from "@/helpers/dateLocale";
 import useDictionary from "@/dictionaries/useDictionary";
+import { toAcademicCalendarEvents } from "./academicCalendarEvents";
+import type { EventData } from "@/types/calendar_event";
 
 export const CalendarWeekContainer = ({
   displayWeek,
@@ -124,11 +122,7 @@ export const CalendarWeekContainer = ({
     [],
   );
 
-  const {
-    data: nthuCalendarEvents = [],
-    error: calendarError,
-    isLoading: calendarLoading,
-  } = useQuery<CalendarEventInternal[]>({
+  const { data: academicCalendar = [] } = useQuery<EventData[]>({
     queryKey: [
       "event",
       getTaipeiDateKey(displayWeek[0]),
@@ -144,27 +138,19 @@ export const CalendarWeekContainer = ({
       const res = await client.acacalendar.$get({
         query,
       });
-      const nthuEvents = await res.json();
-      return nthuEvents.flatMap((event) => {
-        if (!isTaipeiDateKey(event.date)) return [];
-        const start = fromTaipeiDateKey(event.date);
-        const end = endOfTaipeiDay(start);
-        return {
-          id: "nthu-" + event.id,
-          title: event.summary,
-          start,
-          end,
-          allDay: true,
-          color: "#A973D9",
-          tag: "NTHU",
-          actualEnd: end,
-          repeat: null,
-          readonly: true,
-        } as CalendarEventInternal;
-      });
+      return res.json();
     },
     enabled: showAcademicCalendar,
   });
+  const nthuCalendarEvents = useMemo(
+    () =>
+      toAcademicCalendarEvents(
+        academicCalendar,
+        "#A973D9",
+        (period) => dict.course.selection_period.phases[period.phase],
+      ),
+    [academicCalendar, dict.course.selection_period.phases],
+  );
 
   const hours = eachHourOfInterval({
     start: new Date(2024, 2, 3, 0),
@@ -284,7 +270,7 @@ export const CalendarWeekContainer = ({
                   <div className="text-xs leading-none">{event.location}</div>
                 )}
                 {isSpecialDate && (
-                  <div className="text-[9px] leading-none font-semibold uppercase opacity-90 bg-black/20 rounded px-1 py-0.5 self-start">
+                  <div className="text-[9px] leading-none font-medium opacity-90 bg-black/20 rounded px-1 py-0.5 self-start">
                     {courseDate.type}
                   </div>
                 )}
@@ -424,7 +410,7 @@ export const CalendarWeekContainer = ({
       while (!foundRow) {
         // Initialize row if it doesn't exist
         if (!rows[rowIndex]) {
-          rows[rowIndex] = Array(8).fill(0); // 8 columns (1-indexed to match grid)
+          rows[rowIndex] = new Array(8).fill(0); // 8 columns (1-indexed to match grid)
         }
 
         // Check if this row has space for the event
@@ -505,10 +491,10 @@ export const CalendarWeekContainer = ({
                 key={day.getTime()}
                 className="flex flex-col flex-1 items-center justify-center h-full select-none"
               >
-                <div className="md:hidden text-xs font-semibold">
+                <div className="md:hidden text-xs font-medium">
                   {formatTaipei(day, "EEEEE", { locale: getLocale(language) })}
                 </div>
-                <div className="hidden md:inline text-xs font-semibold">
+                <div className="hidden md:inline text-xs font-medium">
                   {formatTaipei(day, "E", { locale: getLocale(language) })}
                 </div>
                 <div

@@ -3,6 +3,7 @@ import useUserTimetable from "./contexts/useUserTimetable";
 import { useAuth } from "react-oidc-context";
 import { event as gtagEvent } from "@/lib/gtag";
 import { SSEParser, ParsedSSEEvent } from "./sseParser";
+import { readAiSettings } from "@/lib/credentialStorage";
 
 export type ChatErrorCode =
   | "quota"
@@ -118,17 +119,10 @@ function getErrorMessage(data: unknown, fallback: string) {
 }
 
 function getStoredApiKey() {
-  try {
-    const settings = localStorage.getItem("ai_settings");
-    if (!settings) return undefined;
-    const parsed = JSON.parse(settings) as {
-      useCustomKey?: boolean;
-      apiKey?: string;
-    };
-    return parsed.useCustomKey && parsed.apiKey ? parsed.apiKey : undefined;
-  } catch {
-    return undefined;
-  }
+  const settings = readAiSettings();
+  return settings?.useCustomKey && settings.apiKey
+    ? settings.apiKey
+    : undefined;
 }
 
 export function useAIChat(options: UseAIChatOptions = {}) {
@@ -202,14 +196,16 @@ export function useAIChat(options: UseAIChatOptions = {}) {
       const semesterCourseData = getSemesterCourses(sem);
       if (semesterCourseData && semesterCourseData.length > 0) {
         const firstCourseId = semesterCourseData[0].raw_id;
-        const yearPart = parseInt(firstCourseId.substring(0, 3));
-        const semesterPart = parseInt(firstCourseId.substring(3, 5));
+        const yearPart = Number.parseInt(firstCourseId.substring(0, 3));
+        const semesterPart = Number.parseInt(firstCourseId.substring(3, 5));
+        let semesterNumber: 1 | 2 | undefined;
+        if (semesterPart === 10) semesterNumber = 1;
+        else if (semesterPart === 20) semesterNumber = 2;
 
         courseHistory.push({
           semester: sem,
           year: 1911 + yearPart,
-          semesterNumber:
-            semesterPart === 10 ? 1 : semesterPart === 20 ? 2 : undefined,
+          semesterNumber,
           courses: semesterCourseData.map((course) => ({
             raw_id: course.raw_id,
             name_zh: course.name_zh,
@@ -220,7 +216,7 @@ export function useAIChat(options: UseAIChatOptions = {}) {
     });
 
     const currentYear = semester
-      ? 1911 + parseInt(semester.substring(0, 3))
+      ? 1911 + Number.parseInt(semester.substring(0, 3))
       : undefined;
 
     const selectedCourses: SelectedCourseInfo[] = Object.keys(courses).flatMap(
@@ -291,6 +287,7 @@ export function useAIChat(options: UseAIChatOptions = {}) {
       const toolCalls: ToolCall[] = [];
       let fullContent = "";
       let metadata: ChatMessage["metadata"];
+      let receivedDone = false;
 
       const updateAssistant = (changes: Partial<ChatMessage>) => {
         setMessages((prev) =>
@@ -305,9 +302,14 @@ export function useAIChat(options: UseAIChatOptions = {}) {
       const handleEvent = (event: ParsedSSEEvent | "[DONE]") => {
         if (event === "[DONE]") return;
 
+        if (event.type === "done") {
+          receivedDone = true;
+          return;
+        }
+
         if (event.type === "meta") {
           const data = event.data as {
-            provider?: NonNullable<ChatMessage["metadata"]>["provider"];
+            provider: NonNullable<ChatMessage["metadata"]>["provider"];
             model?: string;
           };
           metadata = {
@@ -418,14 +420,10 @@ export function useAIChat(options: UseAIChatOptions = {}) {
             return;
           }
 
-          const code: ChatErrorCode =
-            response.status === 429
-              ? "quota"
-              : response.status === 400
-                ? "bad_request"
-                : response.status >= 500
-                  ? "unavailable"
-                  : "unknown";
+          let code: ChatErrorCode = "unknown";
+          if (response.status === 429) code = "quota";
+          else if (response.status === 400) code = "bad_request";
+          else if (response.status >= 500) code = "unavailable";
           const message = getErrorMessage(
             payload?.error ?? payload,
             `Chat request failed (${response.status}).`,
@@ -468,6 +466,10 @@ export function useAIChat(options: UseAIChatOptions = {}) {
         }
         for (const event of parser.push(decoder.decode())) handleEvent(event);
         for (const event of parser.finish()) handleEvent(event);
+
+        if (receivedDone && !fullContent.trim() && toolCalls.length === 0) {
+          throw new Error("AI provider returned an empty response");
+        }
 
         updateAssistant({
           content: fullContent,
@@ -527,7 +529,6 @@ export function useAIChat(options: UseAIChatOptions = {}) {
             action: "ai_chat_error",
             category: "AI Chat",
             label: failure.code,
-            data: { error_message: failure.message },
           });
         }
       } finally {

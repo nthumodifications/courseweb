@@ -1,27 +1,36 @@
-import { CalendarClock, Trash } from "lucide-react";
+import {
+  CalendarClock,
+  Trash,
+  ExternalLink,
+  CalendarPlus,
+  MapPin,
+} from "lucide-react";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { PropsWithChildren, useEffect, useState } from "react";
 import { hasTimes } from "@/helpers/courses";
 import { MinimalCourse, RawCourseID } from "@/types/courses";
-import { Popover, PopoverContent, PopoverTrigger } from "@courseweb/ui";
-import Compact from "@uiw/react-color-compact";
-import { Drawer, DrawerContent, DrawerTrigger } from "@courseweb/ui";
-import { Button } from "@courseweb/ui";
-import { Input } from "@courseweb/ui";
-import { ExternalLink, CalendarPlus, MapPin } from "lucide-react";
-import { format } from "date-fns";
-import { Badge } from "@courseweb/ui";
-import DateContributeForm from "@/components/CourseDetails/DateContributeForm";
-import { useQuery } from "@tanstack/react-query";
-import useDictionary from "@/dictionaries/useDictionary";
-import { useMediaQuery } from "usehooks-ts";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+  Button,
+  Input,
+  Badge,
   Dialog,
   DialogContent,
   DialogTitle,
   DialogTrigger,
 } from "@courseweb/ui";
-import { currentSemester } from "@courseweb/shared";
+import Compact from "@uiw/react-color-compact";
+import { format } from "date-fns";
+import DateContributeForm from "@/components/CourseDetails/DateContributeForm";
+import { useQuery } from "@tanstack/react-query";
+import useDictionary from "@/dictionaries/useDictionary";
+import { useMediaQuery } from "usehooks-ts";
 import client from "@/config/api";
 import CourseTagList from "@/components/Courses/CourseTagsList";
 import { CourseDefinition } from "@/config/supabase";
@@ -33,13 +42,10 @@ import {
 } from "@/types/timetable";
 import { useNavigate, useParams } from "react-router-dom";
 import { getCampusMapHref } from "@/features/campusMap/navigation";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 
 const ImportantDates = ({ raw_id }: { raw_id: RawCourseID }) => {
-  const {
-    data: dates,
-    isLoading,
-    isError,
-  } = useQuery({
+  const { data: dates } = useQuery({
     queryKey: ["contrib_dates", raw_id],
     queryFn: async () => {
       const res = await client.course[":courseId"].dates.$get({
@@ -59,7 +65,7 @@ const ImportantDates = ({ raw_id }: { raw_id: RawCourseID }) => {
   return (
     <div className="flex flex-col gap-1 px-4">
       <div className="flex flex-row justify-between">
-        <h3 className="font-semibold text-base">
+        <h3 className="font-bold text-base">
           {dict.course.details.important_dates}
         </h3>
       </div>
@@ -70,7 +76,7 @@ const ImportantDates = ({ raw_id }: { raw_id: RawCourseID }) => {
               <p className="text-sm min-w-20">
                 {format(new Date(m.date), "yyyy-MM-dd")}
               </p>
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-medium">
                 <Badge variant="secondary" className="mr-2">
                   {
                     dict.dialogs.DateContributeForm.types[
@@ -93,6 +99,7 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
     useUserTimetable();
   const { openCourse } = useCourseLink();
   const dict = useDictionary();
+  const localizeData = useLocalizedZhData();
   const navigate = useNavigate();
   const { lang } = useParams<{ lang: string }>();
   const campusMapHref = getCampusMapHref(lang, course.venues);
@@ -110,7 +117,10 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
                 ></div>
               </div>
             </PopoverTrigger>
-            <PopoverContent className="p-0">
+            <PopoverContent
+              className="p-0"
+              aria-label={dict.timetable.custom_items.color_label}
+            >
               <Compact
                 color={colorMap[course.raw_id]}
                 onChange={(color) => {
@@ -123,13 +133,14 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
           <div className="flex-1">
             <div className="mb-2 space-y-1">
               <div className="flex flex-row gap-2 items-center">
-                <p className="text-nthu-500 text-sm font-semibold">
+              <p className="text-nthu-500 text-sm font-medium">
                   {course.department} {course.course}-
                   {course.class.padStart(2, "0")}
                 </p>
               </div>
-              <div className="font-semibold">
-                {course.name_zh} - {course.teacher_zh.join(",")}
+              <div className="font-medium">
+                {localizeData(course.name_zh)} -{" "}
+                {course.teacher_zh.map(localizeData).join(",")}
               </div>
               <div className="text-sm mt-0 break-words">
                 {course.name_en} - {course.teacher_en.join(",")}
@@ -139,7 +150,7 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
                   const time = course.times![index];
                   return (
                     <div key={index} className="text-muted-foreground text-xs">
-                      {venue} /{" "}
+                      {localizeData(venue)} /{" "}
                       {hasTimes(course as MinimalCourse)
                         ? time
                         : dict.course.details.missing_time}
@@ -200,6 +211,7 @@ export const TimetableItemDrawer = ({
   children,
 }: PropsWithChildren<{ course: MinimalCourse }>) => {
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const localizeData = useLocalizedZhData();
 
   if (isDesktop)
     return (
@@ -207,7 +219,8 @@ export const TimetableItemDrawer = ({
         <DialogTrigger asChild>{children}</DialogTrigger>
         <DialogContent className="sm:max-w-[425px]">
           <DialogTitle className="sr-only">
-            {course.name_zh} - {course.teacher_zh.join(",")}
+            {localizeData(course.name_zh)} -{" "}
+            {course.teacher_zh.map(localizeData).join(",")}
           </DialogTitle>
           <TimetableCourseQuickAccess course={course} />
         </DialogContent>
@@ -217,6 +230,10 @@ export const TimetableItemDrawer = ({
     <Drawer>
       <DrawerTrigger asChild>{children}</DrawerTrigger>
       <DrawerContent>
+        <DrawerTitle className="sr-only">
+          {localizeData(course.name_zh)} -{" "}
+          {course.teacher_zh.map(localizeData).join(",")}
+        </DrawerTitle>
         <TimetableCourseQuickAccess course={course} />
       </DrawerContent>
     </Drawer>
@@ -315,7 +332,7 @@ const CustomTimetableItemEditor = ({
     <div className="flex flex-col gap-4 p-4">
       <div className="flex items-center gap-2">
         <CalendarClock className="h-5 w-5 text-primary" />
-        <h2 className="text-lg font-semibold">
+        <h2 className="text-lg font-bold">
           {dict.timetable.custom_items.editor_title}
         </h2>
       </div>
@@ -325,6 +342,7 @@ const CustomTimetableItemEditor = ({
           {dict.timetable.custom_items.title_label}
         </label>
         <Input
+          aria-label={dict.timetable.custom_items.title_label}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder={dict.timetable.custom_items.title_placeholder}
@@ -339,6 +357,7 @@ const CustomTimetableItemEditor = ({
             {dict.timetable.custom_items.short_code_label}
           </label>
           <Input
+            aria-label={dict.timetable.custom_items.short_code_label}
             value={shortCode}
             onChange={(event) => setShortCode(event.target.value)}
             placeholder={dict.timetable.custom_items.short_code_placeholder}
@@ -350,6 +369,7 @@ const CustomTimetableItemEditor = ({
             {dict.timetable.custom_items.venue_label}
           </label>
           <Input
+            aria-label={dict.timetable.custom_items.venue_label}
             value={venue}
             onChange={(event) => setVenue(event.target.value)}
             placeholder={dict.timetable.custom_items.venue_placeholder}
@@ -419,6 +439,7 @@ const CustomTimetableItemEditor = ({
           {dict.timetable.custom_items.note_label}
         </label>
         <textarea
+          aria-label={dict.timetable.custom_items.note_label}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           placeholder={dict.timetable.custom_items.note_placeholder}
@@ -440,7 +461,10 @@ const CustomTimetableItemEditor = ({
               aria-label={dict.timetable.custom_items.color_label}
             />
           </PopoverTrigger>
-          <PopoverContent className="p-0 w-auto">
+          <PopoverContent
+            className="p-0 w-auto"
+            aria-label={dict.timetable.custom_items.color_label}
+          >
             <Compact
               color={color}
               onChange={(next) => setColor(next.hex)}
@@ -520,6 +544,9 @@ export const TimetableCustomItemDrawer = ({
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>{children}</DrawerTrigger>
       <DrawerContent>
+        <DrawerTitle className="sr-only">
+          {dict.timetable.custom_items.editor_title}
+        </DrawerTitle>
         <CustomTimetableItemEditor
           item={item}
           onSave={handleSave}

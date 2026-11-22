@@ -1,19 +1,62 @@
 import { Hono } from "hono";
 import type { Bindings } from "../index";
+import { rateLimitMiddleware, userIdKeyGenerator } from "../utils/rate-limit";
 import summarize from "./summarize";
 import searchIntent from "./search-intent";
 import { testGeminiKey } from "./llm";
 
+const MAX_TEST_KEY_BODY_BYTES = 8 * 1024;
+
 const app = new Hono<{ Bindings: Bindings }>()
+  .use(
+    "/*",
+    rateLimitMiddleware({
+      limiter: "AI_RATE_LIMITER",
+      keyGenerator: userIdKeyGenerator,
+      errorMessage: "Too many AI requests. Please try again in a minute.",
+    }),
+  )
   .post("/test-key", async (c) => {
+    const contentLength = Number(c.req.header("content-length"));
+    if (
+      Number.isFinite(contentLength) &&
+      contentLength > MAX_TEST_KEY_BODY_BYTES
+    ) {
+      return c.json({ ok: false, code: "body_too_large" }, 413);
+    }
+
+    let rawBody: string;
+    try {
+      rawBody = await c.req.text();
+    } catch {
+      return c.json(
+        { ok: false, code: "auth", error: "Invalid JSON body" },
+        400,
+      );
+    }
+    if (rawBody.length > MAX_TEST_KEY_BODY_BYTES) {
+      return c.json({ ok: false, code: "body_too_large" }, 413);
+    }
+
     let body: { apiKey?: unknown };
     try {
-      body = await c.req.json<{ apiKey?: unknown }>();
+      body = JSON.parse(rawBody) as { apiKey?: unknown };
     } catch {
-      return c.json({ ok: false, code: "auth", error: "Invalid JSON body" }, 200);
+      return c.json(
+        { ok: false, code: "auth", error: "Invalid JSON body" },
+        400,
+      );
     }
-    if (typeof body.apiKey !== "string" || !body.apiKey.trim()) {
-      return c.json({ ok: false, code: "auth", error: "A Gemini API key is required" }, 200);
+    if (
+      !body ||
+      typeof body !== "object" ||
+      typeof body.apiKey !== "string" ||
+      !body.apiKey.trim()
+    ) {
+      return c.json(
+        { ok: false, code: "auth", error: "A Gemini API key is required" },
+        400,
+      );
     }
     const result = await testGeminiKey(body.apiKey.trim());
     return c.json(result, 200);

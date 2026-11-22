@@ -1,10 +1,23 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "@/hooks/contexts/theme";
 import { THEME_PRESETS } from "@/config/themePresets";
-import { ThemeBackground, ThemeDensity, ThemeRadius } from "@/types/theme";
-import { FONT_DEFINITIONS, FONT_ORDER } from "@/types/theme";
+import {
+  FONT_DEFINITIONS,
+  FONT_ORDER,
+  ThemeBackground,
+  ThemeDensity,
+  ThemeRadius,
+  TransitionSpeed,
+} from "@/types/theme";
 import { cn } from "@/lib/utils";
-import { Button } from "@courseweb/ui";
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@courseweb/ui";
 import { RotateCcw, Link2, Check } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import useDictionary from "@/dictionaries/useDictionary";
@@ -20,6 +33,13 @@ const RADIUS_OPTIONS: { value: ThemeRadius }[] = [
 const DENSITY_OPTIONS: {
   value: ThemeDensity;
 }[] = [{ value: "compact" }, { value: "comfortable" }, { value: "spacious" }];
+
+const TRANSITION_SPEED_OPTIONS: { value: TransitionSpeed }[] = [
+  { value: "instant" },
+  { value: "fast" },
+  { value: "default" },
+  { value: "slow" },
+];
 
 const BACKGROUND_OPTIONS: {
   value: ThemeBackground;
@@ -39,6 +59,7 @@ export const ThemeSection = () => {
     setRadius,
     setFontScale,
     setDensity,
+    setTransitionSpeed,
     setBackground,
     setFont,
     setAccentOverride,
@@ -71,19 +92,22 @@ export const ThemeSection = () => {
     try {
       const encoded = btoa(JSON.stringify(config));
       const url = `${window.location.origin}${window.location.pathname}?theme=${encoded}`;
-      navigator.clipboard.writeText(url).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      });
+      void navigator.clipboard
+        .writeText(url)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch(() => undefined);
     } catch {
       // ignore clipboard errors
     }
   };
 
   const hexToHslTriple = (hex: string): string => {
-    const r = parseInt(hex.slice(1, 3), 16) / 255;
-    const g = parseInt(hex.slice(3, 5), 16) / 255;
-    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    const r = Number.parseInt(hex.slice(1, 3), 16) / 255;
+    const g = Number.parseInt(hex.slice(3, 5), 16) / 255;
+    const b = Number.parseInt(hex.slice(5, 7), 16) / 255;
     const max = Math.max(r, g, b),
       min = Math.min(r, g, b);
     let h = 0,
@@ -119,6 +143,7 @@ export const ThemeSection = () => {
             <button
               key={preset.id}
               onClick={() => setPreset(preset.id)}
+              aria-pressed={config.preset === preset.id}
               className={cn(
                 "group flex h-full min-w-0 flex-col gap-2 rounded-md border border-border p-2 text-left transition-colors",
                 config.preset === preset.id
@@ -176,6 +201,7 @@ export const ThemeSection = () => {
                   <button
                     key={f}
                     onClick={() => setFont(f)}
+                    aria-pressed={(config.font ?? "inter") === f}
                     className={cn(
                       "rounded border px-2 py-2 text-xs transition-all",
                       (config.font ?? "inter") === f
@@ -207,6 +233,7 @@ export const ThemeSection = () => {
             <button
               key={opt.value}
               onClick={() => setRadius(opt.value)}
+              aria-pressed={config.radius === opt.value}
               className={cn(
                 "flex flex-col gap-2 rounded border px-4 py-2 text-xs transition-all",
                 config.radius === opt.value
@@ -250,7 +277,8 @@ export const ThemeSection = () => {
             max={1.25}
             step={0.125}
             value={config.fontScale}
-            onChange={(e) => setFontScale(parseFloat(e.target.value))}
+            aria-label={dict.settings.appearance.font_scale.title}
+            onChange={(e) => setFontScale(Number.parseFloat(e.target.value))}
             className="flex-1 accent-primary"
           />
           <span className="text-xs text-muted-foreground">
@@ -272,6 +300,7 @@ export const ThemeSection = () => {
             <button
               key={opt.value}
               onClick={() => setDensity(opt.value)}
+              aria-pressed={config.density === opt.value}
               className={cn(
                 "flex-1 rounded border px-2 py-2 text-xs transition-all",
                 config.density === opt.value
@@ -285,6 +314,29 @@ export const ThemeSection = () => {
         </div>
       </div>
 
+      <div className="flex flex-row items-center gap-4 py-4">
+        <label className="flex-1 text-sm font-bold">
+          {dict.settings.appearance.transition_speed.title}
+        </label>
+        <Select
+          value={config.transitionSpeed ?? "default"}
+          onValueChange={(value) =>
+            setTransitionSpeed(value as TransitionSpeed)
+          }
+        >
+          <SelectTrigger className="w-[160px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TRANSITION_SPEED_OPTIONS.map(({ value }) => (
+              <SelectItem key={value} value={value}>
+                {dict.settings.appearance.transition_speed[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* Background */}
       <div className="py-4">
         <h3 className="mb-2 text-sm font-bold">
@@ -295,6 +347,7 @@ export const ThemeSection = () => {
             <button
               key={opt.value}
               onClick={() => setBackground(opt.value)}
+              aria-pressed={config.background === opt.value}
               className={cn(
                 "flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 rounded border px-1 py-2 text-center text-xs leading-tight transition-all",
                 config.background === opt.value
@@ -303,7 +356,9 @@ export const ThemeSection = () => {
               )}
             >
               <span className="font-mono text-sm leading-none">{opt.icon}</span>
-              <span className="min-w-0">{dict.settings.appearance.background[opt.value]}</span>
+              <span className="min-w-0">
+                {dict.settings.appearance.background[opt.value]}
+              </span>
             </button>
           ))}
         </div>
@@ -315,6 +370,7 @@ export const ThemeSection = () => {
             <input
               type="color"
               defaultValue="#7c5cbf"
+              aria-label={dict.settings.appearance.background.from}
               onChange={(e) =>
                 setBackground("gradient", { from: e.target.value })
               }
@@ -326,6 +382,7 @@ export const ThemeSection = () => {
             <input
               type="color"
               defaultValue="#5e81ac"
+              aria-label={dict.settings.appearance.background.to}
               onChange={(e) =>
                 setBackground("gradient", { to: e.target.value })
               }
@@ -349,7 +406,9 @@ export const ThemeSection = () => {
               id="accent-color-picker"
               type="color"
               defaultValue="#7c5cbf"
-              onChange={(e) => setAccentOverride(hexToHslTriple(e.target.value))}
+              onChange={(e) =>
+                setAccentOverride(hexToHslTriple(e.target.value))
+              }
               className="h-6 w-6 cursor-pointer rounded border-0 p-0"
               title={dict.settings.appearance.accent.pick}
               aria-label={dict.settings.appearance.accent.pick}

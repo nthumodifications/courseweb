@@ -1,4 +1,9 @@
 import { timeMaskForRecord } from "./time-mask";
+import {
+  cleanSyllabusFields,
+  normalizeSyllabusKeywords,
+} from "@/lib/syllabus-text";
+import { courseAudienceFacetValues } from "@courseweb/shared";
 
 export const LOCAL_FACETS = [
   "courseLevel",
@@ -13,13 +18,18 @@ export const LOCAL_FACETS = [
   "semester",
   "separate_times",
   "tags",
+  "audience",
   "venues",
 ] as const;
 
 export type LocalFacet = (typeof LOCAL_FACETS)[number];
 export type UnknownRecord = Record<string, unknown>;
 
-/** The fields included in searchableText and checked by matchesLocalQuery. */
+/**
+ * The fields included in searchableText and checked by matchesLocalQuery.
+ * `restrictions` (課程限制) is last and has no rank weight, so a course that
+ * only matches in its restrictions is listed after every title/teacher/code hit.
+ */
 export const SEARCHABLE_FIELDS = [
   "raw_id",
   "department",
@@ -28,7 +38,8 @@ export const SEARCHABLE_FIELDS = [
   "teacher_zh",
   "name_en",
   "teacher_en",
-  "venues",
+  "short_names",
+  "restrictions",
 ] as const;
 
 export type SearchProjectionRecord = UnknownRecord & {
@@ -51,6 +62,7 @@ export type SearchProjectionRecord = UnknownRecord & {
   reserve: number | null;
   enrolled: number;
   tags: string[];
+  audience: string[];
   ge_target: string | null;
   ge_type: string | null;
   brief: string | null;
@@ -61,6 +73,7 @@ export type SearchProjectionRecord = UnknownRecord & {
   separate_times: string[];
   for_class: string[];
   courseLevel: string;
+  short_names: string[];
 };
 
 const asString = (value: unknown) => (value == null ? "" : String(value));
@@ -76,7 +89,7 @@ const asNullableNumber = (value: unknown): number | null => {
 
 /** Remove presentation markup from the indexed value without changing hits. */
 export const stripHtmlTags = (value: string) =>
-  value.replace(/<!--[\s\S]*?-->|<[^>]*>/g, " ");
+  value.replace(/<!--[\s\S]*?-->/g, " ").replace(/<[^>]*>/g, " ");
 
 export const asStringArray = (value: unknown): string[] =>
   Array.isArray(value)
@@ -99,6 +112,10 @@ export const prepareSearchRecord = (
   const separate = asStringArray(input.separate_times);
   const compulsory = asStringArray(input.compulsory_for);
   const elective = asStringArray(input.elective_for);
+  const syllabus = cleanSyllabusFields({
+    brief: asNullableString(input.brief),
+    keywords: normalizeSyllabusKeywords(input.keywords),
+  });
 
   return {
     ...input,
@@ -110,16 +127,10 @@ export const prepareSearchRecord = (
     class: asString(input.class),
     name_zh: asString(input.name_zh),
     name_en: asString(input.name_en),
+    short_names: asStringArray(input.short_names),
     teacher_zh: asStringArray(input.teacher_zh),
     teacher_en: asStringArray(input.teacher_en),
-    credits:
-      typeof input.credits === "number" && Number.isFinite(input.credits)
-        ? input.credits
-        : input.credits == null || input.credits === ""
-          ? null
-          : Number.isFinite(Number(input.credits))
-            ? Number(input.credits)
-            : null,
+    credits: asNullableNumber(input.credits),
     venues: asStringArray(input.venues),
     times,
     language: asString(input.language),
@@ -128,17 +139,17 @@ export const prepareSearchRecord = (
     reserve: asNullableNumber(input.reserve),
     enrolled: asNullableNumber(input.enrolled) ?? 0,
     tags: asStringArray(input.tags),
+    audience: courseAudienceFacetValues({
+      note: asNullableString(input.note),
+      restrictions: asNullableString(input.restrictions),
+    }),
     ge_target: asNullableString(input.ge_target),
     ge_type: asNullableString(input.ge_type),
-    brief: asNullableString(input.brief),
+    brief: syllabus.brief,
     restrictions: asNullableString(input.restrictions),
     note: asNullableString(input.note),
     prerequisites: asNullableString(input.prerequisites),
-    keywords: Array.isArray(input.keywords)
-      ? input.keywords.filter((item) => item != null).map(String)
-      : input.keywords == null
-        ? null
-        : [String(input.keywords)],
+    keywords: syllabus.keywords,
     cross_discipline: asStringArray(input.cross_discipline),
     first_specialization: asStringArray(input.first_specialization),
     second_specialization: asStringArray(input.second_specialization),
@@ -167,7 +178,11 @@ export const searchableFieldValues = (record: SearchProjectionRecord) => {
     const value = record[field];
     return (Array.isArray(value) ? value : [value])
       .filter(Boolean)
-      .map((item) => stripHtmlTags(String(item)).toLocaleLowerCase("zh-TW"));
+      .map((item) =>
+        stripHtmlTags(String(item))
+          .normalize("NFKC")
+          .toLocaleLowerCase("zh-TW"),
+      );
   });
   searchableFieldValuesCache.set(record, values);
   return values;
@@ -179,7 +194,23 @@ export const searchableFields = (record: SearchProjectionRecord) =>
 export const searchableText = (record: SearchProjectionRecord) =>
   searchableFields(record).join(" ");
 
-export const recordTimeMask = timeMaskForRecord;
+export const transformSearchableRecord = (
+  record: SearchProjectionRecord,
+  transform: (value: string) => string,
+): SearchProjectionRecord => {
+  const transformed = { ...record } as SearchProjectionRecord;
+  for (const field of SEARCHABLE_FIELDS) {
+    const value = record[field];
+    transformed[field] = (
+      Array.isArray(value)
+        ? value.map((item) => transform(String(item)))
+        : transform(String(value ?? ""))
+    ) as never;
+  }
+  return transformed;
+};
+
+export { timeMaskForRecord as recordTimeMask };
 
 const facetValuesCache = new WeakMap<
   SearchProjectionRecord,

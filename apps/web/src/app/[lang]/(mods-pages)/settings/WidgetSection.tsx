@@ -1,9 +1,5 @@
-import { useLocalStorage } from "usehooks-ts";
-import {
-  DashboardConfig,
-  DEFAULT_DASHBOARD_CONFIG,
-  WidgetConfig,
-} from "@/types/widget";
+import { WidgetConfig } from "@/types/widget";
+import { useDashboardConfig } from "@/hooks/useDashboardConfig";
 import { Switch } from "@courseweb/ui";
 import {
   DndContext,
@@ -28,9 +24,11 @@ import useDictionary from "@/dictionaries/useDictionary";
 const SortableWidgetRow = ({
   widget,
   onToggle,
+  disableDrawerDrag,
 }: {
   widget: WidgetConfig;
   onToggle: (id: string, val: boolean) => void;
+  disableDrawerDrag?: boolean;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({ id: widget.id });
@@ -49,6 +47,7 @@ const SortableWidgetRow = ({
         {...attributes}
         {...listeners}
         type="button"
+        data-vaul-no-drag={disableDrawerDrag ? "" : undefined}
         className="flex min-h-10 min-w-10 cursor-grab items-center justify-center rounded-md text-muted-foreground touch-none active:cursor-grabbing"
         aria-label={dict.settings.move_item}
       >
@@ -58,6 +57,7 @@ const SortableWidgetRow = ({
         <div className="text-sm font-medium">{label}</div>
       </div>
       <Switch
+        aria-label={label}
         checked={widget.enabled}
         onCheckedChange={(val) => onToggle(widget.id, val)}
       />
@@ -65,12 +65,13 @@ const SortableWidgetRow = ({
   );
 };
 
-export const WidgetSection = () => {
+export const WidgetSection = ({
+  disableDrawerDrag = false,
+}: {
+  disableDrawerDrag?: boolean;
+}) => {
   const dict = useDictionary();
-  const [config, setConfig] = useLocalStorage<DashboardConfig>(
-    "widget_config_v1",
-    DEFAULT_DASHBOARD_CONFIG,
-  );
+  const [config, setConfig] = useDashboardConfig();
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -147,12 +148,16 @@ export const WidgetSection = () => {
             items={sorted.map((w) => w.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="divide-y divide-border">
+            <div
+              className="divide-y divide-border"
+              data-vaul-no-drag={disableDrawerDrag ? "" : undefined}
+            >
               {sorted.map((widget) => (
                 <SortableWidgetRow
                   key={widget.id}
                   widget={widget}
                   onToggle={handleToggle}
+                  disableDrawerDrag={disableDrawerDrag}
                 />
               ))}
             </div>

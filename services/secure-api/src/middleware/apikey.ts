@@ -8,7 +8,7 @@ export async function verifyApiKey(c: Context, next: Next) {
     const authHeader = c.req.header("Authorization");
     let apiKeyString: string | undefined;
 
-    if (authHeader && authHeader.startsWith("ApiKey ")) {
+    if (authHeader?.startsWith("ApiKey ")) {
       apiKeyString = authHeader.slice(7); // Remove "ApiKey " prefix
     }
 
@@ -26,6 +26,7 @@ export async function verifyApiKey(c: Context, next: Next) {
     // Store the API key and user in the context
     c.set("apiKey", apiKey);
     c.set("user", apiKey.user);
+    c.header("Cache-Control", "private, no-store");
 
     await next();
   } catch (error) {

@@ -1,134 +1,193 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
-import { lazy } from "react";
+import { lazyWithRetry } from "@/lib/chunk-recovery";
 import RootRedirect from "@/layouts/RootRedirect";
 import LangLayout from "@/layouts/LangLayout";
 import MainLayout from "@/layouts/MainLayout";
 import OAuthCallbackRedirect from "@/layouts/OAuthCallbackRedirect";
 import ShortlinkRedirect from "@/layouts/ShortlinkRedirect";
 import AppProviders from "@/layouts/AppProviders";
+import { ROUTE_PATHS } from "@/routerPaths";
+import en from "@/dictionaries/en.json";
+import zh from "@/dictionaries/zh.json";
 
 // Auth callback (outside lang layout)
-const AuthCallbackPage = lazy(() => import("@/app/auth/callback/page"));
+const AuthCallbackPage = lazyWithRetry(
+  () => import("@/app/auth/callback/page"),
+);
 
 // Main pages
-const TodayPage = lazy(() => import("@/app/[lang]/(mods-pages)/today/page"));
-const TimetablePage = lazy(
+export const routeLoaders = {
+  courses: () => import("@/app/[lang]/(mods-pages)/courses/page"),
+  courseChanges: () => import("@/app/[lang]/(mods-pages)/courses/changes/page"),
+  courseDetail: () =>
+    import("@/app/[lang]/(mods-pages)/courses/[courseId]/page"),
+  module: () =>
+    import("@/app/[lang]/(mods-pages)/courses/module/[moduleKey]/page"),
+  instructor: () =>
+    import("@/app/[lang]/(mods-pages)/courses/instructor/[name]/page"),
+} as const;
+
+const TodayPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/today/page"),
+);
+const TimetablePage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/timetable/page"),
 );
-const TimetableViewPage = lazy(
+const TimetableViewPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/timetable/view/page"),
 );
-const CoursesPage = lazy(
-  () => import("@/app/[lang]/(mods-pages)/courses/page"),
+const PastReviewsPage = lazyWithRetry(
+  () => import("@/app/[lang]/reviews/past/page"),
 );
-const CourseDetailPage = lazy(
-  () => import("@/app/[lang]/(mods-pages)/courses/[courseId]/page"),
+const CoursesPage = lazyWithRetry(routeLoaders.courses);
+const CourseChangesFeedPage = lazyWithRetry(routeLoaders.courseChanges);
+const CourseInsightsPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/courses/insights/page"),
 );
-const BusPage = lazy(() => import("@/app/[lang]/(mods-pages)/bus/page"));
-const SportsVenuesPage = lazy(
+const CourseDetailPage = lazyWithRetry(routeLoaders.courseDetail);
+const ModulePage = lazyWithRetry(routeLoaders.module);
+const InstructorPage = lazyWithRetry(routeLoaders.instructor);
+const ModulesSearchPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/courses/modules/page"),
+);
+const BusPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/bus/page"),
+);
+const SportsVenuesPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/sports-venues/page"),
 );
-const LaundryPage = lazy(
+const LaundryPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/laundry/page"),
 );
-const LibraryPage = lazy(
+const YouBikePage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/youbike/page"),
+);
+const LibraryPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/library/page"),
 );
-const BusRoutePage = lazy(
+const AnnouncementsPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/announcements/page"),
+);
+const DirectoryPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/directory/page"),
+);
+const BusRoutePage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/bus/[route]/page"),
 );
-const BusLinePage = lazy(
+const BusLinePage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/bus/[route]/[line]/page"),
 );
-const CalendarPage = lazy(
+const CalendarPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/calendar/page"),
 );
-const SettingsPage = lazy(
+const SettingsPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/settings/page"),
 );
-const VenuesPage = lazy(
+const VenuesPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(venues)/venues/page"),
 );
-const CampusMapPage = lazy(() => import("@/app/[lang]/(mods-pages)/map/page"));
-const ChatPage = lazy(() => import("@/app/[lang]/(mods-pages)/chat/page"));
-const ShopsPage = lazy(() => import("@/app/[lang]/(mods-pages)/shops/page"));
-const AppsPage = lazy(() => import("@/app/[lang]/(mods-pages)/apps/page"));
-const GradesPage = lazy(
+const CampusMapPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/map/page"),
+);
+const ChatPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/chat/page"),
+);
+const ShopsPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/shops/page"),
+);
+const AppsPage = lazyWithRetry(
+  () => import("@/app/[lang]/(mods-pages)/apps/page"),
+);
+const GradesPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/student/grades/page"),
 );
-const StudentIdPage = lazy(
+const StudentIdPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/student/id/page"),
 );
-const ParcelPage = lazy(
+const ParcelPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/student/parcel/page"),
 );
-const PlannerPage = lazy(
+const PlannerPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/student/planner/page"),
 );
-const PlannerLayout = lazy(
+const PlannerLayout = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/student/planner/layout"),
 );
-const IssuesPage = lazy(
+const IssuesPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/issues/page"),
 );
-const ContributePage = lazy(
+const ContributePage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/contribute/page"),
 );
-const TeamPage = lazy(
+const TeamPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/team/page"),
 );
-const RecruitmentPage = lazy(
+const RecruitmentPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/recruit/page"),
 );
-const PrivacyPage = lazy(
+const PrivacyPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/privacy-policy/page"),
 );
-const ChangelogPage = lazy(
+const ChangelogPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/changelog/page"),
 );
-const ProxyLoginPage = lazy(
+const ProxyLoginPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/proxy-login/page"),
 );
-const NextStepsPage = lazy(
+const NextStepsPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/(side-pages)/next-steps/page"),
 );
-const OfflinePage = lazy(
+const OfflinePage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/offline/page"),
 );
-const DesignSystemPage = lazy(() => import("@/pages/DesignSystem"));
-const TimetableShareViewPage = lazy(
+const DesignSystemPage = lazyWithRetry(() => import("@/pages/DesignSystem"));
+const TimetableShareViewPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/timetable/share/[shareId]/page"),
 );
-const CommunityPage = lazy(
+const CommunityPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/community/page"),
 );
-const GroupViewPage = lazy(
+const GroupViewPage = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/group/[code]/page"),
 );
 
 // Admin center (own layout, staff only)
-const AdminLayout = lazy(() => import("@/app/[lang]/admin/layout"));
-const AdminOverviewPage = lazy(() => import("@/app/[lang]/admin/page"));
-const AdminUsersPage = lazy(() => import("@/app/[lang]/admin/users/page"));
-const AdminUserDetailPage = lazy(
+const AdminLayout = lazyWithRetry(() => import("@/app/[lang]/admin/layout"));
+const AdminOverviewPage = lazyWithRetry(
+  () => import("@/app/[lang]/admin/page"),
+);
+const AdminUsersPage = lazyWithRetry(
+  () => import("@/app/[lang]/admin/users/page"),
+);
+const AdminUserDetailPage = lazyWithRetry(
   () => import("@/app/[lang]/admin/users/[userId]/page"),
 );
-const AdminAnnouncementsPage = lazy(
+const AdminAnnouncementsPage = lazyWithRetry(
   () => import("@/app/[lang]/admin/announcements/page"),
 );
-const AdminClientsPage = lazy(() => import("@/app/[lang]/admin/clients/page"));
-const AdminAuditPage = lazy(() => import("@/app/[lang]/admin/audit/page"));
-const AdminRecruitmentPage = lazy(
+const AdminClientsPage = lazyWithRetry(
+  () => import("@/app/[lang]/admin/clients/page"),
+);
+const AdminAuditPage = lazyWithRetry(
+  () => import("@/app/[lang]/admin/audit/page"),
+);
+const AdminRecruitmentPage = lazyWithRetry(
   () => import("@/app/[lang]/admin/recruitment/page"),
+);
+const AdminReviewsPage = lazyWithRetry(
+  () => import("@/app/[lang]/admin/reviews/page"),
+);
+const AdminCourseShortNamesPage = lazyWithRetry(
+  () => import("@/app/[lang]/admin/course-short-names/page"),
 );
 
 // Separate layout page
-const WaitlistPage = lazy(() => import("@/app/[lang]/waitlist/page"));
+const WaitlistPage = lazyWithRetry(() => import("@/app/[lang]/waitlist/page"));
 
 // Not found
-const NotFoundPage = lazy(() => import("@/app/[lang]/not-found"));
+const NotFoundPage = lazyWithRetry(() => import("@/app/[lang]/not-found"));
 
-export const router = createBrowserRouter([
+export const appRoutes = [
   {
     element: <AppProviders />,
     children: [
@@ -160,6 +219,7 @@ export const router = createBrowserRouter([
             element: <Navigate to="today" replace />,
           },
           {
+            path: "*",
             element: <MainLayout />,
             children: [
               {
@@ -175,7 +235,7 @@ export const router = createBrowserRouter([
                 },
               },
               {
-                path: "timetable",
+                path: ROUTE_PATHS.timetable,
                 element: <TimetablePage />,
                 handle: {
                   title: "Timetable",
@@ -199,7 +259,15 @@ export const router = createBrowserRouter([
                 },
               },
               {
-                path: "courses",
+                path: "reviews/past",
+                element: <PastReviewsPage />,
+                handle: {
+                  title: "Past course reviews",
+                  titleZhKey: "course.details.native_reviews.past_page.title",
+                },
+              },
+              {
+                path: ROUTE_PATHS.courses,
                 element: <CoursesPage />,
                 handle: {
                   title: "Courses",
@@ -211,11 +279,48 @@ export const router = createBrowserRouter([
                 },
               },
               {
+                path: ROUTE_PATHS.modules,
+                element: <ModulesSearchPage />,
+                handle: {
+                  title: "Search Course Modules",
+                  titleZh: "搜尋課程模組",
+                  description:
+                    "Search one NTHU course across its recorded semesters and title variants.",
+                  descriptionZh: "跨學期搜尋清大課程的開課紀錄與課名變化。",
+                },
+              },
+              {
+                path: ROUTE_PATHS.courseChanges,
+                element: <CourseChangesFeedPage />,
+                handle: {
+                  title: en.course_changes.meta_title,
+                  titleZh: zh.course_changes.meta_title,
+                  description: en.course_changes.meta_description,
+                  descriptionZh: zh.course_changes.meta_description,
+                },
+              },
+              {
+                path: ROUTE_PATHS.courseInsights,
+                element: <CourseInsightsPage />,
+              },
+              {
+                path: ROUTE_PATHS.module,
+                element: <ModulePage />,
+              },
+              {
+                path: ROUTE_PATHS.instructor,
+                element: <InstructorPage />,
+                handle: {
+                  title: en.course.instructor.title,
+                  titleZhKey: "course.instructor.title",
+                },
+              },
+              {
                 path: "courses/:courseId",
                 element: <CourseDetailPage />,
               },
               {
-                path: "bus",
+                path: ROUTE_PATHS.bus,
                 element: <BusPage />,
                 handle: {
                   title: "Bus",
@@ -270,7 +375,7 @@ export const router = createBrowserRouter([
                 },
               },
               {
-                path: "sports-venues",
+                path: ROUTE_PATHS.sportsVenues,
                 element: <SportsVenuesPage />,
                 handle: {
                   title: "Sports Venues",
@@ -294,6 +399,18 @@ export const router = createBrowserRouter([
                 },
               },
               {
+                path: ROUTE_PATHS.youbike,
+                element: <YouBikePage />,
+                handle: {
+                  title: "YouBike 2.0 Availability",
+                  titleZh: "YouBike 2.0 即時車量",
+                  description:
+                    "Check real-time YouBike 2.0 and 2.0E availability and empty docks across NTHU campuses.",
+                  descriptionZh:
+                    "即時查詢清大校本館與南大校區周邊 YouBike 2.0 與電輔車剩餘車量與可還空位。",
+                },
+              },
+              {
                 path: "library",
                 element: <LibraryPage />,
                 handle: {
@@ -303,6 +420,26 @@ export const router = createBrowserRouter([
                     "Check real-time available seats, study carrels, discussion rooms, and PC workstations across NTHU libraries.",
                   descriptionZh:
                     "即時查詢清大總圖書館、夜讀區、人社分館與科管院之座位與空間空位狀態。",
+                },
+              },
+              {
+                path: "announcements",
+                element: <AnnouncementsPage />,
+                handle: {
+                  title: en.announcements.meta_title,
+                  titleZh: zh.announcements.meta_title,
+                  description: en.announcements.meta_description,
+                  descriptionZh: zh.announcements.meta_description,
+                },
+              },
+              {
+                path: "directory",
+                element: <DirectoryPage />,
+                handle: {
+                  title: en.directory.meta_title,
+                  titleZh: zh.directory.meta_title,
+                  description: en.directory.meta_description,
+                  descriptionZh: zh.directory.meta_description,
                 },
               },
               {
@@ -554,6 +691,11 @@ export const router = createBrowserRouter([
               { path: "users/:userId", element: <AdminUserDetailPage /> },
               { path: "announcements", element: <AdminAnnouncementsPage /> },
               { path: "recruitment", element: <AdminRecruitmentPage /> },
+              { path: "reviews", element: <AdminReviewsPage /> },
+              {
+                path: "course-short-names",
+                element: <AdminCourseShortNamesPage />,
+              },
               { path: "clients", element: <AdminClientsPage /> },
               { path: "audit", element: <AdminAuditPage /> },
             ],
@@ -567,4 +709,13 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+
+export const createAppRouter = (options?: { window?: Window }) =>
+  createBrowserRouter(appRoutes, options);
+
+export type RouteLoaderName = keyof typeof routeLoaders;
+
+export const preloadRoute = (name: RouteLoaderName) => routeLoaders[name]();
+
+export const router = createAppRouter();

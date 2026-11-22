@@ -1,6 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import client from "@/config/api";
-import { Button, cn, ErrorState, Skeleton } from "@courseweb/ui";
+import {
+  Button,
+  ErrorState,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  Skeleton,
+  cn,
+} from "@courseweb/ui";
 import {
   Dumbbell,
   Droplets,
@@ -13,19 +22,34 @@ import {
   Loader2,
   ExternalLink,
 } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@courseweb/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import useTime from "@/hooks/useTime";
-import { semesterInfo } from "@courseweb/shared";
+import type { SemesterInfo } from "@courseweb/shared";
 import useDictionary from "@/dictionaries/useDictionary";
+import { intlLocale } from "@/helpers/contentLanguage";
 import { useSettings } from "@/hooks/contexts/settings";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
+import UsageForecast from "@/components/Venue/UsageForecast";
+import {
+  getUsageSeries,
+  shouldShowUsageLearningNotice,
+  useUsageForecast,
+  type UsageSeries,
+} from "@/lib/usage-forecast";
+import { activateOnKey } from "@/lib/activate-on-key";
+import { useSemesters } from "@/hooks/useSemesters";
+import {
+  useVenueOccupancy,
+  type VenueOccupancy,
+} from "@/hooks/useVenueOccupancy";
+import {
+  getSportsDeepLinkAction,
+  parseSportsVenuesDeepLink,
+} from "./deep-link";
+import { hasDeepLinkRequestChanged } from "@/lib/deep-links/deep-link";
 
-type OccupancyItem = {
-  project_id: string;
-  project_name: string;
-  entry_count_now: number;
-  entry_count_today: number;
-};
+type OccupancyItem = VenueOccupancy;
 
 interface TimeSlot {
   open: string;
@@ -140,21 +164,24 @@ function getOpenStatus(slots: TimeSlot[], now: Date): OpenStatus {
 }
 
 /** Returns the semester name that corresponds to today's date using actual semester dates. */
-function getCurrentSemesterLabel(labels: {
-  first: string;
-  second: string;
-  summer: string;
-  winter: string;
-}): string {
+function getCurrentSemesterLabel(
+  labels: {
+    first: string;
+    second: string;
+    summer: string;
+    winter: string;
+  },
+  semesterInfo: readonly SemesterInfo[],
+): string {
   const now = new Date();
   const active = semesterInfo.find((s) => now >= s.begins && now <= s.ends);
   if (active) return active.semester === 1 ? labels.first : labels.second;
 
   const past = semesterInfo.filter((s) => now > s.ends);
   if (past.length === 0) return labels.first;
-  const lastEnded = past[past.length - 1];
-  const next = semesterInfo.find((s) => s.begins > now);
-  if (!next) return labels.summer;
+  const lastEnded = past.at(-1)!;
+  const hasNext = semesterInfo.some((s) => s.begins > now);
+  if (!hasNext) return labels.summer;
   return lastEnded.semester === 1 ? labels.winter : labels.summer;
 }
 
@@ -165,8 +192,9 @@ function getCurrentSemesterLabel(labels: {
 function getBestAvailableSemester(
   semesters: string[],
   labels: Parameters<typeof getCurrentSemesterLabel>[0],
+  semesterInfo: readonly SemesterInfo[],
 ): string {
-  const preferred = getCurrentSemesterLabel(labels);
+  const preferred = getCurrentSemesterLabel(labels, semesterInfo);
   return semesters.find((s) => s.includes(preferred)) ?? semesters[0];
 }
 
@@ -213,18 +241,31 @@ const ScheduleSheet = ({
   facility,
   open,
   onClose,
+  forecast,
+  forecastCapacity,
+  forecastGeneratedAt,
+  now,
 }: {
   facility: FacilitySchedule;
   open: boolean;
   onClose: () => void;
+  forecast?: UsageSeries | null;
+  forecastCapacity?: number | null;
+  forecastGeneratedAt?: string | null;
+  now: Date;
 }) => {
   const dict = useDictionary();
-  const currentSemesterLabel = getCurrentSemesterLabel({
-    first: dict.sports.semester_first,
-    second: dict.sports.semester_second,
-    summer: dict.sports.semester_break,
-    winter: dict.sports.semester_winter_break,
-  });
+  const semesterInfo = useSemesters();
+  const localizeData = useLocalizedZhData();
+  const currentSemesterLabel = getCurrentSemesterLabel(
+    {
+      first: dict.sports.semester_first,
+      second: dict.sports.semester_second,
+      summer: dict.sports.semester_break,
+      winter: dict.sports.semester_winter_break,
+    },
+    semesterInfo,
+  );
   const bestAvailable = getBestAvailableSemester(
     facility.schedules.map((s) => s.semester),
     {
@@ -233,6 +274,7 @@ const ScheduleSheet = ({
       summer: dict.sports.semester_break,
       winter: dict.sports.semester_winter_break,
     },
+    semesterInfo,
   );
   const [selectedSemester, setSelectedSemester] = useState(bestAvailable);
   const [refreshing, setRefreshing] = useState(false);
@@ -270,7 +312,7 @@ const ScheduleSheet = ({
       <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto">
         <SheetHeader className="mb-4">
           <SheetTitle>
-            {facility.name_zh}
+            {localizeData(facility.name_zh)}
             {facility.name_en !== facility.name_zh && (
               <span className="ml-2 text-sm font-normal text-muted-foreground">
                 {facility.name_en}
@@ -278,6 +320,17 @@ const ScheduleSheet = ({
             )}
           </SheetTitle>
         </SheetHeader>
+
+        {forecast && (
+          <UsageForecast
+            capacity={forecastCapacity}
+            kind="occupancy"
+            now={now}
+            generatedAt={forecastGeneratedAt}
+            series={forecast}
+            variant="detail"
+          />
+        )}
 
         {/* Semester tabs + refresh button */}
         <div className="flex gap-2 mb-4 flex-wrap items-center">
@@ -293,7 +346,8 @@ const ScheduleSheet = ({
               )}
             >
               {s.semester}
-              {s.semester.includes(currentSemesterLabel) && ` ${dict.sports.current}`}
+              {s.semester.includes(currentSemesterLabel) &&
+                ` ${dict.sports.current}`}
             </button>
           ))}
           <button
@@ -379,13 +433,23 @@ const ScheduleSheet = ({
 };
 
 const SportsVenuesPage = () => {
+  const semesterInfo = useSemesters();
   const now = useTime(60_000); // refresh every minute for status badges
   const dict = useDictionary();
+  const localizeData = useLocalizedZhData();
   const { language } = useSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedFacility, setSelectedFacility] =
     useState<FacilitySchedule | null>(null);
+  const [selectedForecast, setSelectedForecast] = useState<{
+    series: UsageSeries;
+    capacity: number;
+    generatedAt: string | null;
+  } | null>(null);
+  const lastAppliedFacility = useRef<string | undefined | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const queryClient = useQueryClient();
+  const { data: usageForecast } = useUsageForecast("gym");
 
   const handleGlobalRefresh = async () => {
     if (refreshing) return;
@@ -411,16 +475,7 @@ const SportsVenuesPage = () => {
     isLoading: occupancyLoading,
     error: occupancyError,
     refetch: refetchOccupancy,
-  } = useQuery<OccupancyItem[]>({
-    queryKey: ["venue-occupancy"],
-    queryFn: async () => {
-      const res = await client.venue.occupancy.$get();
-      if (!res.ok) throw new Error("Failed to fetch occupancy data");
-      const data = await res.json();
-      return Array.isArray(data) ? (data as OccupancyItem[]) : [];
-    },
-    refetchInterval: 30_000,
-  });
+  } = useVenueOccupancy();
 
   const {
     data: openingTimes,
@@ -444,13 +499,133 @@ const SportsVenuesPage = () => {
     await Promise.all([refetchOccupancy(), refetchOpeningTimes()]);
   };
 
+  const openFacility = (
+    facility: FacilitySchedule,
+    forecast: UsageSeries | undefined,
+    capacity: number,
+  ) => {
+    setSelectedFacility(facility);
+    setSelectedForecast(
+      forecast?.status === "ready"
+        ? {
+            series: forecast,
+            capacity,
+            generatedAt: usageForecast?.generatedAt ?? null,
+          }
+        : null,
+    );
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("facility", facility.name_zh);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const closeFacility = () => {
+    setSelectedFacility(null);
+    setSelectedForecast(null);
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("facility");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const deepLink = parseSportsVenuesDeepLink(
+    searchParams,
+    openingTimes?.facilities.map((facility) => facility.name_zh) ?? [],
+  );
+
+  useEffect(() => {
+    const facilityName = deepLink.facility;
+    if (!facilityName) {
+      if (!hasDeepLinkRequestChanged(lastAppliedFacility.current, undefined)) {
+        return;
+      }
+      lastAppliedFacility.current = undefined;
+      if (selectedFacility) {
+        setSelectedFacility(null);
+        setSelectedForecast(null);
+      }
+      return;
+    }
+
+    if (
+      openingTimesLoading ||
+      occupancyLoading ||
+      !openingTimes ||
+      !occupancy
+    ) {
+      return;
+    }
+
+    const facility = openingTimes.facilities.find(
+      (item) => item.name_zh === facilityName,
+    );
+    if (!facility) return;
+
+    const occupancyItem = occupancy?.find((item) =>
+      matchFacility(item.project_name, [facility]),
+    );
+    const displayName =
+      OCCUPANCY_NAME_ALIASES[occupancyItem?.project_name ?? ""] ??
+      facility.name_zh;
+    const forecast = occupancyItem
+      ? getUsageSeries(usageForecast, occupancyItem.project_id)
+      : undefined;
+    const action = getSportsDeepLinkAction(
+      selectedFacility?.name_zh,
+      facility.name_zh,
+    );
+    const requestChanged = hasDeepLinkRequestChanged(
+      lastAppliedFacility.current,
+      facilityName,
+    );
+    if (action === "open" && !requestChanged) return;
+    const capacity = venueInfo(displayName).capacity;
+    const nextForecast =
+      forecast?.status === "ready"
+        ? {
+            series: forecast,
+            capacity,
+            generatedAt: usageForecast?.generatedAt ?? null,
+          }
+        : null;
+
+    if (action === "open") {
+      lastAppliedFacility.current = facilityName;
+      openFacility(facility, forecast, capacity);
+    } else if (action === "update") {
+      lastAppliedFacility.current = facilityName;
+      setSelectedForecast(nextForecast);
+    }
+  }, [
+    deepLink.facility,
+    occupancy,
+    occupancyLoading,
+    openingTimes,
+    openingTimesLoading,
+    selectedFacility,
+    usageForecast,
+  ]);
+
   if (occupancyError || openingTimesError) {
     return (
       <div className="flex flex-col px-4">
         <ErrorState
           title={dict.common.load_error}
           action={
-            <Button variant="outline" size="sm" onClick={() => void retryQueries()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void retryQueries()}
+            >
               {dict.common.try_again}
             </Button>
           }
@@ -488,12 +663,16 @@ const SportsVenuesPage = () => {
       : undefined;
 
     const currentSemester = facility
-      ? getBestAvailableSemester(facility.schedules.map((s) => s.semester), {
-          first: dict.sports.semester_first,
-          second: dict.sports.semester_second,
-          summer: dict.sports.semester_break,
-          winter: dict.sports.semester_winter_break,
-        })
+      ? getBestAvailableSemester(
+          facility.schedules.map((s) => s.semester),
+          {
+            first: dict.sports.semester_first,
+            second: dict.sports.semester_second,
+            summer: dict.sports.semester_break,
+            winter: dict.sports.semester_winter_break,
+          },
+          semesterInfo,
+        )
       : null;
     const todaySlots = (() => {
       if (!facility || !currentSemester) return null;
@@ -512,17 +691,19 @@ const SportsVenuesPage = () => {
     <div className="flex flex-col px-4">
       {/* Header */}
       <div className="flex items-center justify-between py-4">
-        <h1 className="text-base font-bold text-foreground">{dict.sports.title}</h1>
+        <h1 className="text-base font-bold text-foreground">
+          {dict.sports.title}
+        </h1>
         <div className="flex items-center gap-2">
           {dataUpdatedAt > 0 && (
             <span className="text-xs text-muted-foreground">
               {dict.sports.updated_at}{" "}
               {new Date(dataUpdatedAt).toLocaleTimeString(
-                language === "en" ? "en-US" : "zh-TW",
+                intlLocale(language),
                 {
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
                 },
               )}
             </span>
@@ -542,6 +723,12 @@ const SportsVenuesPage = () => {
         </div>
       </div>
 
+      {shouldShowUsageLearningNotice(usageForecast) && (
+        <p className="border-b border-border py-2 text-xs text-muted-foreground">
+          {dict.usage_forecast.learning}
+        </p>
+      )}
+
       {/* Venue list */}
       <div className="flex flex-col divide-y divide-border">
         {items.map(({ item, facility, todaySlots }) => {
@@ -550,17 +737,34 @@ const SportsVenuesPage = () => {
           const { capacity, Icon } = venueInfo(displayName);
           const ratio = Math.min(item.entry_count_now / capacity, 1);
           const pct = Math.round(ratio * 100);
-
+          const forecastSeries = getUsageSeries(usageForecast, item.project_id);
           return (
-            <div key={item.project_id} className="flex flex-col gap-4 py-4">
+            <div
+              key={item.project_id}
+              className={cn(
+                "flex flex-col gap-4 py-4",
+                facility ? "cursor-pointer" : "",
+              )}
+              onClick={
+                facility
+                  ? () => openFacility(facility, forecastSeries, capacity)
+                  : undefined
+              }
+              onKeyDown={(event) => {
+                if (
+                  facility &&
+                  event.target === event.currentTarget &&
+                  (event.key === "Enter" || event.key === " ")
+                ) {
+                  event.preventDefault();
+                  openFacility(facility, forecastSeries, capacity);
+                }
+              }}
+              role={facility ? "button" : undefined}
+              tabIndex={facility ? 0 : undefined}
+            >
               {/* Top row */}
-              <div
-                className={cn(
-                  "flex flex-row items-center gap-4",
-                  facility ? "cursor-pointer" : "",
-                )}
-                onClick={() => facility && setSelectedFacility(facility)}
-              >
+              <div className="flex flex-row items-center gap-4">
                 <Icon className="h-7 w-7 text-primary shrink-0" />
                 <div className="flex flex-col flex-1 min-w-0">
                   <h3 className="min-w-0 whitespace-normal text-foreground font-bold">
@@ -583,6 +787,21 @@ const SportsVenuesPage = () => {
                 )}
               </div>
 
+              {forecastSeries?.status === "ready" && (
+                <UsageForecast
+                  series={forecastSeries}
+                  kind={usageForecast?.kind ?? "occupancy"}
+                  generatedAt={usageForecast?.generatedAt}
+                  liveValue={item.entry_count_now}
+                  now={now}
+                  onOpenDetails={
+                    facility
+                      ? () => openFacility(facility, forecastSeries, capacity)
+                      : undefined
+                  }
+                />
+              )}
+
               {/* Progress bar */}
               <div className="relative h-2 w-full rounded-full bg-muted overflow-hidden">
                 <div
@@ -596,8 +815,13 @@ const SportsVenuesPage = () => {
 
               {/* Bottom row */}
               <div className="flex flex-row justify-between text-sm text-muted-foreground">
-                <span>{dict.sports.utilization} {pct}%</span>
-                <span>{dict.sports.entries_today} {item.entry_count_today} {dict.sports.occupancy_people}</span>
+                <span>
+                  {dict.sports.utilization} {pct}%
+                </span>
+                <span>
+                  {dict.sports.entries_today} {item.entry_count_today}{" "}
+                  {dict.sports.occupancy_people}
+                </span>
               </div>
             </div>
           );
@@ -620,6 +844,7 @@ const SportsVenuesPage = () => {
                 summer: dict.sports.semester_break,
                 winter: dict.sports.semester_winter_break,
               },
+              semesterInfo,
             );
             const schedule = facility.schedules.find(
               (s) => s.semester === currentSemester,
@@ -633,12 +858,17 @@ const SportsVenuesPage = () => {
               <div
                 key={facility.name_zh}
                 className="flex flex-row items-center gap-4 py-4 cursor-pointer"
-                onClick={() => setSelectedFacility(facility)}
+                onClick={() => openFacility(facility, undefined, 0)}
+                onKeyDown={activateOnKey(() =>
+                  openFacility(facility, undefined, 0),
+                )}
+                role="button"
+                tabIndex={0}
               >
                 <Users className="h-7 w-7 text-primary shrink-0" />
                 <div className="flex flex-col flex-1 min-w-0">
                   <h3 className="min-w-0 whitespace-normal text-foreground font-bold">
-                    {facility.name_zh}
+                    {localizeData(facility.name_zh)}
                   </h3>
                   {todaySlots !== null && (
                     <StatusBadge slots={todaySlots} now={now} />
@@ -655,7 +885,7 @@ const SportsVenuesPage = () => {
 
       {/* Data source */}
       <div className="mt-4 pb-4 text-xs text-muted-foreground">
-         {dict.sports.data_source}
+        {dict.sports.data_source}
         <a
           href="https://peo178.et.nthu.edu.tw"
           target="_blank"
@@ -672,7 +902,11 @@ const SportsVenuesPage = () => {
         <ScheduleSheet
           facility={selectedFacility}
           open={!!selectedFacility}
-          onClose={() => setSelectedFacility(null)}
+          onClose={closeFacility}
+          forecast={selectedForecast?.series}
+          forecastCapacity={selectedForecast?.capacity}
+          forecastGeneratedAt={selectedForecast?.generatedAt}
+          now={now}
         />
       )}
     </div>

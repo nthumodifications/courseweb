@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { allowedCorsOrigin } from "./cors-origins";
 import { logger } from "hono/logger";
 import type { Ai, RateLimit } from "@cloudflare/workers-types";
 
@@ -17,6 +18,7 @@ import timetableShare from "./timetable-share";
 import mcpServer from "./mcp-server";
 import search from "./search";
 import bus from "./bus";
+import citybus from "./citybus";
 import chat from "./chat";
 import ai from "./ai";
 import graduation from "./graduation";
@@ -24,13 +26,25 @@ import shortlinkRedirect from "./shortlink-redirect";
 import sports from "./sports";
 import recruit from "./recruit";
 import dining from "./dining";
+import youbike from "./youbike";
 import { syncPeoOpeningTimes } from "./scheduled/peo-opening-times";
+import { syncSelectionDates } from "./scheduled/selection-dates";
+import { syncSemesterDates } from "./scheduled/semester-dates";
 import { D1Database } from "@cloudflare/workers-types";
+import type { ProviderName } from "./ai/llm";
+import usage from "./usage";
+import { syncUsageTick } from "./usage/collector";
+import contributeGrades from "./contribute-grades";
+import announcements from "./announcements";
+import directory from "./directory";
+import libraries from "./libraries";
+import semesters from "./semesters";
 
 export type Bindings = {
   DB: D1Database;
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
+  CALENDAR_API_KEY?: string;
   ALGOLIA_APP_ID: string;
   ALGOLIA_API_KEY: string;
   ALGOLIA_BACKUP_APP_ID?: string;
@@ -41,16 +55,29 @@ export type Bindings = {
   OPENROUTER_API_KEY?: string;
   MISTRAL_API_KEY?: string;
   AI_PROVIDER_ORDER?: string;
+  SELECTION_LLM_PROVIDER?: ProviderName;
+  SELECTION_LLM_MODEL?: string;
+  SEMESTER_LLM_PROVIDER?: ProviderName;
+  SEMESTER_LLM_MODEL?: string;
   AI?: Ai;
   VENUE_RATE_LIMITER: RateLimit;
   AI_RATE_LIMITER?: RateLimit;
+  MCP_RATE_LIMITER?: RateLimit;
+  SEARCH_RATE_LIMITER?: RateLimit;
+  SHORTLINK_RATE_LIMITER?: RateLimit;
+  ISSUE_RATE_LIMITER?: RateLimit;
+  CONTRIBUTE_RATE_LIMITER?: RateLimit;
+  TDX_CLIENT_ID?: string;
+  TDX_CLIENT_SECRET?: string;
 };
 
 export const app = new Hono<{ Bindings: Bindings }>()
   .use(
     cors({
-      origin:
-        process.env.NODE_ENV === "production" ? "https://nthumods.com" : "*",
+      origin: (origin) =>
+        process.env.NODE_ENV === "production"
+          ? allowedCorsOrigin(origin)
+          : origin || "*",
       // The search text tier versions its IndexedDB cache by ETag, which a
       // cross-origin fetch cannot read unless it is exposed.
       exposeHeaders: ["ETag"],
@@ -76,21 +103,38 @@ export const app = new Hono<{ Bindings: Bindings }>()
   .route("/mcp", mcpServer)
   .route("/search", search)
   .route("/bus", bus)
+  .route("/citybus", citybus)
   .route("/chat", chat)
   .route("/ai", ai)
   .route("/graduation", graduation)
   .route("/l", shortlinkRedirect)
   .route("/sports", sports)
   .route("/recruit", recruit)
-  .route("/dining", dining);
+  .route("/dining", dining)
+  .route("/youbike", youbike)
+  .route("/announcements", announcements)
+  .route("/directory", directory)
+  .route("/libraries", libraries)
+  .route("/semesters", semesters)
+  .route("/usage", usage)
+  .route("/contribute", contributeGrades);
 
 export default {
   fetch: app.fetch.bind(app),
-  async scheduled(
-    _event: ScheduledEvent,
-    env: Bindings,
-    ctx: ExecutionContext,
-  ) {
-    ctx.waitUntil(syncPeoOpeningTimes(env));
+  async scheduled(event: ScheduledEvent, env: Bindings, ctx: ExecutionContext) {
+    if (event.cron === "0 2 * * 1") {
+      ctx.waitUntil(syncPeoOpeningTimes(env));
+    }
+    if (event.cron === "0 2 * * *") {
+      // Selection dates and semester dates share the existing daily calendar
+      // refresh. Each task keeps its previous D1 rows when a refresh fails.
+      ctx.waitUntil(
+        Promise.all([syncSelectionDates(env), syncSemesterDates(env)]),
+      );
+    } else if (event.cron === "*/10 * * * *") {
+      ctx.waitUntil(syncUsageTick(env));
+    } else if (event.cron !== "0 2 * * 1") {
+      console.warn(`Ignoring unknown scheduled event: ${event.cron}`);
+    }
   },
 };

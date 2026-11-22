@@ -7,12 +7,15 @@ import {
   ArrowLeft,
   KeyRound,
   Megaphone,
+  MessageSquareWarning,
   ScrollText,
   ShieldAlert,
+  Tag,
   UserPlus,
   Users,
 } from "lucide-react";
 import { useAdminIdentity } from "./api";
+import useDictionary from "@/dictionaries/useDictionary";
 
 /**
  * The admin center's shell.
@@ -27,6 +30,18 @@ const NAV = [
   { to: "users", label: "Users", icon: Users, end: false },
   { to: "announcements", label: "Announcements", icon: Megaphone, end: false },
   { to: "recruitment", label: "Recruitment", icon: UserPlus, end: false },
+  {
+    to: "reviews",
+    label: "Course Reviews",
+    icon: MessageSquareWarning,
+    end: false,
+  },
+  {
+    to: "course-short-names",
+    label: "Course short names",
+    icon: Tag,
+    end: false,
+  },
   { to: "clients", label: "OAuth Clients", icon: KeyRound, superuser: true },
   { to: "audit", label: "Audit Log", icon: ScrollText, end: false },
 ] as const;
@@ -43,7 +58,7 @@ const CenteredNotice = ({
   <div className="grid min-h-screen place-items-center px-6">
     <div className="flex max-w-md flex-col items-center gap-3 text-center">
       <ShieldAlert className="h-8 w-8 text-muted-foreground" aria-hidden />
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <h1 className="text-xl font-medium">{title}</h1>
       <p className="text-sm text-muted-foreground">{description}</p>
       {action}
     </div>
@@ -53,6 +68,7 @@ const CenteredNotice = ({
 const AdminLayout = () => {
   const { lang } = useParams<{ lang: string }>();
   const auth = useAuth();
+  const dict = useDictionary();
   const { data: identity, isError, status } = useAdminIdentity();
 
   // While signed in, "no answer yet" is not "not staff". The identity query is
@@ -60,7 +76,7 @@ const AdminLayout = () => {
   // read as still checking rather than falling through to the 404 below.
   const identityPending = auth.isAuthenticated && status === "pending";
 
-  const base = `/${lang === "en" ? "en" : "zh"}/admin`;
+  const base = `/${lang}/admin`;
 
   if (auth.isLoading || identityPending) {
     return (
@@ -103,9 +119,7 @@ const AdminLayout = () => {
         description="There is nothing here."
         action={
           <Button variant="outline" asChild>
-            <NavLink to={`/${lang === "en" ? "en" : "zh"}/today`}>
-              Back to NTHUMods
-            </NavLink>
+            <NavLink to={`/${lang}/today`}>Back to NTHUMods</NavLink>
           </Button>
         }
       />
@@ -121,14 +135,14 @@ const AdminLayout = () => {
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <NavLink
-            to={`/${lang === "en" ? "en" : "zh"}/today`}
+            to={`/${lang}/today`}
             className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">NTHUMods</span>
           </NavLink>
           <div className="flex items-center gap-2">
-            <span className="font-semibold tracking-tight">Admin Center</span>
+            <span className="font-medium">Admin Center</span>
             <Badge variant={identity.isSuperuser ? "default" : "secondary"}>
               {identity.role}
             </Badge>
@@ -158,7 +172,9 @@ const AdminLayout = () => {
                     }
                   >
                     <Icon className="h-4 w-4" aria-hidden />
-                    {item.label}
+                    {item.to === "course-short-names"
+                      ? dict.admin_short_names.title
+                      : item.label}
                   </NavLink>
                 </li>
               );
@@ -170,7 +186,7 @@ const AdminLayout = () => {
       <main className="mx-auto max-w-7xl px-4 py-6">
         <Suspense
           fallback={
-            <div className="py-16 text-center text-sm text-muted-foreground">
+            <div className="py-6 text-center text-sm text-muted-foreground">
               Loading…
             </div>
           }

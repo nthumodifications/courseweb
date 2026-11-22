@@ -5,12 +5,17 @@ import {
   parseHTML,
 } from "linkedom/worker";
 import { fullWidthToHalfWidth } from "../utils/characters";
+import { deriveSearchFields } from "../search-projection";
 import { supabaseWithEnv } from "../config/supabase_server";
 import {
   algoliaClientsWithEnv,
   describeAlgoliaError,
   isAlgoliaUnusableError,
 } from "../config/algolia";
+import { fetchUpstream, UpstreamHttpError } from "../utils/upstream";
+
+export const SCRAPER_USER_AGENT =
+  "Mozilla/5.0 (compatible; NTHUModsBot/1.0; +https://nthumods.com)";
 
 // Utility function for retry with exponential backoff
 const retryWithBackoff = async <T>(
@@ -119,22 +124,51 @@ interface Course {
 
 const baseUrl = `https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/JH/6/6.2/6.2.9/JH629002.php`;
 
+export function decodeSchoolText(bytes: ArrayBuffer): string {
+  return new TextDecoder("big5").decode(new Uint8Array(bytes));
+}
+
+export const fetchOcrResult = async (acixStore: string): Promise<string> => {
+  return await retryWithBackoff(
+    async () => {
+      try {
+        const response = await fetchUpstream(
+          `https://ocr.nthumods.com/?url=https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/JH/mod/auth_img/auth_img.php?ACIXSTORE=${acixStore}&d=3`,
+          { headers: { "User-Agent": SCRAPER_USER_AGENT } },
+        );
+        const text = await response.text();
+        if (text.length !== 3) {
+          throw new Error(`OCR results are not valid: ${text}`);
+        }
+        return text;
+      } catch (error) {
+        if (error instanceof UpstreamHttpError) {
+          const body = await error.response.clone().text();
+          throw new Error(
+            `HTTP ${error.response.status}: ${error.response.statusText}; body: ${body.slice(0, 100)}`,
+          );
+        }
+        throw error;
+      }
+    },
+    3,
+    2000,
+    "OCR results",
+  );
+};
+
 export const scrapeArchivedCourses = async (env: Env, semester: string) => {
   // Fetch landing page with retry
   const landingPageRes = await retryWithBackoff(
     async () => {
-      const response = await fetch(
+      const response = await fetchUpstream(
         "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/JH/6/6.2/6.2.9/JH629001.php",
         { cf: { cacheTtl: 0 } },
+        { allowHtml: true },
       );
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
       return response
         .arrayBuffer()
-        .then((arrayBuffer) =>
-          new TextDecoder("big5").decode(new Uint8Array(arrayBuffer)),
-        );
+        .then((arrayBuffer) => decodeSchoolText(arrayBuffer));
     },
     3,
     1000,
@@ -150,24 +184,7 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
   const acixStore = acixStoreMatch[1];
 
   // Fetch OCR results with retry
-  const ocrResults = await retryWithBackoff(
-    async () => {
-      const response = await fetch(
-        `https://ocr.nthumods.com/?url=https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/JH/mod/auth_img/auth_img.php?ACIXSTORE=${acixStore}&d=3`,
-      );
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      const text = await response.text();
-      if (text.length !== 3) {
-        throw new Error(`OCR results are not valid: ${text}`);
-      }
-      return text;
-    },
-    3,
-    2000,
-    "OCR results",
-  );
+  const ocrResults = await fetchOcrResult(acixStore);
   const webLanding = parseHTML(landingPageRes).document;
 
   // Extract department options from the select element
@@ -241,10 +258,10 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
     }
   });
 
-  const skippedDepartments = ["X", "XA", "XZ", "YZ"];
+  const skippedDepartments = new Set(["X", "XA", "XZ", "YZ"]);
   // Filter out departments that are in the skipped list
   departments = departments.filter(
-    (department) => !skippedDepartments.includes(department.code.trim()),
+    (department) => !skippedDepartments.has(department.code.trim()),
   );
 
   console.log(`Found ${departments.length} departments`);
@@ -252,22 +269,22 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
   const fetchCourses = async (department: Department, yearSemester: string) => {
     return await retryWithBackoff(
       async () => {
-        const response = await fetch(baseUrl, {
-          body: new URLSearchParams({
-            "cache-control": "max-age=0",
-            ACIXSTORE: `${acixStore}`,
-            YS: `${yearSemester.slice(0, 3)}|${yearSemester.slice(3, 5)}`,
-            cond: "a",
-            cou_code: `${department.code}`,
-            auth_num: `${ocrResults}`,
-          }),
-          method: "POST",
-          cf: { cacheTtl: 0 },
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
+        const response = await fetchUpstream(
+          baseUrl,
+          {
+            body: new URLSearchParams({
+              "cache-control": "max-age=0",
+              ACIXSTORE: `${acixStore}`,
+              YS: `${yearSemester.slice(0, 3)}|${yearSemester.slice(3, 5)}`,
+              cond: "a",
+              cou_code: `${department.code}`,
+              auth_num: `${ocrResults}`,
+            }),
+            method: "POST",
+            cf: { cacheTtl: 0 },
+          },
+          { allowHtml: true },
+        );
 
         return response;
       },
@@ -292,9 +309,7 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
         const response = await fetchCourses(department, semester);
         const text = await response
           .arrayBuffer()
-          .then((arrayBuffer) =>
-            new TextDecoder("big5").decode(new Uint8Array(arrayBuffer)),
-          );
+          .then((arrayBuffer) => decodeSchoolText(arrayBuffer));
 
         const doc = parseHTML(text).document;
         const table = Array.from(
@@ -303,12 +318,17 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
           | HTMLTableElement
           | undefined;
 
-        const rows = Array.from(table?.querySelectorAll("tr") ?? []);
+        if (!table) throw new Error("Course table was not found");
+        const rows = Array.from(table.querySelectorAll("tr"));
         const departmentCourses: Course[] = [];
 
         for (let rowIndex = 2; rowIndex < rows.length; rowIndex += 2) {
           const row = rows[rowIndex];
           const cells = row.querySelectorAll("td") as HTMLTableCellElement[];
+
+          if (!rows[rowIndex + 1]) {
+            throw new Error(`Course row ${rowIndex} was incomplete`);
+          }
 
           const course_id = cells[0].textContent?.trim() ?? "";
           if (course_id === "") {
@@ -361,7 +381,7 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
           let reserve = 0;
           const size_limit = cells[6].textContent?.trim() ?? "";
           if (size_limit.includes("新生保留")) {
-            reserve = parseInt(
+            reserve = Number.parseInt(
               size_limit.split("新生保留")[1].replace("人", ""),
             );
           }
@@ -467,16 +487,16 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
           const prerequisites = cells[10].textContent?.trim() ?? "";
 
           const normalizedCourse = {
-            capacity: parseInt(size_limit),
+            capacity: Number.parseInt(size_limit),
             course: course_id.slice(9, 13),
             department: course_id.slice(5, 9).trim(),
             semester: course_id.slice(0, 5),
-            class: parseInt(course_id.slice(13, 15)).toString(),
+            class: Number.parseInt(course_id.slice(13, 15)).toString(),
             name_en: course_name_en,
             name_zh: course_name_zh,
             teacher_en: teacher_en,
             teacher_zh: teacher_zh,
-            credits: parseInt(credit),
+            credits: Number.parseInt(credit),
             reserve: reserve,
             ge_type: course_ge_type,
             ge_target: object,
@@ -497,7 +517,7 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
             prerequisites: prerequisites,
             restrictions: course_restriction,
             raw_id: course_id,
-            enrolled: parseInt(enrollment) ?? 0,
+            enrolled: Number.parseInt(enrollment) ?? 0,
             updated_at: new Date().toISOString(),
           } satisfies Course;
           departmentCourses.push(normalizedCourse);
@@ -576,10 +596,7 @@ const downloadPDF = async (env: Env, url: string, c_key: string) => {
   try {
     const file = await retryWithBackoff(
       async () => {
-        const response = await fetch(url, { cf: { cacheTtl: 0 } });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
+        const response = await fetchUpstream(url, { cf: { cacheTtl: 0 } });
         const arrayBuffer = await response.arrayBuffer();
         return Buffer.from(arrayBuffer);
       },
@@ -608,39 +625,51 @@ const downloadPDF = async (env: Env, url: string, c_key: string) => {
     );
 
     console.log(`Successfully uploaded PDF for ${c_key}`);
+    return true;
   } catch (error) {
     console.error(`Failed to download/upload PDF for ${c_key}:`, error);
+    return false;
   }
 };
 
+export function parseSyllabusMarkup(html: string): {
+  brief: string | null;
+  keywords: string | null;
+  content: string | null;
+  pdfHref: string | null;
+} | null {
+  const doc = parseHTML(html).document;
+  const tables = doc.querySelectorAll("table");
+  const briefCell = tables[4]?.querySelector(".class2");
+  const contentCell = tables[5]?.querySelector(".class2");
+  if (!briefCell || !contentCell) return null;
+  const pdfHref = contentCell.textContent?.includes("觀看上傳之檔案(.pdf)")
+    ? (contentCell.querySelector("a")?.getAttribute("href") ?? null)
+    : null;
+  if (contentCell.textContent?.includes("觀看上傳之檔案(.pdf)") && !pdfHref) {
+    return null;
+  }
+  return {
+    brief: briefCell.textContent,
+    keywords: doc.querySelector("p")?.textContent ?? null,
+    content: pdfHref ? null : contentCell.textContent,
+    pdfHref,
+  };
+}
+
 const parseContent = async (env: Env, html: string, c_key: string) => {
   console.log("parsing " + c_key);
-  const doc = parseHTML(html).document;
-  const brief = doc
-    .querySelectorAll("table")[4]
-    ?.querySelector(".class2")?.textContent;
-  const keywords = doc.querySelector("p")?.textContent;
-  let content = null;
-  if (
-    doc
-      .querySelectorAll("table")[5]
-      ?.querySelector(".class2")
-      ?.textContent?.includes("觀看上傳之檔案(.pdf)")
-  ) {
-    const url =
-      "https://www.ccxp.nthu.edu.tw" +
-      doc
-        .querySelectorAll("table")[5]
-        ?.querySelector(".class2 a")
-        ?.getAttribute("href");
-    downloadPDF(env, url, c_key);
-  } else {
-    content = doc
-      .querySelectorAll("table")[5]
-      ?.querySelector(".class2")?.textContent;
+  const parsed = parseSyllabusMarkup(html);
+  if (!parsed) throw new Error("Syllabus table markup was not found");
+  let content = parsed.content;
+  if (parsed.pdfHref) {
+    const url = "https://www.ccxp.nthu.edu.tw" + parsed.pdfHref;
+    if (!(await downloadPDF(env, url, c_key))) {
+      throw new Error("Syllabus PDF download failed");
+    }
   }
 
-  return { brief, keywords, content };
+  return { brief: parsed.brief, keywords: parsed.keywords, content };
 };
 
 const getAnonACIX = async () => {
@@ -696,12 +725,13 @@ export const scrapeSyllabus = async (
   const fetchSyllabusHTML = async (c_key: string) => {
     return await retryWithBackoff(
       async () => {
-        const response = await fetch(baseURL + encodeURIComponent(c_key));
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
+        const response = await fetchUpstream(
+          baseURL + encodeURIComponent(c_key),
+          undefined,
+          { allowHtml: true },
+        );
         const arrayBuffer = await response.arrayBuffer();
-        return new TextDecoder("big5").decode(new Uint8Array(arrayBuffer));
+        return decodeSchoolText(arrayBuffer);
       },
       3,
       1500,
@@ -771,15 +801,7 @@ export const scrapeSyllabus = async (
           brief,
           keywords: keywords?.split(",") ?? [],
           content,
-          objectID: raw_id,
-          for_class: [
-            ...(course.elective_for || []),
-            ...(course.compulsory_for || []),
-          ],
-          separate_times: course.times.flatMap((s: string) =>
-            s.match(/.{1,2}/g),
-          ),
-          courseLevel: course.course[0] + "000",
+          ...deriveSearchFields(course),
         };
 
         await retryWithBackoff(
@@ -865,15 +887,10 @@ export const syncCoursesToAlgolia = async (env: Env, semester: string) => {
   let successfulChunks = 0;
   for (const chunk of chunked) {
     try {
-      const algoliaChunk = chunk.map(
-        ({ elective_for, compulsory_for, ...course }) => ({
-          ...course,
-          for_class: [...(elective_for || []), ...(compulsory_for || [])],
-          objectID: course.raw_id,
-          separate_times: course.times.flatMap((s) => s.match(/.{1,2}/g)),
-          courseLevel: course.course[0] + "000",
-        }),
-      );
+      const algoliaChunk = chunk.map((course) => ({
+        ...course,
+        ...deriveSearchFields(course),
+      }));
 
       await retryWithBackoff(
         async () => {
@@ -932,12 +949,9 @@ export const exportCoursesToAlgoliaFile = async (
   // Transform data to Algolia format
   const algoliaData = query
     .map((m) => ({ ...m, ...m.course_syllabus }))
-    .map(({ elective_for, compulsory_for, course_syllabus, ...course }) => ({
+    .map(({ course_syllabus, ...course }) => ({
       ...course,
-      for_class: [...(elective_for || []), ...(compulsory_for || [])],
-      objectID: course.raw_id,
-      separate_times: course.times.flatMap((s) => s.match(/.{1,2}/g) || []),
-      courseLevel: course.course[0] + "000",
+      ...deriveSearchFields(course),
     }));
 
   // Create the JSON file content

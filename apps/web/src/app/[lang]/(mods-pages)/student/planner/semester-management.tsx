@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Calendar, Edit, Plus, Save, Trash2, X } from "lucide-react";
-import { Button } from "@courseweb/ui";
-import { Input } from "@courseweb/ui";
-import { Label } from "@courseweb/ui";
 import {
+  Badge,
+  Button,
+  Input,
+  Label,
+  ScrollArea,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Switch,
 } from "@courseweb/ui";
-import { ScrollArea } from "@courseweb/ui";
-import { Badge } from "@courseweb/ui";
-import { Switch } from "@courseweb/ui";
 import {
   getSemesters,
   createSemester,
@@ -30,9 +30,11 @@ import * as z from "zod";
 import { semesterInfo } from "@courseweb/shared";
 import { cn } from "@/lib/utils";
 import useDictionary from "@/dictionaries/useDictionary";
+import { intlLocale } from "@/helpers/contentLanguage";
 import { ResponsiveDialog } from "./components/responsive-dialog";
 import { useConfirm } from "./lib/use-confirm";
 import { useSettings } from "@/hooks/contexts/settings";
+import { activateOnKey } from "@/lib/activate-on-key";
 
 // Static schema kept purely for `z.infer` typing purposes. The actual
 // resolver used by the form is built at runtime (see `useMemo` below) so
@@ -87,18 +89,10 @@ export function SemesterManagement({
     () =>
       zodResolver(
         z.object({
-          id: z
-            .string()
-            .min(1, { message: sm.idRequired ?? "學期ID為必填欄位" }),
-          name: z
-            .string()
-            .min(1, { message: sm.nameRequired ?? "學期名稱為必填欄位" }),
-          year: z
-            .string()
-            .min(1, { message: sm.yearRequired ?? "學年為必填欄位" }),
-          term: z
-            .string()
-            .min(1, { message: sm.termRequired ?? "學期為必填欄位" }),
+          id: z.string().min(1, { message: sm.idRequired }),
+          name: z.string().min(1, { message: sm.nameRequired }),
+          year: z.string().min(1, { message: sm.yearRequired }),
+          term: z.string().min(1, { message: sm.termRequired }),
           status: z
             .enum(["completed", "in-progress", "planned"])
             .default("planned"),
@@ -165,7 +159,7 @@ export function SemesterManagement({
 
         setValue("startDate", startDate);
         setValue("endDate", endDate);
-        setSemesterLookupMessage(sm.lookupFound ?? "✓ 從學期代碼找到學期資料");
+        setSemesterLookupMessage(sm.lookupFound);
       } else {
         setSemesterLookupMessage("");
       }
@@ -181,7 +175,7 @@ export function SemesterManagement({
     };
 
     if (isOpen) {
-      loadSemesters();
+      void loadSemesters();
     }
   }, [isOpen, semesterCol]);
 
@@ -292,9 +286,8 @@ export function SemesterManagement({
     if (!selectedSemester) return;
 
     const ok = await confirm({
-      title: sm.deleteConfirmTitle ?? "刪除學期？",
-      description:
-        sm.deleteConfirmDescription ?? "此操作無法復原，確定要刪除此學期嗎？",
+      title: sm.deleteConfirmTitle,
+      description: sm.deleteConfirmDescription,
       confirmLabel: common.delete,
       cancelLabel: common.cancel,
       destructive: true,
@@ -362,8 +355,8 @@ export function SemesterManagement({
       <ResponsiveDialog
         open={isOpen}
         onOpenChange={onClose}
-        title={sm.title ?? "學期管理"}
-        description={sm.description ?? "管理學期和學年"}
+        title={sm.title}
+        description={sm.description}
         contentClassName="sm:max-w-4xl max-h-[85vh] flex flex-col overflow-hidden"
         footer={
           <Button variant="outline" onClick={onClose}>
@@ -380,10 +373,10 @@ export function SemesterManagement({
             )}
           >
             <div className="p-2 border-b border-border flex justify-between items-center">
-              <h3 className="font-medium">{sm.listTitle ?? "學期列表"}</h3>
+              <h3 className="font-medium">{sm.listTitle}</h3>
               <Button size="sm" onClick={handleNewSemester}>
                 <Plus className="h-4 w-4 mr-2" />
-                {sm.addSemester ?? "新增學期"}
+                {sm.addSemester}
               </Button>
             </div>
 
@@ -392,8 +385,13 @@ export function SemesterManagement({
                 {semesters.map((semester) => (
                   <div
                     key={semester.id}
-                    className={`flex items-center justify-between p-2 rounded-md ${selectedSemester?.id === semester.id ? "bg-neutral-50 dark:bg-neutral-800" : "hover:bg-neutral-50/50 dark:hover:bg-neutral-800/50"} cursor-pointer`}
+                    className={`flex items-center justify-between p-2 rounded-md ${selectedSemester?.id === semester.id ? "bg-muted/50" : "hover:bg-muted/50"} cursor-pointer`}
                     onClick={() => handleSelectSemester(semester)}
+                    onKeyDown={activateOnKey(() =>
+                      handleSelectSemester(semester),
+                    )}
+                    role="button"
+                    tabIndex={0}
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
@@ -403,13 +401,14 @@ export function SemesterManagement({
                     </div>
                     <div className="flex items-center gap-2">
                       <Switch
+                        aria-label={
+                          dict.planner.semesterManagement.activeSwitchLabel
+                        }
                         checked={semester.isActive}
                         onCheckedChange={() => handleToggleActive(semester)}
                       />
-                      <span className="text-xs text-gray-400">
-                        {semester.isActive
-                          ? (sm.active ?? "啟用")
-                          : (sm.inactive ?? "停用")}
+                      <span className="text-xs text-muted-foreground">
+                        {semester.isActive ? sm.active : sm.inactive}
                       </span>
                     </div>
                   </div>
@@ -438,7 +437,7 @@ export function SemesterManagement({
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
                   <h3 className="font-medium flex-1 truncate">
-                    {sm.detailsTitle ?? "學期詳情"}
+                    {sm.detailsTitle}
                   </h3>
                   <div className="flex gap-1">
                     <Button
@@ -447,7 +446,7 @@ export function SemesterManagement({
                       onClick={handleEditMode}
                     >
                       <Edit className="h-4 w-4 mr-2" />
-                      {sm.edit ?? "編輯"}
+                      {sm.edit}
                     </Button>
                     <Button
                       size="sm"
@@ -463,22 +462,22 @@ export function SemesterManagement({
                 <ScrollArea className="flex-1 h-[45vh] md:h-auto">
                   <div className="p-4 space-y-4">
                     <div>
-                      <h4 className="text-sm font-medium text-gray-400">
-                        {sm.nameLabel ?? "學期名稱"}
+                      <h4 className="text-sm font-medium text-muted-foreground">
+                        {sm.nameLabel}
                       </h4>
                       <p className="mt-1">{selectedSemester.name}</p>
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-medium text-gray-400">
-                        {sm.yearLabel ?? "學年"}
+                      <h4 className="text-sm font-medium text-muted-foreground">
+                        {sm.yearLabel}
                       </h4>
                       <p className="mt-1">{selectedSemester.year}</p>
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-medium text-gray-400">
-                        {sm.termLabel ?? "學期"}
+                      <h4 className="text-sm font-medium text-muted-foreground">
+                        {sm.termLabel}
                       </h4>
                       <p className="mt-1">
                         {getSemesterTermLabel(selectedSemester.term)}
@@ -486,8 +485,8 @@ export function SemesterManagement({
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-medium text-gray-400">
-                        {sm.statusLabel ?? "狀態"}
+                      <h4 className="text-sm font-medium text-muted-foreground">
+                        {sm.statusLabel}
                       </h4>
                       <div className="mt-1">
                         {getStatusBadge(selectedSemester.status)}
@@ -495,42 +494,36 @@ export function SemesterManagement({
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-medium text-gray-400">
-                        {sm.activeStatusLabel ?? "啟用狀態"}
+                      <h4 className="text-sm font-medium text-muted-foreground">
+                        {sm.activeStatusLabel}
                       </h4>
                       <p className="mt-1">
-                        {selectedSemester.isActive
-                          ? (sm.active ?? "啟用")
-                          : (sm.inactive ?? "停用")}
+                        {selectedSemester.isActive ? sm.active : sm.inactive}
                       </p>
                     </div>
 
                     {selectedSemester.startDate && (
                       <div>
-                        <h4 className="text-sm font-medium text-gray-400">
-                          {sm.startDateLabel ?? "開始日期"}
+                        <h4 className="text-sm font-medium text-muted-foreground">
+                          {sm.startDateLabel}
                         </h4>
                         <p className="mt-1">
                           {new Date(
                             selectedSemester.startDate,
-                          ).toLocaleDateString(
-                            language === "en" ? "en-US" : "zh-TW",
-                          )}
+                          ).toLocaleDateString(intlLocale(language))}
                         </p>
                       </div>
                     )}
 
                     {selectedSemester.endDate && (
                       <div>
-                        <h4 className="text-sm font-medium text-gray-400">
-                          {sm.endDateLabel ?? "結束日期"}
+                        <h4 className="text-sm font-medium text-muted-foreground">
+                          {sm.endDateLabel}
                         </h4>
                         <p className="mt-1">
                           {new Date(
                             selectedSemester.endDate,
-                          ).toLocaleDateString(
-                            language === "en" ? "en-US" : "zh-TW",
-                          )}
+                          ).toLocaleDateString(intlLocale(language))}
                         </p>
                       </div>
                     )}
@@ -555,9 +548,7 @@ export function SemesterManagement({
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
                   <h3 className="font-medium flex-1 truncate">
-                    {newSemester
-                      ? (sm.newSemesterTitle ?? "新增學期")
-                      : (sm.editSemesterTitle ?? "編輯學期")}
+                    {newSemester ? sm.newSemesterTitle : sm.editSemesterTitle}
                   </h3>
                   <div className="flex gap-1">
                     <Button
@@ -587,18 +578,16 @@ export function SemesterManagement({
                 <ScrollArea className="flex-1 h-[45vh] md:h-auto">
                   <form className="p-4 space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="semester-id">
-                        {sm.idLabel ?? "學期代碼 (民國年份+學期，例如: 11310)"}
-                      </Label>
+                      <Label htmlFor="semester-id">{sm.idLabel}</Label>
                       <Input
                         id="semester-id"
-                        className="bg-neutral-50 border-border dark:bg-neutral-800"
+                        className="bg-muted/50 border-border"
                         disabled
                         readOnly
                         value={watchId ?? ""}
                       />
-                      <p className="text-xs text-gray-400">
-                        {sm.idHelp ?? "學期代碼會依學年與學期自動產生"}
+                      <p className="text-xs text-muted-foreground">
+                        {sm.idHelp}
                       </p>
                       {semesterLookupMessage && (
                         <p className="text-green-500 text-sm flex items-center gap-1">
@@ -615,13 +604,11 @@ export function SemesterManagement({
 
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="semester-year">
-                          {sm.yearLabel ?? "學年 (民國年)"}
-                        </Label>
+                        <Label htmlFor="semester-year">{sm.yearLabel}</Label>
                         <Input
                           id="semester-year"
-                          className="bg-neutral-50 border-border dark:bg-neutral-800"
-                          placeholder={sm.yearPlaceholder ?? "例如: 113"}
+                          className="bg-muted/50 border-border"
+                          placeholder={sm.yearPlaceholder}
                           {...register("year")}
                         />
                         {errors.year && (
@@ -632,24 +619,20 @@ export function SemesterManagement({
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="semester-term">
-                          {sm.termLabel ?? "學期"}
-                        </Label>
+                        <Label htmlFor="semester-term">{sm.termLabel}</Label>
                         <Select
                           defaultValue={watch("term")}
                           onValueChange={(value) => setValue("term", value)}
                         >
                           <SelectTrigger
                             id="semester-term"
-                            className="bg-neutral-50 border-border dark:bg-neutral-800"
+                            className="bg-muted/50 border-border"
                           >
                             <SelectValue
-                              placeholder={
-                                sm.termSelectPlaceholder ?? "選擇學期"
-                              }
+                              placeholder={sm.termSelectPlaceholder}
                             />
                           </SelectTrigger>
-                          <SelectContent className="bg-neutral-50 border-border dark:bg-neutral-800">
+                          <SelectContent className="bg-muted/50 border-border">
                             <SelectItem value="1">
                               {getSemesterTermLabel("1")} (1)
                             </SelectItem>
@@ -670,12 +653,10 @@ export function SemesterManagement({
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="semester-name">
-                        {sm.nameLabel ?? "學期名稱"}
-                      </Label>
+                      <Label htmlFor="semester-name">{sm.nameLabel}</Label>
                       <Input
                         id="semester-name"
-                        className="bg-neutral-50 border-border dark:bg-neutral-800"
+                        className="bg-muted/50 border-border"
                         {...register("name")}
                       />
                       {errors.name && (
@@ -683,16 +664,13 @@ export function SemesterManagement({
                           {errors.name.message}
                         </p>
                       )}
-                      <p className="text-xs text-gray-400">
-                        {sm.nameAutoHint ??
-                          "學期名稱會自動生成，但您可以自行修改"}
+                      <p className="text-xs text-muted-foreground">
+                        {sm.nameAutoHint}
                       </p>
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="semester-status">
-                        {sm.statusLabel ?? "狀態"}
-                      </Label>
+                      <Label htmlFor="semester-status">{sm.statusLabel}</Label>
                       <Select
                         defaultValue={watch("status")}
                         onValueChange={(value) =>
@@ -704,15 +682,13 @@ export function SemesterManagement({
                       >
                         <SelectTrigger
                           id="semester-status"
-                          className="bg-neutral-50 border-border dark:bg-neutral-800"
+                          className="bg-muted/50 border-border"
                         >
                           <SelectValue
-                            placeholder={
-                              sm.statusSelectPlaceholder ?? "選擇狀態"
-                            }
+                            placeholder={sm.statusSelectPlaceholder}
                           />
                         </SelectTrigger>
-                        <SelectContent className="bg-neutral-50 border-border dark:bg-neutral-800">
+                        <SelectContent className="bg-muted/50 border-border">
                           <SelectItem value="completed">
                             {status.completed}
                           </SelectItem>
@@ -734,12 +710,12 @@ export function SemesterManagement({
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label htmlFor="semester-start-date">
-                          {sm.startDateLabel ?? "開始日期"}
+                          {sm.startDateLabel}
                         </Label>
                         <Input
                           id="semester-start-date"
                           type="date"
-                          className="bg-neutral-50 border-border dark:bg-neutral-800"
+                          className="bg-muted/50 border-border"
                           {...register("startDate")}
                         />
                         {errors.startDate && (
@@ -751,12 +727,12 @@ export function SemesterManagement({
 
                       <div className="space-y-2">
                         <Label htmlFor="semester-end-date">
-                          {sm.endDateLabel ?? "結束日期"}
+                          {sm.endDateLabel}
                         </Label>
                         <Input
                           id="semester-end-date"
                           type="date"
-                          className="bg-neutral-50 border-border dark:bg-neutral-800"
+                          className="bg-muted/50 border-border"
                           {...register("endDate")}
                         />
                         {errors.endDate && (
@@ -770,13 +746,16 @@ export function SemesterManagement({
                     <div className="flex items-center gap-2">
                       <Switch
                         id="semester-active"
+                        aria-label={
+                          dict.planner.semesterManagement.activeSwitchLabel
+                        }
                         checked={watch("isActive")}
                         onCheckedChange={(checked) =>
                           setValue("isActive", checked)
                         }
                       />
                       <Label htmlFor="semester-active">
-                        {sm.activeSwitchLabel ?? "啟用此學期"}
+                        {sm.activeSwitchLabel}
                       </Label>
                       {errors.isActive && (
                         <p className="text-red-500 text-sm">
@@ -788,8 +767,8 @@ export function SemesterManagement({
                 </ScrollArea>
               </>
             ) : (
-              <div className="flex items-center justify-center h-full text-gray-400">
-                <p>{sm.selectPrompt ?? "選擇一個學期以查看詳情"}</p>
+              <div className="flex items-center justify-center h-full text-muted-foreground">
+                <p>{sm.selectPrompt}</p>
               </div>
             )}
           </div>

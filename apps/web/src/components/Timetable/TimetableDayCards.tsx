@@ -10,6 +10,8 @@ import useUserTimetable, {
   TIMETABLE_FONT_SIZE_CLASSES,
 } from "@/hooks/contexts/useUserTimetable";
 import { getLocale } from "@/helpers/dateLocale";
+import { contentLanguage } from "@/helpers/contentLanguage";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 import { getTimetableDataTimeRange } from "@/helpers/timetable";
 
 interface TimetableDayCardsProps {
@@ -22,6 +24,7 @@ const TimetableDayCards: FC<TimetableDayCardsProps> = ({
   className,
 }) => {
   const { language } = useSettings();
+  const localizeData = useLocalizedZhData();
   const { preferences } = useUserTimetable();
   const fontSizeClass =
     TIMETABLE_FONT_SIZE_CLASSES[preferences.fontSize ?? "sm"];
@@ -62,7 +65,7 @@ const TimetableDayCards: FC<TimetableDayCardsProps> = ({
               key={day}
               className="flex flex-col gap-2 rounded-xl border border-border p-3 min-h-[120px] bg-card"
             >
-              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide pb-1 border-b border-border">
+              <div className="text-xs font-bold text-muted-foreground tracking-wide pb-1 border-b border-border">
                 {dayLabel}
               </div>
 
@@ -83,8 +86,8 @@ const TimetableDayCards: FC<TimetableDayCardsProps> = ({
                       "";
                     const name =
                       slot.customItem?.title ??
-                      (language === "zh"
-                        ? slot.course.name_zh
+                      (contentLanguage(language) === "zh"
+                        ? localizeData(slot.course.name_zh)
                         : slot.course.name_en || slot.course.name_zh);
                     return (
                       <div
@@ -109,7 +112,7 @@ const TimetableDayCards: FC<TimetableDayCardsProps> = ({
                           <span
                             className={cn(
                               fontSizeClass,
-                              "font-semibold leading-tight truncate",
+                              "font-medium leading-tight truncate",
                             )}
                           >
                             {slot.customItem && (

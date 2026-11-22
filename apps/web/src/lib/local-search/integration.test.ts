@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { SearchClient as AlgoliaSearchClient } from "algoliasearch/lite";
 import {
   createSearchChunkApp,
   type SearchManifestRpcRow,
@@ -216,15 +215,31 @@ describe("local search against the real in-process search-chunk API", () => {
     expect(cache.textEntries()).toHaveLength(1);
   });
 
+  test("searches Traditional records through a normalized Simplified index", async () => {
+    const normalize = (value: string) =>
+      value.replaceAll("環境", "环境").replaceAll("微生物學", "微生物学");
+    const engine = new LocalSearchEngine({
+      ...engineOptions(appFetch),
+      queryTransform: normalize,
+      searchTextTransform: normalize,
+    });
+
+    const result = await engine.search(
+      "11510",
+      request({ query: "环境微生物学" }),
+    );
+
+    expect(result.hits[0]?.objectID).toBe("11510AES 450100");
+  });
+
   test("fills hits InstantSearch already copied when the text tier lands", async () => {
+    const engine = createEngine();
+    await engine.search("11510", request());
     const resilient = createResilientSearchClient({
-      remoteClient: {
-        search: async () => {
-          throw new Error("remote must not be called");
-        },
-        searchForFacetValues: async () => [],
-      } as unknown as AlgoliaSearchClient,
-      localSearch: engineOptions(appFetch),
+      fallbackFetch: async () => {
+        throw new Error("API fallback must not be called");
+      },
+      localSearch: { ...engineOptions(appFetch), engine },
     });
     let notified = 0;
     resilient.subscribe(() => {
@@ -399,7 +414,7 @@ describe("local search against the real in-process search-chunk API", () => {
     expect(result.nbPages).toBe(0);
   });
 
-  test("memoizes a failed real chunk load and lets the resilient client fall through", async () => {
+  test("retries a failed real chunk load and lets the resilient client fall through", async () => {
     let courseLoadCalls = 0;
     const failingApp = new Hono().route(
       "/search/chunk",
@@ -426,17 +441,18 @@ describe("local search against the real in-process search-chunk API", () => {
     for (const query of ["", "E", "Env"]) {
       await expect(local.trySearch([request({ query })])).rejects.toThrow();
     }
-    expect(courseLoadCalls).toBe(1);
+    expect(courseLoadCalls).toBe(4);
     expect(local.getStatus()).toBe("error");
 
-    let remoteCalls = 0;
-    const remoteClient = {
-      search: async () => {
-        remoteCalls += 1;
-        return {
-          results: [
-            {
-              hits: [{ objectID: "remote" }],
+    let fallbackCalls = 0;
+    const resilient = createResilientSearchClient({
+      fallbackFetch: async () => {
+        fallbackCalls += 1;
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              hits: [{ objectID: "fallback" }],
               nbHits: 1,
               page: 0,
               nbPages: 1,
@@ -446,22 +462,22 @@ describe("local search against the real in-process search-chunk API", () => {
               query: "E",
               params: "",
             },
-          ],
-        };
+          }),
+          { status: 200 },
+        );
       },
-      searchForFacetValues: async () => [],
-    } as unknown as AlgoliaSearchClient;
-    const resilient = createResilientSearchClient({
-      remoteClient,
       localSearch: engineOptions(failedFetch),
     });
-    const remoteResult = (await resilient.search([
+    const fallbackResult = (await resilient.search([
       request({ query: "E" }),
     ] as never)) as {
       results: Array<{ hits: Array<{ objectID: string }> }>;
     };
-    expect(remoteCalls).toBe(1);
-    expect(remoteResult.results[0]?.hits[0]?.objectID).toBe("remote");
-    expect(courseLoadCalls).toBe(2);
+    expect(fallbackCalls).toBe(1);
+    expect(fallbackResult.results[0]?.hits[0]?.objectID).toBe("fallback");
+    for (let attempt = 0; attempt < 20 && courseLoadCalls === 4; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect(courseLoadCalls).toBe(5);
   });
 });
