@@ -29,6 +29,7 @@ import {
 } from "../storage/userStore";
 import { getFirebaseAdminFromProcessEnv } from "../config/firebase_admin";
 import type { PushLanguage } from "../api/push";
+import { tableSql } from "../db/table";
 
 const NOTIFIER_INTERVAL_MS = 10 * 60 * 1000;
 const COURSE_CHANGE_BATCH_SIZE = 1000;
@@ -282,10 +283,7 @@ const runWithConcurrency = async <T>(
     }
   };
   await Promise.all(
-    Array.from(
-      { length: Math.min(limit, values.length) },
-      () => runWorker(),
-    ),
+    Array.from({ length: Math.min(limit, values.length) }, () => runWorker()),
   );
   return next >= values.length;
 };
@@ -472,7 +470,7 @@ export const createPushNotifier = (dependencies: NotifierDependencies = {}) => {
     const holder = crypto.randomUUID();
     try {
       const result = await db.$queryRaw<{ id: number }[]>(Prisma.sql`
-        UPDATE "push_notifier_lease"
+        UPDATE ${tableSql("push_notifier_lease")}
         SET "locked_until" = now() + interval '9 minutes', "holder" = ${holder}
         WHERE "id" = 1 AND "locked_until" < now()
         RETURNING "id"
@@ -482,11 +480,15 @@ export const createPushNotifier = (dependencies: NotifierDependencies = {}) => {
         await runUnlocked(now().getTime() + LEASE_DURATION_MS);
         return true;
       } finally {
-        await db.$queryRaw(Prisma.sql`
-          UPDATE "push_notifier_lease"
-          SET "locked_until" = now()
-          WHERE "id" = 1 AND "holder" = ${holder}
-        `);
+        try {
+          await db.$queryRaw(Prisma.sql`
+            UPDATE ${tableSql("push_notifier_lease")}
+            SET "locked_until" = now()
+            WHERE "id" = 1 AND "holder" = ${holder}
+          `);
+        } catch (error) {
+          console.error("Failed to release push notifier lease", error);
+        }
       }
     } finally {
       running = false;
@@ -498,7 +500,12 @@ export const createPushNotifier = (dependencies: NotifierDependencies = {}) => {
 
 export const startPushNotifier = (dependencies: NotifierDependencies = {}) => {
   const notifier = createPushNotifier(dependencies);
-  const timer = setInterval(() => void notifier.run(), NOTIFIER_INTERVAL_MS);
-  void notifier.run();
+  const runAndLogFailure = () => {
+    void notifier.run().catch((error) => {
+      console.error("Push notifier run failed", error);
+    });
+  };
+  const timer = setInterval(runAndLogFailure, NOTIFIER_INTERVAL_MS);
+  runAndLogFailure();
   return { stop: () => clearInterval(timer), run: notifier.run };
 };

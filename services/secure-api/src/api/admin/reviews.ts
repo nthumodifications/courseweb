@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import prisma from "../../client";
+import { tableSql } from "../../db/table";
 import { recordAdminAction } from "../../utils/adminAudit";
 import { sortReviewsNewestFirst, toPublicReview } from "../reviews";
 import type { AdminEnv } from "./env";
@@ -108,7 +109,7 @@ const app = new Hono<AdminEnv>()
       const review = await prisma.$transaction(async (tx) => {
         const locked = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT "id"
-          FROM "CourseReview"
+          FROM ${tableSql("CourseReview")}
           WHERE "id" = ${id}
           FOR UPDATE
         `;
