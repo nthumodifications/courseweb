@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import {
   ccxpListingHasCourses,
   fetchOcrResult,
+  isSyllabusPdfAvailable,
+  parseSyllabusMarkup,
   shouldSkipUpcomingSemesterScrape,
   syncCourseRows,
 } from "./scrapers";
@@ -179,6 +181,38 @@ test("upcoming semester probe treats an unknown listing as inconclusive", () => 
   expect(ccxpListingHasCourses("<html><body>error</body></html>")).toBe(
     undefined,
   );
+});
+
+test("does not treat a missing CCXP syllabus content cell as a PDF", () => {
+  const markup = Array.from({ length: 5 }, () => "<table></table>").join("");
+  const syllabus = parseSyllabusMarkup(markup);
+
+  expect(syllabus).toEqual({
+    brief: null,
+    keywords: null,
+    content: null,
+    pdfHref: null,
+  });
+  expect(isSyllabusPdfAvailable(syllabus.pdfHref, false)).toBe(false);
+});
+
+test("marks a syllabus PDF available only after its upload succeeds", () => {
+  expect(isSyllabusPdfAvailable("/file.pdf", false)).toBe(false);
+  expect(isSyllabusPdfAvailable("/file.pdf", true)).toBe(true);
+  expect(isSyllabusPdfAvailable(null, true)).toBe(false);
+});
+
+test("extracts an upstream PDF link from the syllabus content cell", () => {
+  const marker = "觀看上傳之檔案(.pdf)";
+  const markup = [
+    ...Array.from({ length: 5 }, () => "<table></table>"),
+    `<table><td class="class2">${marker}<a href="/syllabus.pdf">PDF</a></td></table>`,
+  ].join("");
+
+  expect(parseSyllabusMarkup(markup)).toMatchObject({
+    content: null,
+    pdfHref: "/syllabus.pdf",
+  });
 });
 
 test("skips only when a valid listing confirms that the term is empty", () => {

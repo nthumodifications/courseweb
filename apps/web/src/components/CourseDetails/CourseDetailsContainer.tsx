@@ -71,6 +71,7 @@ import { normaliseInstructorName } from "@/lib/instructors";
 import { parseCourseAudienceTags } from "@courseweb/shared";
 import CourseAudienceTags from "./CourseAudienceTags";
 import ShortNameContributeForm from "./ShortNameContributeForm";
+import { buildSyllabusPdfUrl } from "./syllabusPdfUrl";
 
 const PDFViewerDynamic = lazyWithRetry(
   () => import("@/components/CourseDetails/PDFViewer"),
@@ -183,7 +184,10 @@ const renderSyllabusDescription = (
       <DownloadSyllabus courseId={courseId} />
       <Suspense fallback={null}>
         <PDFViewerDynamic
-          file={`${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/syllabus/${encodeURIComponent(courseId)}.pdf`}
+          file={buildSyllabusPdfUrl(
+            import.meta.env.VITE_SUPABASE_URL,
+            courseId,
+          )}
         />
       </Suspense>
     </div>
