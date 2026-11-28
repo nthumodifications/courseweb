@@ -53,7 +53,7 @@ const SportsVenuesWidget: FC<SportsVenuesWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="flex flex-col gap-3 px-4 py-2">
+      <div className="flex flex-col gap-3 px-3 py-2">
         <Select value={selectedVenueId} onValueChange={setVenueId}>
           <SelectTrigger
             className="h-7 w-full text-xs"

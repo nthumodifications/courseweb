@@ -188,10 +188,10 @@ const WidgetGrid: FC = () => {
         items={activeWidgets.map((w) => w.id)}
         strategy={rectSortingStrategy}
       >
-        <div className={cn("gap-6 px-4 pt-2", colClass)}>
+        <div className={cn("gap-4 px-4 pt-4", colClass)}>
           {activeWidgets.length > 0 ? (
             activeWidgets.map((widget) => (
-              <div className="mb-3 break-inside-avoid" key={widget.id}>
+              <div className="mb-4 break-inside-avoid" key={widget.id}>
                 <SortableWidget widget={widget} onRemove={handleRemove} />
               </div>
             ))

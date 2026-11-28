@@ -145,7 +145,7 @@ const LaundryWidget: FC<LaundryWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="flex flex-col gap-3 px-4 py-2">
+      <div className="flex flex-col gap-3 px-3 py-2">
         <Select
           value={dorm}
           onValueChange={(value) =>

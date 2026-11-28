@@ -38,7 +38,7 @@ const CourseSelectionWidget: FC<CourseSelectionWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="flex flex-col gap-3 px-4 py-2">
+      <div className="flex flex-col gap-3 px-3 py-2">
         {error ? (
           <div className="text-sm text-muted-foreground">
             {dict.common.load_error}

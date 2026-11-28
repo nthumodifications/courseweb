@@ -58,7 +58,7 @@ export const NextUpLine: FC<{
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2",
+        "flex min-w-0 items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2",
         className,
       )}
     >
@@ -168,13 +168,13 @@ const CountdownWidget: FC<CountdownWidgetProps> = ({
       isDragging={isDragging}
     >
       <div className="flex flex-col gap-3 py-2">
-        <NextUpLine event={nextEvent} />
+        <NextUpLine event={nextEvent} className="mx-2" />
         {!countdownInfo ? (
-          <div className="px-4 text-sm text-muted-foreground">
+          <div className="px-3 text-sm text-muted-foreground">
             {dict.today.countdown.no_data}
           </div>
         ) : (
-          <div className="px-4 text-sm text-muted-foreground">
+          <div className="px-3 text-sm text-muted-foreground">
             {countdownInfo.type !== "past" &&
               (() => {
                 const [before, after] = countdownInfo.label.includes("{days}")

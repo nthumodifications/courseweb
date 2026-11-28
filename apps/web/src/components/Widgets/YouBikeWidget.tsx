@@ -62,7 +62,7 @@ const YouBikeWidget: FC<YouBikeWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="flex flex-col gap-3 px-4 py-2">
+      <div className="flex flex-col gap-3 px-3 py-2">
         {availableToAdd.length > 0 && (
           <Select
             value={stationToAdd}

@@ -50,7 +50,7 @@ const ScheduleWidget: FC<ScheduleWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="px-4 py-2">
+      <div className="px-3 py-2">
         {todayCourses.length === 0 ? (
           <div className="py-2 text-sm text-muted-foreground">
             {dict.today.noclass}

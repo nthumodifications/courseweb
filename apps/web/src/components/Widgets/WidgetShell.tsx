@@ -86,23 +86,22 @@ export const WidgetShell: FC<WidgetShellProps> = ({
   return (
     <div
       className={cn(
-        "flex flex-col border-t border-border pt-2",
-        isDragging &&
-          "relative rounded-md shadow-sm ring-2 ring-primary/30 opacity-80",
+        "group flex flex-col rounded-xl bg-muted/70 px-1 pb-1",
+        isDragging && "relative ring-2 ring-primary/30 opacity-80",
         className,
       )}
     >
       {/* Widget header */}
-      <div className="flex items-center justify-between px-4 py-2.5">
+      <div className="flex items-center justify-between px-3 pb-1.5 pt-2">
         <h3 className="text-xs font-medium text-muted-foreground tracking-wide">
           {title}
         </h3>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
           {dragHandleProps && (
             <button
               {...(dragHandleProps as Record<string, unknown> &
                 React.HTMLAttributes<HTMLButtonElement>)}
-              className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground transition-colors touch-none"
+              className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground transition-colors touch-none [@media(hover:none)]:hidden"
               aria-label={dict.common.drag_to_reorder}
             >
               <GripVertical className="h-3.5 w-3.5" />
@@ -116,7 +115,7 @@ export const WidgetShell: FC<WidgetShellProps> = ({
           {onRemove && (
             <button
               onClick={onRemove}
-              className="text-muted-foreground hover:text-destructive transition-colors"
+              className="text-muted-foreground hover:text-destructive transition-colors [@media(hover:none)]:hidden"
               aria-label={dict.common.remove_widget}
             >
               <X className="h-4 w-4" />
@@ -125,7 +124,9 @@ export const WidgetShell: FC<WidgetShellProps> = ({
         </div>
       </div>
       {/* Widget body */}
-      <div className="flex-1 pb-2">{children}</div>
+      <div className="flex-1 overflow-hidden rounded-lg bg-background py-2">
+        {children}
+      </div>
     </div>
   );
 };

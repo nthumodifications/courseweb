@@ -53,7 +53,7 @@ const WeatherWidget: FC<WeatherWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="px-4 py-2">
+      <div className="px-3 py-2">
         {isLoading ? (
           <div className="flex justify-center py-4">
             <div className="h-8 w-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />

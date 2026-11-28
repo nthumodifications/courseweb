@@ -89,7 +89,7 @@ const ShopsWidget: FC<ShopsWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="flex flex-col gap-3 px-4 py-2">
+      <div className="flex flex-col gap-3 px-3 py-2">
         <Select value={area} onValueChange={setStoredArea}>
           <SelectTrigger
             className="h-7 w-full text-xs"

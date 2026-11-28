@@ -142,7 +142,7 @@ const WidgetErrorFallback: FC<
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="flex flex-col gap-3 px-4 py-2">
+      <div className="flex flex-col gap-3 px-3 py-2">
         <div className="py-2 text-sm text-muted-foreground">
           {dict.common.load_error}
         </div>

@@ -309,7 +309,7 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
   };
 
   return (
-    <div className="min-w-0 px-4">
+    <div className="min-w-0 px-3">
       {isCoursesEmpty && <NoClassPickedReminder />}
       <div className="flex min-w-0 flex-col divide-y divide-border">
         {dayGroups.map(renderDayGroup)}

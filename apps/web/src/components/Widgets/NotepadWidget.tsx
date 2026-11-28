@@ -50,7 +50,7 @@ const NotepadWidget: FC<NotepadWidgetProps> = ({
           dict.settings.calendar.widget_dashboard.widget_options.notepad
             .placeholder
         }
-        className="w-full min-h-[4.5rem] max-h-48 px-4 py-2 text-sm bg-transparent resize-none overflow-y-hidden outline-none placeholder:text-muted-foreground/50 font-mono"
+        className="w-full min-h-[4.5rem] max-h-48 px-3 py-2 text-sm bg-transparent resize-none overflow-y-hidden outline-none placeholder:text-muted-foreground/50 font-mono"
         spellCheck={false}
       />
     </WidgetShell>
