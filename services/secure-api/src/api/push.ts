@@ -17,6 +17,7 @@ import {
 import { buildTestNotification } from "../push/text";
 import { base64urlToBytes } from "../push/base64url";
 import { isAllowedPushEndpoint } from "../push/endpoint";
+import { tableSql } from "../db/table";
 import {
   MAX_REQUEST_BODY_BYTES,
   payloadTooLarge,
@@ -241,11 +242,11 @@ export const createPushApp = (dependencies: PushDependencies = {}) => {
           },
         });
         await db.$executeRaw(Prisma.sql`
-          DELETE FROM "push_subscriptions"
+          DELETE FROM ${tableSql("push_subscriptions")}
           WHERE "userId" = ${c.var.user.userId}
             AND "id" NOT IN (
               SELECT "id"
-              FROM "push_subscriptions"
+              FROM ${tableSql("push_subscriptions")}
               WHERE "userId" = ${c.var.user.userId}
               ORDER BY "lastSeenAt" DESC
               LIMIT 10
@@ -298,7 +299,7 @@ export const createPushApp = (dependencies: PushDependencies = {}) => {
         const current = new Date(now());
         const cutoff = new Date(current.getTime() - 10 * 60 * 1000);
         const claimed = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
-          UPDATE "push_subscriptions"
+          UPDATE ${tableSql("push_subscriptions")}
           SET
             "testCount" = CASE
               WHEN "testWindowStartedAt" IS NULL OR "testWindowStartedAt" < ${cutoff}
