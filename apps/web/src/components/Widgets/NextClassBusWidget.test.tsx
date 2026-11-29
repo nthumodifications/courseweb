@@ -1,7 +1,7 @@
 import { createElement, type FC } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, mock, test } from "bun:test";
+import { afterAll, describe, expect, mock, test } from "bun:test";
 import en from "@/dictionaries/en.json";
 import type { UpcomingEvent } from "@/hooks/useUpcomingEvents";
 import type { BusListingItemProps } from "@/features/bus/BusListingItem";
@@ -39,6 +39,17 @@ const fixtureEvents = [firstClass, nextClass].map(
   }),
 );
 
+// bun shares mocked modules across test files, so keep the real ones to put
+// back afterwards (CampusBusSuggestion.test needs the real clock and item).
+// Copy the exports: bun rewrites a loaded namespace in place when mocked.
+const actualDictionary = { ...(await import("@/dictionaries/useDictionary")) };
+const actualSettings = { ...(await import("@/hooks/contexts/settings")) };
+const actualTime = { ...(await import("@/hooks/useTime")) };
+const actualUpcomingEvents = { ...(await import("@/hooks/useUpcomingEvents")) };
+const actualBusListingItem = {
+  ...(await import("@/features/bus/BusListingItem")),
+};
+
 mock.module("@/dictionaries/useDictionary", () => ({
   default: () => en,
 }));
@@ -60,7 +71,19 @@ mock.module("@/features/bus/BusListingItem", () => ({
     )) as FC<BusListingItemProps>,
 }));
 
-const { default: NextClassBusWidget } = await import("./NextClassBusWidget");
+// WidgetGrid.test stubs ./NextClassBusWidget; a query string gives this file
+// its own instance of the real widget.
+const { default: NextClassBusWidget } = await import(
+  "./NextClassBusWidget?next-class-bus-test"
+);
+
+afterAll(() => {
+  mock.module("@/dictionaries/useDictionary", () => actualDictionary);
+  mock.module("@/hooks/contexts/settings", () => actualSettings);
+  mock.module("@/hooks/useTime", () => actualTime);
+  mock.module("@/hooks/useUpcomingEvents", () => actualUpcomingEvents);
+  mock.module("@/features/bus/BusListingItem", () => actualBusListingItem);
+});
 
 describe("NextClassBusWidget", () => {
   test("renders a timetable-based bus suggestion from the shared fixtures", () => {
