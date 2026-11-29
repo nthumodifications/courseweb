@@ -27,6 +27,10 @@ import {
   mergeCourseStorage,
   mergeStringArray,
   reconcileSyncedData,
+  toSyncedItems,
+  type ItemSyncKey,
+  type SyncedItemChange,
+  type SyncedItemOperation,
 } from "./syncedStorage";
 
 process.env.VITE_NTHUMODS_AUTH_URL ??= "https://auth.example.test";
@@ -36,17 +40,99 @@ const get = mock(
     new Response(JSON.stringify({ error: "key unavailable" }), { status: 400 }),
 );
 const post = mock(async () => new Response(null, { status: 200 }));
-const pullCourseItems = mock(
-  async () =>
-    new Response(JSON.stringify({ rev: 1, items: [], hasMore: false }), {
-      status: 200,
-    }),
+type FakeItemState = { rev: number; items: Map<string, SyncedItemChange> };
+const fakeItemServer = (() => {
+  const states = new Map<string, FakeItemState>();
+  const stateFor = (key: string) => {
+    let state = states.get(key);
+    if (!state) {
+      state = { rev: 0, items: new Map() };
+      states.set(key, state);
+    }
+    return state;
+  };
+  const response = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status });
+
+  return {
+    reset: () => states.clear(),
+    seed: (
+      key: ItemSyncKey,
+      itemId: string,
+      value: unknown,
+      position: number | null,
+      deletedAt: number | null = null,
+    ) => {
+      const state = stateFor(key);
+      state.rev += 1;
+      state.items.set(itemId, {
+        itemId,
+        value,
+        position,
+        rev: state.rev,
+        deletedAt,
+      });
+      return state.rev;
+    },
+    seedValue: (key: ItemSyncKey, value: unknown) => {
+      let lastRev = 0;
+      for (const item of toSyncedItems(key, value)) {
+        lastRev = fakeItemServer.seed(
+          key,
+          item.itemId,
+          item.value,
+          item.position,
+        );
+      }
+      return lastRev;
+    },
+    pull: async (input: unknown) => {
+      const request = input as {
+        param: { key: ItemSyncKey };
+        query: { sinceRev: string };
+      };
+      const state = stateFor(request.param.key);
+      const sinceRev = Number(request.query.sinceRev);
+      return response({
+        rev: state.rev,
+        items: [...state.items.values()].filter((item) => item.rev > sinceRev),
+        hasMore: false,
+      });
+    },
+    push: async (input: unknown) => {
+      const request = input as {
+        param: { key: ItemSyncKey };
+        json: { baseRev: number; operations: SyncedItemOperation[] };
+      };
+      const state = stateFor(request.param.key);
+      for (const operation of request.json.operations) {
+        const current = state.items.get(operation.itemId);
+        if (current && current.rev > request.json.baseRev) continue;
+        state.rev += 1;
+        state.items.set(operation.itemId, {
+          itemId: operation.itemId,
+          value:
+            operation.type === "put"
+              ? operation.value
+              : (current?.value ?? null),
+          position:
+            operation.type === "put"
+              ? operation.position
+              : (current?.position ?? null),
+          rev: state.rev,
+          deletedAt: operation.type === "delete" ? Date.now() : null,
+        });
+      }
+      return response({ rev: state.rev, items: [], hasMore: false });
+    },
+    changes: (key: ItemSyncKey) => [...stateFor(key).items.values()],
+  };
+})();
+const pullCourseItems = mock(async (input: unknown) =>
+  fakeItemServer.pull(input),
 );
-const pushCourseItems = mock(
-  async (..._args: unknown[]) =>
-    new Response(JSON.stringify({ rev: 1, items: [], hasMore: false }), {
-      status: 200,
-    }),
+const pushCourseItems = mock(async (input: unknown) =>
+  fakeItemServer.push(input),
 );
 const courseItemId = (semester: string, courseId: string) =>
   JSON.stringify([semester, courseId]);
@@ -75,6 +161,23 @@ const authState: {
 const actualOidcContext = await import("react-oidc-context");
 const actualAuth = await import("@/config/auth");
 const actualUsehooksTs = await import("usehooks-ts");
+const protocolModes = [
+  { label: "blob protocol", itemSync: false },
+  { label: "item protocol", itemSync: true },
+] as const;
+const configuredItemSync = process.env.VITE_KV_COURSES_ITEMS_SYNC === "true";
+let itemSyncEnabled = configuredItemSync;
+const testInBothProtocols = (
+  name: string,
+  run: (itemProtocol: boolean) => Promise<void>,
+) => {
+  for (const protocol of protocolModes) {
+    test(`${name} (${protocol.label})`, async () => {
+      itemSyncEnabled = protocol.itemSync;
+      await run(protocol.itemSync);
+    });
+  }
+};
 
 const restoreGlobals = captureGlobalState([
   "window",
@@ -227,6 +330,9 @@ mock.module("@/config/auth", () => ({
     },
   },
 }));
+mock.module("./syncedStorageFeatureFlags", () => ({
+  isSyncedStorageItemSyncEnabled: () => itemSyncEnabled,
+}));
 
 const readLocalValue = <T,>(
   key: string,
@@ -258,6 +364,12 @@ const useTestLocalStorage = <T,>(
   const read = () =>
     readLocalValue(key, () => initialValueRef.current, options?.deserializer);
   const [value, setValue] = useState(read);
+  const keyRef = useRef(key);
+  useEffect(() => {
+    if (keyRef.current === key) return;
+    keyRef.current = key;
+    setValue(read());
+  }, [key]);
   const update = useCallback(
     (next: T | ((previous: T) => T)) => {
       const nextValue = nextStorageValue(next, read);
@@ -289,6 +401,8 @@ describe("useSyncedStorage remote read states", () => {
     activeDom?.window.close();
     activeDom = undefined;
     restoreGlobals();
+    itemSyncEnabled = configuredItemSync;
+    fakeItemServer.reset();
     get.mockReset();
     post.mockReset();
     pullCourseItems.mockReset();
@@ -300,17 +414,11 @@ describe("useSyncedStorage remote read states", () => {
         }),
     );
     post.mockImplementation(async () => new Response(null, { status: 200 }));
-    pullCourseItems.mockImplementation(
-      async () =>
-        new Response(JSON.stringify({ rev: 1, items: [], hasMore: false }), {
-          status: 200,
-        }),
+    pushCourseItems.mockImplementation(async (input: unknown) =>
+      fakeItemServer.push(input),
     );
-    pushCourseItems.mockImplementation(
-      async () =>
-        new Response(JSON.stringify({ rev: 1, items: [], hasMore: false }), {
-          status: 200,
-        }),
+    pullCourseItems.mockImplementation(async (input: unknown) =>
+      fakeItemServer.pull(input),
     );
   });
 
@@ -345,6 +453,7 @@ describe("useSyncedStorage remote read states", () => {
 
   if (process.env.VITE_KV_COURSES_ITEMS_SYNC === "true") {
     test("first item sync pulls the server first and pushes only genuinely new local items", async () => {
+      itemSyncEnabled = true;
       setupSignedInStorage("courses", {
         value: {
           "11410": ["SERVER-B", "LOCAL-NEW", "DELETED-REMOTE", "SERVER-A"],
@@ -434,6 +543,7 @@ describe("useSyncedStorage remote read states", () => {
     });
 
     test("pushes local course edits as item operations and stores the server revision", async () => {
+      itemSyncEnabled = true;
       const storageKey = setupSignedInStorage("courses", {
         value: { "11410": ["LOCAL-COURSE"] },
         lastModified: 100,
@@ -499,6 +609,7 @@ describe("useSyncedStorage remote read states", () => {
     });
 
     test("first favourites sync pulls first and pushes only additions", async () => {
+      itemSyncEnabled = true;
       setupSignedInStorage("course_favourites", {
         value: ["DELETED", "LOCAL-NEW", "REMOTE"],
         lastModified: 100,
@@ -618,6 +729,7 @@ describe("useSyncedStorage remote read states", () => {
     });
 
     test("first custom timetable sync pulls first and pushes only missing IDs", async () => {
+      itemSyncEnabled = true;
       const serverItem = {
         id: "server",
         title: "Server version",
@@ -792,7 +904,19 @@ describe("useSyncedStorage remote read states", () => {
     await cleanupSyncedStorage(rendered);
   });
 
-  const legacyUpgradeFixtures = [
+  type LegacyRecord<T> = T | { value: T; lastModified: number };
+  const unwrapLegacyRecord = <T,>(record: LegacyRecord<T>): T =>
+    typeof record === "object" && record !== null && "value" in record
+      ? record.value
+      : record;
+  const legacyUpgradeFixtures: {
+    label: string;
+    records: {
+      courses: LegacyRecord<Record<string, string[]>>;
+      course_favourites: LegacyRecord<string[]>;
+      course_color_map: LegacyRecord<Record<string, string>>;
+    };
+  }[] = [
     {
       label: "raw values",
       records: {
@@ -818,67 +942,69 @@ describe("useSyncedStorage remote read states", () => {
         },
       },
     },
-  ] as const;
+  ];
 
-  test.each(legacyUpgradeFixtures)(
-    "upgrades all pre-September $label records to anonymous scoped keys",
-    async ({ records }) => {
-      setupDom();
-      authState.isAuthenticated = false;
-      authState.user = undefined;
-
-      const expected = {
-        courses: records.courses.value ?? records.courses,
-        course_favourites:
-          records.course_favourites.value ?? records.course_favourites,
-        course_color_map:
-          records.course_color_map.value ?? records.course_color_map,
-      };
-      for (const key of [
-        "courses",
-        "course_favourites",
-        "course_color_map",
-      ] as const) {
-        const legacyValue = records[key];
-        window.localStorage.setItem(key, JSON.stringify(legacyValue));
-
-        const rendered = await renderSyncedStorage(() =>
-          useSyncedStorage(key, {}),
-        );
-        await waitForResult(
-          rendered.getResult,
-          (result) =>
-            JSON.stringify(result?.[0]) === JSON.stringify(expected[key]),
-        );
-
-        expect(rendered.getResult()?.[0]).toEqual(expected[key]);
-        expect(window.localStorage.getItem(key)).toBe(
-          JSON.stringify(legacyValue),
-        );
-        expect(
-          JSON.parse(window.localStorage.getItem(getSyncedStorageKey(key))!),
-        ).toMatchObject({ value: expected[key] });
-
-        authState.isAuthenticated = true;
-        authState.user = user;
-        await rendered.rerender();
-        expect(
-          window.localStorage.getItem(
-            getSyncedStorageKey(key, user.profile.sub),
-          ),
-        ).toBeNull();
-        expect(
-          window.localStorage.getItem(getSyncedStorageKey(key)),
-        ).not.toBeNull();
-
-        await cleanupSyncedStorage(rendered);
-        window.localStorage.removeItem(key);
-        window.localStorage.removeItem(getSyncedStorageKey(key));
+  for (const protocol of protocolModes) {
+    test.each(legacyUpgradeFixtures)(
+      `upgrades all pre-September $label records to anonymous scoped keys (${protocol.label})`,
+      async ({ records }) => {
+        itemSyncEnabled = protocol.itemSync;
+        setupDom();
         authState.isAuthenticated = false;
         authState.user = undefined;
-      }
-    },
-  );
+
+        const expected = {
+          courses: unwrapLegacyRecord(records.courses),
+          course_favourites: unwrapLegacyRecord(records.course_favourites),
+          course_color_map: unwrapLegacyRecord(records.course_color_map),
+        };
+        for (const key of [
+          "courses",
+          "course_favourites",
+          "course_color_map",
+        ] as const) {
+          const legacyValue = records[key];
+          window.localStorage.setItem(key, JSON.stringify(legacyValue));
+
+          const defaultValue = key === "course_favourites" ? [] : {};
+          const rendered = await renderSyncedStorage(() =>
+            useSyncedStorage(key, defaultValue),
+          );
+          await waitForResult(
+            rendered.getResult,
+            (result) =>
+              JSON.stringify(result?.[0]) === JSON.stringify(expected[key]),
+          );
+
+          expect(rendered.getResult()?.[0]).toEqual(expected[key]);
+          expect(window.localStorage.getItem(key)).toBe(
+            JSON.stringify(legacyValue),
+          );
+          expect(
+            JSON.parse(window.localStorage.getItem(getSyncedStorageKey(key))!),
+          ).toMatchObject({ value: expected[key] });
+
+          authState.isAuthenticated = true;
+          authState.user = user;
+          await rendered.rerender();
+          expect(
+            window.localStorage.getItem(
+              getSyncedStorageKey(key, user.profile.sub),
+            ),
+          ).toBeNull();
+          expect(
+            window.localStorage.getItem(getSyncedStorageKey(key)),
+          ).not.toBeNull();
+
+          await cleanupSyncedStorage(rendered);
+          window.localStorage.removeItem(key);
+          window.localStorage.removeItem(getSyncedStorageKey(key));
+          authState.isAuthenticated = false;
+          authState.user = undefined;
+        }
+      },
+    );
+  }
 
   test("does not adopt a raw record while signed in, but retains it for recovery", async () => {
     setupDom();
@@ -929,62 +1055,76 @@ describe("useSyncedStorage remote read states", () => {
     await cleanupSyncedStorage(rendered);
   });
 
-  test("returns the same account data after sign-out and sign-in on one device", async () => {
-    setupDom();
-    window.localStorage.setItem("nthumods_device_id", "device-a");
-    const storageKey = getSyncedStorageKey("courses", user.profile.sub);
-    const local = {
-      value: { "11410": ["ACCOUNT-COURSE"] },
-      lastModified: 100,
-      updatedAt: 100,
-      deviceId: "device-a",
-    };
-    window.localStorage.setItem(storageKey, JSON.stringify(local));
-    get.mockImplementationOnce(
-      async () =>
-        new Response(JSON.stringify({ error: "Not found" }), { status: 404 }),
-    );
+  testInBothProtocols(
+    "returns the same account data after sign-out and sign-in on one device",
+    async (itemProtocol) => {
+      setupDom();
+      window.localStorage.setItem("nthumods_device_id", "device-a");
+      const storageKey = getSyncedStorageKey("courses", user.profile.sub);
+      const local = {
+        value: { "11410": ["ACCOUNT-COURSE"] },
+        lastModified: 100,
+        updatedAt: 100,
+        deviceId: "device-a",
+      };
+      window.localStorage.setItem(storageKey, JSON.stringify(local));
+      if (itemProtocol) {
+        fakeItemServer.seedValue("courses", local.value);
+      } else {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(JSON.stringify({ error: "Not found" }), {
+              status: 404,
+            }),
+        );
+      }
 
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("courses", {}, mergeCourseStorage),
-    );
-    await waitForResult(
-      rendered.getResult,
-      (result) =>
-        JSON.stringify(result?.[0]) ===
-        JSON.stringify({ "11410": ["ACCOUNT-COURSE"] }),
-    );
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          JSON.stringify(result?.[0]) ===
+          JSON.stringify({ "11410": ["ACCOUNT-COURSE"] }),
+      );
 
-    authState.isAuthenticated = false;
-    authState.user = undefined;
-    await rendered.rerender();
-    await waitForResult(
-      rendered.getResult,
-      (result) =>
-        JSON.stringify(result?.[0]) ===
-        JSON.stringify({ "11410": ["ACCOUNT-COURSE"] }),
-    );
+      authState.isAuthenticated = false;
+      authState.user = undefined;
+      await rendered.rerender();
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          JSON.stringify(result?.[0]) ===
+          JSON.stringify({ "11410": ["ACCOUNT-COURSE"] }),
+      );
 
-    authState.isAuthenticated = true;
-    authState.user = user;
-    user.expires_at = 2;
-    get.mockImplementationOnce(
-      async () =>
-        new Response(JSON.stringify({ error: "Not found" }), { status: 404 }),
-    );
-    await rendered.rerender();
-    await waitForResult(
-      rendered.getResult,
-      (result) =>
-        JSON.stringify(result?.[0]) ===
-        JSON.stringify({ "11410": ["ACCOUNT-COURSE"] }),
-    );
+      authState.isAuthenticated = true;
+      authState.user = user;
+      user.expires_at = 2;
+      if (!itemProtocol) {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(JSON.stringify({ error: "Not found" }), {
+              status: 404,
+            }),
+        );
+      }
+      await rendered.rerender();
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          JSON.stringify(result?.[0]) ===
+          JSON.stringify({ "11410": ["ACCOUNT-COURSE"] }),
+      );
 
-    expect(JSON.parse(window.localStorage.getItem(storageKey)!)).toMatchObject(
-      local,
-    );
-    await cleanupSyncedStorage(rendered);
-  });
+      expect(
+        JSON.parse(window.localStorage.getItem(storageKey)!),
+      ).toMatchObject(local);
+      if (itemProtocol) expect(pullCourseItems).toHaveBeenCalled();
+      await cleanupSyncedStorage(rendered);
+    },
+  );
 
   test("writes only distinct non-empty course backups and restores by listed index", () => {
     setupDom();
@@ -1009,7 +1149,9 @@ describe("useSyncedStorage remote read states", () => {
       values[2],
       values[1],
     ]);
-    expect(restoreCourseBackup(namespace, 0)).toEqual(values[3]);
+    expect(restoreCourseBackup<(typeof values)[number]>(namespace, 0)).toEqual(
+      values[3],
+    );
     expect(restoreCourseBackup(namespace, 3)).toBeUndefined();
     expect(
       window.localStorage.getItem(getCourseBackupKey(namespace)),
@@ -1089,331 +1231,551 @@ describe("useSyncedStorage remote read states", () => {
     expect(listCourseBackups(namespace)).toEqual([]);
   });
 
-  test("keeps local courses render-ready after a persistent 401 without publishing", async () => {
-    setupDom();
-    window.localStorage.setItem("nthumods_device_id", "device-a");
-    window.localStorage.setItem(
-      getSyncedStorageKey("courses", user.profile.sub),
-      JSON.stringify({
-        value: { "11410": ["LOCAL-COURSE"] },
-        lastModified: 100,
-        updatedAt: 100,
-        deviceId: "device-a",
-      }),
-    );
-
-    get.mockImplementation(
-      async () =>
-        new Response(JSON.stringify({ error: "unauthorized" }), {
-          status: 401,
+  testInBothProtocols(
+    "keeps local courses render-ready after a persistent 401 without publishing",
+    async (itemProtocol) => {
+      setupDom();
+      window.localStorage.setItem("nthumods_device_id", "device-a");
+      window.localStorage.setItem(
+        getSyncedStorageKey("courses", user.profile.sub),
+        JSON.stringify({
+          value: { "11410": ["LOCAL-COURSE"] },
+          lastModified: 100,
+          updatedAt: 100,
+          deviceId: "device-a",
         }),
-    );
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("courses", {}, mergeCourseStorage),
-    );
-    await waitForResult(rendered.getResult);
-    const result = rendered.getResult();
+      );
 
-    expect(result?.[0]).toEqual({ "11410": ["LOCAL-COURSE"] });
-    expect([result?.[2], result?.[3], get.mock.calls.length]).toEqual([
-      true,
-      true,
-      1,
-    ]);
-    expect(post).not.toHaveBeenCalled();
+      if (itemProtocol) {
+        pullCourseItems.mockImplementation(
+          async () =>
+            new Response(JSON.stringify({ error: "unauthorized" }), {
+              status: 401,
+            }),
+        );
+      } else {
+        get.mockImplementation(
+          async () =>
+            new Response(JSON.stringify({ error: "unauthorized" }), {
+              status: 401,
+            }),
+        );
+      }
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      await waitForResult(rendered.getResult);
+      const result = rendered.getResult();
 
-    await cleanupSyncedStorage(rendered);
-  });
+      expect(result?.[0]).toEqual({ "11410": ["LOCAL-COURSE"] });
+      expect([result?.[2], result?.[3]]).toEqual([true, true]);
+      expect(itemProtocol ? pullCourseItems : get).toHaveBeenCalled();
+      expect(post).not.toHaveBeenCalled();
+      expect(pushCourseItems).not.toHaveBeenCalled();
 
-  test("treats a successful pull after a later read error as initial again", async () => {
-    setupDom();
-    window.localStorage.setItem("nthumods_device_id", "device-a");
-    window.localStorage.setItem(
-      getSyncedStorageKey("courses", user.profile.sub),
-      JSON.stringify({
-        value: { "11410": ["LOCAL-COURSE"] },
+      await cleanupSyncedStorage(rendered);
+    },
+  );
+
+  testInBothProtocols(
+    "treats a successful pull after a later read error as initial again",
+    async (itemProtocol) => {
+      setupDom();
+      window.localStorage.setItem("nthumods_device_id", "device-a");
+      window.localStorage.setItem(
+        getSyncedStorageKey("courses", user.profile.sub),
+        JSON.stringify({
+          value: { "11410": ["LOCAL-COURSE"] },
+          lastModified: 100,
+          updatedAt: 100,
+          deviceId: "device-a",
+        }),
+      );
+      if (itemProtocol) {
+        fakeItemServer.seedValue("courses", {
+          "11410": ["FIRST-REMOTE-COURSE"],
+        });
+      } else {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                value: { "11410": ["FIRST-REMOTE-COURSE"] },
+                lastModified: 200,
+                updatedAt: 200,
+                deviceId: "device-b",
+              }),
+              { status: 200 },
+            ),
+        );
+      }
+
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          (result?.[0] as Record<string, string[]> | undefined)?.[
+            "11410"
+          ]?.includes("FIRST-REMOTE-COURSE") ?? false,
+      );
+
+      if (itemProtocol) {
+        pullCourseItems.mockImplementationOnce(
+          async () =>
+            new Response(JSON.stringify({ error: "failed" }), { status: 503 }),
+        );
+        await act(async () => {
+          window.dispatchEvent(new window.Event("focus"));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+      } else {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(JSON.stringify({ error: "failed" }), { status: 503 }),
+        );
+        await act(async () => {
+          await rendered.queryClient.refetchQueries({ queryKey: ["kv"] });
+        });
+      }
+      await waitForResult(rendered.getResult, (result) => result?.[3] === true);
+      expect(rendered.getResult()?.[2]).toBe(true);
+
+      if (itemProtocol) {
+        fakeItemServer.seedValue("courses", {
+          "11510": ["RECOVERED-REMOTE-COURSE"],
+        });
+        await act(async () => {
+          window.dispatchEvent(new window.Event("focus"));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+      } else {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                value: { "11510": ["RECOVERED-REMOTE-COURSE"] },
+                lastModified: 300,
+                updatedAt: 300,
+                deviceId: "device-c",
+              }),
+              { status: 200 },
+            ),
+        );
+        await act(async () => {
+          await rendered.queryClient.refetchQueries({ queryKey: ["kv"] });
+        });
+      }
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          (result?.[0] as Record<string, string[]> | undefined)?.[
+            "11510"
+          ]?.includes("RECOVERED-REMOTE-COURSE") ?? false,
+      );
+
+      expect(rendered.getResult()?.[0]).toEqual({
+        "11410": itemProtocol
+          ? ["FIRST-REMOTE-COURSE", "LOCAL-COURSE"]
+          : ["LOCAL-COURSE", "FIRST-REMOTE-COURSE"],
+        "11510": ["RECOVERED-REMOTE-COURSE"],
+      });
+
+      await cleanupSyncedStorage(rendered);
+    },
+  );
+
+  testInBothProtocols(
+    "keeps the initial merge after a failed first GET",
+    async (itemProtocol) => {
+      setupDom();
+      const local = {
+        value: { "11410": ["A"] },
         lastModified: 100,
         updatedAt: 100,
         deviceId: "device-a",
-      }),
-    );
-    get.mockImplementationOnce(
-      async () =>
-        new Response(
-          JSON.stringify({
-            value: { "11410": ["FIRST-REMOTE-COURSE"] },
-            lastModified: 200,
-            updatedAt: 200,
-            deviceId: "device-b",
-          }),
-          { status: 200 },
-        ),
-    );
-
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("courses", {}, mergeCourseStorage),
-    );
-    await waitForResult(
-      rendered.getResult,
-      (result) =>
-        (result?.[0] as Record<string, string[]> | undefined)?.[
-          "11410"
-        ]?.includes("FIRST-REMOTE-COURSE") ?? false,
-    );
-
-    get.mockImplementationOnce(
-      async () =>
-        new Response(JSON.stringify({ error: "failed" }), { status: 503 }),
-    );
-    await act(async () => {
-      await rendered.queryClient.refetchQueries({ queryKey: ["kv"] });
-    });
-    await waitForResult(rendered.getResult, (result) => result?.[3] === true);
-    expect(rendered.getResult()?.[2]).toBe(true);
-
-    get.mockImplementationOnce(
-      async () =>
-        new Response(
-          JSON.stringify({
-            value: { "11510": ["RECOVERED-REMOTE-COURSE"] },
-            lastModified: 300,
-            updatedAt: 300,
-            deviceId: "device-c",
-          }),
-          { status: 200 },
-        ),
-    );
-    await act(async () => {
-      await rendered.queryClient.refetchQueries({ queryKey: ["kv"] });
-    });
-    await waitForResult(
-      rendered.getResult,
-      (result) =>
-        (result?.[0] as Record<string, string[]> | undefined)?.[
-          "11510"
-        ]?.includes("RECOVERED-REMOTE-COURSE") ?? false,
-    );
-
-    expect(rendered.getResult()?.[0]).toEqual({
-      "11410": ["LOCAL-COURSE", "FIRST-REMOTE-COURSE"],
-      "11510": ["RECOVERED-REMOTE-COURSE"],
-    });
-
-    await cleanupSyncedStorage(rendered);
-  });
-
-  test("keeps the initial merge after a failed first GET", async () => {
-    setupDom();
-    const local = {
-      value: { "11410": ["A"] },
-      lastModified: 100,
-      updatedAt: 100,
-      deviceId: "device-a",
-    };
-    const remote = {
-      value: { "11410": ["B"] },
-      lastModified: 200,
-      updatedAt: 200,
-      deviceId: "device-b",
-    };
-    window.localStorage.setItem("nthumods_device_id", "device-a");
-    window.localStorage.setItem(
-      getSyncedStorageKey("courses", user.profile.sub),
-      JSON.stringify(local),
-    );
-
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("courses", {}, mergeCourseStorage),
-    );
-    await waitForResult(rendered.getResult);
-
-    const expected = reconcileSyncedData({
-      local,
-      remote,
-      mergeData: mergeCourseStorage,
-      initial: true,
-      deviceId: "device-a",
-    }).data.value;
-    get.mockImplementationOnce(
-      async () => new Response(JSON.stringify(remote), { status: 200 }),
-    );
-    await act(async () => {
-      await rendered.queryClient.refetchQueries({ queryKey: ["kv"] });
-    });
-    await waitForResult(
-      rendered.getResult,
-      (nextResult) =>
-        JSON.stringify(nextResult?.[0]) === JSON.stringify(expected),
-    );
-
-    expect(rendered.getResult()?.[0]).toEqual(expected);
-
-    await cleanupSyncedStorage(rendered);
-  });
-
-  test("device B clears stale local courses after device A cleared them", async () => {
-    setupDom();
-    window.localStorage.setItem("nthumods_device_id", "device-b");
-    const storageKey = getSyncedStorageKey("courses", user.profile.sub);
-    window.localStorage.setItem(
-      storageKey,
-      JSON.stringify({
-        value: { "11410": ["LOCAL-COURSE"] },
-        lastModified: 100,
-        updatedAt: 100,
+      };
+      const remote = {
+        value: { "11410": ["B"] },
+        lastModified: 200,
+        updatedAt: 200,
         deviceId: "device-b",
-      }),
-    );
-    get.mockImplementationOnce(
-      async () =>
-        new Response(
-          JSON.stringify({
-            value: {},
-            lastModified: 200,
-            updatedAt: 200,
-            deviceId: "device-a",
-          }),
-          { status: 200 },
-        ),
-    );
+      };
+      window.localStorage.setItem("nthumods_device_id", "device-a");
+      window.localStorage.setItem(
+        getSyncedStorageKey("courses", user.profile.sub),
+        JSON.stringify(local),
+      );
+      if (itemProtocol) {
+        pullCourseItems.mockImplementationOnce(
+          async () =>
+            new Response(JSON.stringify({ error: "unavailable" }), {
+              status: 503,
+            }),
+        );
+      }
 
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("courses", {}, mergeCourseStorage),
-    );
-    await waitForResult(
-      rendered.getResult,
-      (result) => JSON.stringify(result?.[0]) === JSON.stringify({}),
-    );
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      await waitForResult(rendered.getResult);
 
-    expect(rendered.getResult()?.[0]).toEqual({});
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-    expect(post).not.toHaveBeenCalled();
-    expect(
-      JSON.parse(
-        window.localStorage.getItem(getSyncedStorageBackupKey(storageKey))!,
-      ),
-    ).toMatchObject({ value: { "11410": ["LOCAL-COURSE"] } });
-
-    await cleanupSyncedStorage(rendered);
-  });
-
-  test("clears local favourites when the remote clear is newer", async () => {
-    setupDom();
-    window.localStorage.setItem("nthumods_device_id", "device-a");
-    window.localStorage.setItem(
-      getSyncedStorageKey("course_favourites", user.profile.sub),
-      JSON.stringify({
-        value: ["LOCAL-FAVOURITE"],
-        lastModified: 100,
-        updatedAt: 100,
+      const expected = reconcileSyncedData({
+        local,
+        remote,
+        mergeData: mergeCourseStorage,
+        initial: true,
         deviceId: "device-a",
-      }),
-    );
-    get.mockImplementationOnce(
-      async () =>
-        new Response(
+      }).data.value;
+      if (itemProtocol) {
+        fakeItemServer.seedValue("courses", remote.value);
+        await act(async () => {
+          window.dispatchEvent(new window.Event("focus"));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+      } else {
+        get.mockImplementationOnce(
+          async () => new Response(JSON.stringify(remote), { status: 200 }),
+        );
+        await act(async () => {
+          await rendered.queryClient.refetchQueries({ queryKey: ["kv"] });
+        });
+      }
+      await waitForResult(
+        rendered.getResult,
+        (nextResult) =>
+          JSON.stringify(nextResult?.[0]) === JSON.stringify(expected),
+      );
+
+      expect(rendered.getResult()?.[0]).toEqual(expected);
+      if (itemProtocol) {
+        expect(rendered.getResult()?.[0]).toEqual({
+          "11410": ["A", "B"],
+        });
+        expect(pushCourseItems.mock.calls[0]?.[0]).toMatchObject({
+          json: {
+            baseRev: 0,
+            operations: [{ type: "put", itemId: courseItemId("11410", "A") }],
+          },
+        });
+      }
+
+      await cleanupSyncedStorage(rendered);
+    },
+  );
+
+  testInBothProtocols(
+    "device B clears stale local courses after device A cleared them",
+    async (itemProtocol) => {
+      setupDom();
+      window.localStorage.setItem("nthumods_device_id", "device-a");
+      const storageKey = getSyncedStorageKey("courses", user.profile.sub);
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          value: { "11410": ["LOCAL-COURSE"] },
+          lastModified: 100,
+          updatedAt: 100,
+          deviceId: "device-a",
+        }),
+      );
+      if (itemProtocol) {
+        const revision = fakeItemServer.seedValue("courses", {
+          "11410": ["LOCAL-COURSE"],
+        });
+        expect(revision).toBe(1);
+      } else {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                value: {},
+                lastModified: 200,
+                updatedAt: 200,
+                deviceId: "device-a",
+              }),
+              { status: 200 },
+            ),
+        );
+      }
+
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      if (itemProtocol) {
+        await waitForResult(
+          rendered.getResult,
+          (result) =>
+            result?.[2] === true &&
+            JSON.stringify(result[0]) ===
+              JSON.stringify({ "11410": ["LOCAL-COURSE"] }),
+        );
+        const firstDeviceUpdate = rendered.getResult()?.[1] as (
+          value: Record<string, string[]>,
+        ) => void;
+        await act(async () => {
+          firstDeviceUpdate({});
+        });
+        await waitForResult(
+          rendered.getResult,
+          () =>
+            pushCourseItems.mock.calls.length === 1 &&
+            fakeItemServer
+              .changes("courses")
+              .some((change) => change.deletedAt !== null),
+        );
+        expect(pushCourseItems.mock.calls[0]?.[0]).toMatchObject({
+          json: {
+            baseRev: 1,
+            operations: [
+              { type: "delete", itemId: courseItemId("11410", "LOCAL-COURSE") },
+            ],
+          },
+        });
+        await cleanupSyncedStorage(rendered);
+
+        window.localStorage.setItem("nthumods_device_id", "device-b");
+        window.localStorage.setItem(
+          storageKey,
           JSON.stringify({
-            value: [],
-            lastModified: 200,
-            updatedAt: 200,
+            value: { "11410": ["LOCAL-COURSE"] },
+            lastModified: 100,
+            updatedAt: 100,
             deviceId: "device-b",
           }),
-          { status: 200 },
-        ),
-    );
+        );
+        window.localStorage.setItem(
+          `${storageKey}__items-v1`,
+          JSON.stringify({
+            lastRev: 1,
+            baseValue: { "11410": ["LOCAL-COURSE"] },
+          }),
+        );
 
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("course_favourites", [], mergeStringArray),
-    );
-    await waitForResult(
-      rendered.getResult,
-      (result) => JSON.stringify(result?.[0]) === JSON.stringify([]),
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-
-    expect(rendered.getResult()?.[0]).toEqual([]);
-    expect(post).not.toHaveBeenCalled();
-    expect(
-      JSON.parse(
-        window.localStorage.getItem(
-          getSyncedStorageBackupKey(
-            getSyncedStorageKey("course_favourites", user.profile.sub),
+        const deviceB = await renderSyncedStorage(() =>
+          useSyncedStorage("courses", {}, mergeCourseStorage),
+        );
+        await waitForResult(
+          deviceB.getResult,
+          (result) => JSON.stringify(result?.[0]) === JSON.stringify({}),
+        );
+        expect(deviceB.getResult()?.[0]).toEqual({});
+        expect(
+          JSON.parse(window.localStorage.getItem(storageKey) ?? "{}"),
+        ).toMatchObject({ value: {} });
+        expect(pushCourseItems).toHaveBeenCalledTimes(1);
+        expect(
+          fakeItemServer.changes("courses").at(-1)?.deletedAt,
+        ).not.toBeNull();
+        await cleanupSyncedStorage(deviceB);
+      } else {
+        await waitForResult(
+          rendered.getResult,
+          (result) => JSON.stringify(result?.[0]) === JSON.stringify({}),
+        );
+        expect(rendered.getResult()?.[0]).toEqual({});
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+        expect(post).not.toHaveBeenCalled();
+        expect(
+          JSON.parse(
+            window.localStorage.getItem(getSyncedStorageBackupKey(storageKey))!,
           ),
-        )!,
-      ),
-    ).toMatchObject({ value: ["LOCAL-FAVOURITE"] });
+        ).toMatchObject({ value: { "11410": ["LOCAL-COURSE"] } });
+        await cleanupSyncedStorage(rendered);
+      }
+    },
+  );
 
-    await cleanupSyncedStorage(rendered);
-  });
+  testInBothProtocols(
+    "clears local favourites when the remote clear is newer",
+    async (itemProtocol) => {
+      setupDom();
+      window.localStorage.setItem("nthumods_device_id", "device-a");
+      window.localStorage.setItem(
+        getSyncedStorageKey("course_favourites", user.profile.sub),
+        JSON.stringify({
+          value: ["LOCAL-FAVOURITE"],
+          lastModified: 100,
+          updatedAt: 100,
+          deviceId: "device-a",
+        }),
+      );
+      if (itemProtocol) {
+        fakeItemServer.seed(
+          "course_favourites",
+          "LOCAL-FAVOURITE",
+          "LOCAL-FAVOURITE",
+          0,
+        );
+        fakeItemServer.seed(
+          "course_favourites",
+          "LOCAL-FAVOURITE",
+          "LOCAL-FAVOURITE",
+          0,
+          Date.now(),
+        );
+        window.localStorage.setItem(
+          `${getSyncedStorageKey("course_favourites", user.profile.sub)}__items-v1`,
+          JSON.stringify({ lastRev: 1, baseValue: ["LOCAL-FAVOURITE"] }),
+        );
+      } else {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                value: [],
+                lastModified: 200,
+                updatedAt: 200,
+                deviceId: "device-b",
+              }),
+              { status: 200 },
+            ),
+        );
+      }
 
-  test("uploads a signed-in edit to the account record", async () => {
-    setupDom();
-    window.localStorage.setItem("nthumods_device_id", "device-a");
-    const accountStorageKey = getSyncedStorageKey("courses", user.profile.sub);
-    window.localStorage.setItem(
-      accountStorageKey,
-      JSON.stringify({
-        value: {},
-        lastModified: -1,
-        updatedAt: -1,
-        deviceId: "device-a",
-      }),
-    );
-    window.localStorage.setItem(
-      "courses",
-      JSON.stringify({
-        value: { "11410": ["LEGACY-COURSE"] },
-        lastModified: 100,
-      }),
-    );
-    window.localStorage.setItem(
-      getSyncedStorageKey("courses"),
-      JSON.stringify({
-        value: { "11410": ["ANONYMOUS-COURSE"] },
-        lastModified: 100,
-        updatedAt: 100,
-        deviceId: "device-a",
-      }),
-    );
-    get.mockImplementationOnce(
-      async () =>
-        new Response(JSON.stringify({ error: "Not found" }), { status: 404 }),
-    );
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("course_favourites", [], mergeStringArray),
+      );
+      await waitForResult(
+        rendered.getResult,
+        (result) => JSON.stringify(result?.[0]) === JSON.stringify([]),
+      );
+      expect(rendered.getResult()?.[0]).toEqual([]);
+      if (itemProtocol) {
+        expect(
+          JSON.parse(
+            window.localStorage.getItem(
+              getSyncedStorageKey("course_favourites", user.profile.sub),
+            ) ?? "{}",
+          ),
+        ).toMatchObject({ value: [] });
+        expect(pushCourseItems).not.toHaveBeenCalled();
+        expect(
+          fakeItemServer.changes("course_favourites").at(-1),
+        ).toMatchObject({
+          itemId: "LOCAL-FAVOURITE",
+          deletedAt: expect.any(Number),
+        });
+      } else {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+        expect(post).not.toHaveBeenCalled();
+        expect(
+          JSON.parse(
+            window.localStorage.getItem(
+              getSyncedStorageBackupKey(
+                getSyncedStorageKey("course_favourites", user.profile.sub),
+              ),
+            )!,
+          ),
+        ).toMatchObject({ value: ["LOCAL-FAVOURITE"] });
+      }
 
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("courses", {}, mergeCourseStorage),
-    );
-    await waitForResult(rendered.getResult);
+      await cleanupSyncedStorage(rendered);
+    },
+  );
 
-    expect(rendered.getResult()?.[0]).toEqual({});
-    const updateData = rendered.getResult()?.[1] as (
-      value: Record<string, string[]>,
-    ) => void;
-    await act(async () => {
-      updateData({ "11410": ["ACCOUNT-COURSE"] });
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-    const storedAccountData = JSON.parse(
-      window.localStorage.getItem(accountStorageKey)!,
-    );
-    expect(storedAccountData).toMatchObject({
-      value: { "11410": ["ACCOUNT-COURSE"] },
-    });
-    expect(storedAccountData.updatedAt).toBeGreaterThan(-1);
-    expect(
-      listCourseBackups(getSyncedStorageNamespace(user.profile.sub))[0]?.value,
-    ).toEqual({ "11410": ["ACCOUNT-COURSE"] });
-    expect(post).toHaveBeenCalledWith(
-      expect.objectContaining({ param: { key: "courses" } }),
-      expect.anything(),
-    );
+  testInBothProtocols(
+    "uploads a signed-in edit to the account record",
+    async (itemProtocol) => {
+      setupDom();
+      window.localStorage.setItem("nthumods_device_id", "device-a");
+      const accountStorageKey = getSyncedStorageKey(
+        "courses",
+        user.profile.sub,
+      );
+      window.localStorage.setItem(
+        accountStorageKey,
+        JSON.stringify({
+          value: {},
+          lastModified: -1,
+          updatedAt: -1,
+          deviceId: "device-a",
+        }),
+      );
+      window.localStorage.setItem(
+        "courses",
+        JSON.stringify({
+          value: { "11410": ["LEGACY-COURSE"] },
+          lastModified: 100,
+        }),
+      );
+      window.localStorage.setItem(
+        getSyncedStorageKey("courses"),
+        JSON.stringify({
+          value: { "11410": ["ANONYMOUS-COURSE"] },
+          lastModified: 100,
+          updatedAt: 100,
+          deviceId: "device-a",
+        }),
+      );
+      if (!itemProtocol) {
+        get.mockImplementationOnce(
+          async () =>
+            new Response(JSON.stringify({ error: "Not found" }), {
+              status: 404,
+            }),
+        );
+      }
 
-    await cleanupSyncedStorage(rendered);
-  });
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      await waitForResult(rendered.getResult);
+
+      expect(rendered.getResult()?.[0]).toEqual({});
+      const updateData = rendered.getResult()?.[1] as (
+        value: Record<string, string[]>,
+      ) => void;
+      await act(async () => {
+        updateData({ "11410": ["ACCOUNT-COURSE"] });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      if (itemProtocol) {
+        await waitForResult(
+          rendered.getResult,
+          () => pushCourseItems.mock.calls.length === 1,
+        );
+      }
+      const storedAccountData = JSON.parse(
+        window.localStorage.getItem(accountStorageKey)!,
+      );
+      expect(storedAccountData).toMatchObject({
+        value: { "11410": ["ACCOUNT-COURSE"] },
+      });
+      expect(storedAccountData.updatedAt).toBeGreaterThan(-1);
+      expect(
+        listCourseBackups(getSyncedStorageNamespace(user.profile.sub))[0]
+          ?.value,
+      ).toEqual({ "11410": ["ACCOUNT-COURSE"] });
+      if (itemProtocol) {
+        expect(pushCourseItems.mock.calls[0]?.[0]).toMatchObject({
+          param: { key: "courses" },
+          json: {
+            baseRev: 0,
+            operations: [
+              {
+                type: "put",
+                itemId: courseItemId("11410", "ACCOUNT-COURSE"),
+              },
+            ],
+          },
+        });
+        expect(post).not.toHaveBeenCalled();
+      } else {
+        expect(post).toHaveBeenCalledWith(
+          expect.objectContaining({ param: { key: "courses" } }),
+          expect.anything(),
+        );
+      }
+
+      await cleanupSyncedStorage(rendered);
+    },
+  );
 
   test("does not upload the same version again after a successful refetch", async () => {
     const local = {
@@ -1516,55 +1878,107 @@ describe("useSyncedStorage remote read states", () => {
     await cleanupSyncedStorage(rendered);
   });
 
-  test("does not timestamp a successful hydrated cache before this page reads the network", async () => {
-    const snapshot = {
-      value: { "11410": ["CACHED-COURSE"] },
-      lastModified: 100,
-      updatedAt: 100,
-      deviceId: "device-a",
-    };
-    setupSignedInStorage("courses", snapshot);
+  testInBothProtocols(
+    "does not timestamp a successful hydrated cache before this page reads the network",
+    async (itemProtocol) => {
+      const snapshot = {
+        value: { "11410": ["CACHED-COURSE"] },
+        lastModified: 100,
+        updatedAt: 100,
+        deviceId: "device-a",
+      };
+      setupSignedInStorage("courses", snapshot);
+      let resolvePull: ((response: Response) => void) | undefined;
+      if (itemProtocol) {
+        fakeItemServer.seedValue("courses", snapshot.value);
+        pullCourseItems.mockImplementationOnce(
+          () =>
+            new Promise<Response>((resolve) => {
+              resolvePull = resolve;
+            }),
+        );
+      } else {
+        get.mockImplementationOnce(
+          async () => new Response(JSON.stringify(snapshot), { status: 200 }),
+        );
+      }
 
-    const rendered = await renderSyncedStorage(
-      () => useSyncedStorage("courses", {}, mergeCourseStorage),
-      { initialQueryData: snapshot, staleTime: Infinity },
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+      const rendered = await renderSyncedStorage(
+        () => useSyncedStorage("courses", {}, mergeCourseStorage),
+        { initialQueryData: snapshot, staleTime: Infinity },
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
 
-    expect(get).not.toHaveBeenCalled();
-    expect(rendered.getResult()?.[4]?.lastSyncedAt).toBeNull();
-    await cleanupSyncedStorage(rendered);
-  });
+      expect(itemProtocol ? pullCourseItems : get).toHaveBeenCalledTimes(
+        itemProtocol ? 1 : 0,
+      );
+      expect(rendered.getResult()?.[4]?.lastSyncedAt).toBeNull();
+      if (itemProtocol) {
+        expect(resolvePull).toBeDefined();
+        resolvePull!(
+          new Response(
+            JSON.stringify({
+              rev: 1,
+              items: fakeItemServer.changes("courses"),
+              hasMore: false,
+            }),
+            { status: 200 },
+          ),
+        );
+        await waitForResult(rendered.getResult);
+        expect(rendered.getResult()?.[4]?.lastSyncedAt).not.toBeNull();
+      }
+      await cleanupSyncedStorage(rendered);
+    },
+  );
 
-  test("does not write on an idle load with an unchanged remote snapshot", async () => {
-    const snapshot = {
-      value: { "11410": ["UNCHANGED-COURSE"] },
-      lastModified: 100,
-      updatedAt: 100,
-      deviceId: "device-a",
-    };
-    setupSignedInStorage("courses", snapshot);
-    get.mockImplementationOnce(
-      async () => new Response(JSON.stringify(snapshot), { status: 200 }),
-    );
+  testInBothProtocols(
+    "does not write on an idle load with an unchanged remote snapshot",
+    async (itemProtocol) => {
+      const snapshot = {
+        value: { "11410": ["UNCHANGED-COURSE"] },
+        lastModified: 100,
+        updatedAt: 100,
+        deviceId: "device-a",
+      };
+      setupSignedInStorage("courses", snapshot);
+      if (itemProtocol) {
+        fakeItemServer.seedValue("courses", snapshot.value);
+      } else {
+        get.mockImplementationOnce(
+          async () => new Response(JSON.stringify(snapshot), { status: 200 }),
+        );
+      }
 
-    const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("courses", {}, mergeCourseStorage),
-    );
-    await waitForResult(rendered.getResult);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      await waitForResult(rendered.getResult);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
 
-    expect(rendered.getResult()?.[0]).toEqual({
-      "11410": ["UNCHANGED-COURSE"],
-    });
-    expect(post).toHaveBeenCalledTimes(0);
+      expect(rendered.getResult()?.[0]).toEqual({
+        "11410": ["UNCHANGED-COURSE"],
+      });
+      expect(itemProtocol ? pushCourseItems : post).toHaveBeenCalledTimes(0);
+      if (itemProtocol) {
+        expect(pullCourseItems).toHaveBeenCalled();
+        expect(
+          pushCourseItems.mock.calls.some((call) => {
+            const request = call[0] as {
+              json?: { operations?: unknown[] };
+            };
+            return (request.json?.operations?.length ?? 0) > 0;
+          }),
+        ).toBe(false);
+      }
 
-    await cleanupSyncedStorage(rendered);
-  });
+      await cleanupSyncedStorage(rendered);
+    },
+  );
 
   test("persists the primary before a quota-failing backup", async () => {
     const storageKey = setupSignedInStorage("grades", {

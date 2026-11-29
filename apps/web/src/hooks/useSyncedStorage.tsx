@@ -3,6 +3,7 @@ import { useLocalStorage } from "usehooks-ts";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "react-oidc-context";
 import authClient from "@/config/auth";
+import { isSyncedStorageItemSyncEnabled } from "./syncedStorageFeatureFlags";
 import {
   getSyncedStorageKey,
   getSyncedStorageNamespace,
@@ -89,7 +90,7 @@ const useSyncedStorage = <T = unknown,>(
   // 2026-12-03 Postgres cutover (see issue #1023); default off for staging.
   const useItemSync =
     ITEM_SYNC_KEYS.includes(key as ItemSyncKey) &&
-    import.meta.env.VITE_KV_COURSES_ITEMS_SYNC === "true";
+    isSyncedStorageItemSyncEnabled();
   const storageKey = getSyncedStorageKey(key, userId);
   const storageKeyRef = useRef(storageKey);
   const storageKeyChanged = storageKeyRef.current !== storageKey;
