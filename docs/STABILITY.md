@@ -34,10 +34,15 @@ Snapshot: `origin/main` at `616fa241`, revised 2026-10-15. Issue and PR states b
 ## Temporary flag: courses item sync
 
 `VITE_KV_COURSES_ITEMS_SYNC` selects the per-item courses protocol in
-`apps/web/src/hooks/useSyncedStorage.tsx`. Owner: NTHUMods timetable
-maintainers. Enable after the 2026-12-03 Postgres cutover and remove the flag
-by 2026-12-17 under issue #1023. The old `/kv/courses` path remains for older
-clients during the rollout.
+`apps/web/src/hooks/useSyncedStorage.tsx`. The server-side `KV_COURSES_ITEMS`
+flag controls the per-item routes and legacy-write translation in
+`services/secure-api`; it defaults off and is honored only in `postgres-primary`
+or `postgres` mode. Owner: NTHUMods timetable maintainers. Deploy in this order:
+apply the item-storage migration; deploy secure-api with `KV_COURSES_ITEMS` off;
+after #1101 has moved KV storage to `postgres` on or after 2026-12-03, set
+`KV_COURSES_ITEMS=on`; then set `VITE_KV_COURSES_ITEMS_SYNC=true` in the web
+build. Remove the web flag by 2026-12-17 under issue #1023. The old
+`/kv/courses` path remains for older clients during the rollout.
 
 ## Ordered removal plan
 

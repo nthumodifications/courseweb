@@ -329,6 +329,136 @@ describe("useSyncedStorage remote read states", () => {
   });
 
   if (process.env.VITE_KV_COURSES_ITEMS_SYNC === "true") {
+    test("first item sync pulls the server first and pushes only genuinely new local items", async () => {
+      setupSignedInStorage("courses", {
+        value: {
+          "11410": ["SERVER-B", "LOCAL-NEW", "DELETED-REMOTE", "SERVER-A"],
+        },
+        lastModified: 100,
+        updatedAt: 100,
+        deviceId: "device-a",
+      });
+      pullCourseItems
+        .mockImplementationOnce(async () => {
+          return new Response(
+            JSON.stringify({
+              rev: 3,
+              hasMore: false,
+              items: [
+                {
+                  semester: "11410",
+                  courseId: "SERVER-A",
+                  position: 0,
+                  rev: 1,
+                  deletedAt: null,
+                },
+                {
+                  semester: "11410",
+                  courseId: "SERVER-B",
+                  position: 1,
+                  rev: 2,
+                  deletedAt: null,
+                },
+                {
+                  semester: "11410",
+                  courseId: "DELETED-REMOTE",
+                  position: 2,
+                  rev: 3,
+                  deletedAt: 500,
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        })
+        .mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                rev: 4,
+                hasMore: false,
+                items: [
+                  {
+                    semester: "11410",
+                    courseId: "SERVER-A",
+                    position: 0,
+                    rev: 1,
+                    deletedAt: null,
+                  },
+                  {
+                    semester: "11410",
+                    courseId: "SERVER-B",
+                    position: 1,
+                    rev: 2,
+                    deletedAt: null,
+                  },
+                  {
+                    semester: "11410",
+                    courseId: "DELETED-REMOTE",
+                    position: 2,
+                    rev: 3,
+                    deletedAt: 500,
+                  },
+                  {
+                    semester: "11410",
+                    courseId: "LOCAL-NEW",
+                    position: 2,
+                    rev: 4,
+                    deletedAt: null,
+                  },
+                ],
+              }),
+              { status: 200 },
+            ),
+        )
+        .mockImplementation(
+          async () =>
+            new Response(
+              JSON.stringify({ rev: 4, items: [], hasMore: false }),
+              {
+                status: 200,
+              },
+            ),
+        );
+      pushCourseItems.mockImplementationOnce(async (..._args: unknown[]) => {
+        expect(pullCourseItems.mock.calls).toHaveLength(1);
+        return new Response(
+          JSON.stringify({ rev: 4, items: [], hasMore: false }),
+          { status: 200 },
+        );
+      });
+
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("courses", {}, mergeCourseStorage),
+      );
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          result?.[2] === true &&
+          JSON.stringify(result[0]) ===
+            JSON.stringify({ "11410": ["SERVER-A", "SERVER-B", "LOCAL-NEW"] }),
+      );
+
+      expect(pushCourseItems.mock.calls).toHaveLength(1);
+      expect(pushCourseItems.mock.calls[0]?.[0]).toMatchObject({
+        json: {
+          baseRev: 0,
+          operations: [
+            {
+              type: "put",
+              semester: "11410",
+              courseId: "LOCAL-NEW",
+              position: 2,
+            },
+          ],
+        },
+      });
+      expect(pullCourseItems.mock.calls[0]?.[0]).toMatchObject({
+        query: { sinceRev: "0" },
+      });
+      await cleanupSyncedStorage(rendered);
+    });
+
     test("pushes local course edits as item operations and stores the server revision", async () => {
       const storageKey = setupSignedInStorage("courses", {
         value: { "11410": ["LOCAL-COURSE"] },

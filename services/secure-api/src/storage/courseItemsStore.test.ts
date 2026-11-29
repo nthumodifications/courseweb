@@ -145,21 +145,18 @@ describe("legacy course blob upgrade and translation", () => {
     ]);
   });
 
-  test("old snapshots cannot resurrect a tombstone or erase a newer add", () => {
+  test("legacy writes cannot resurrect a tombstone newer than the write", () => {
     const result = translateLegacyCourseWrite({
-      rows: [
-        item("11410", "deleted-after-read", 0, 4, 200),
-        item("11410", "added-after-read", 1, 5, null, 250),
-      ],
+      rows: [item("11410", "deleted-after-read", 0, 4, 200)],
       value: { "11410": ["deleted-after-read"] },
       updatedAt: 150,
       lastModified: 140,
-      firstRev: 5,
+      firstRev: 4,
       now: 300,
     });
 
     expect(result.changedRows).toEqual([]);
-    expect(result.value).toEqual({ "11410": ["added-after-read"] });
+    expect(result.value).toEqual({});
   });
 
   test("a newer legacy write changes membership and order per item", () => {
@@ -180,6 +177,80 @@ describe("legacy course blob upgrade and translation", () => {
       ["old", 1],
     ]);
     expect(result.lastRev).toBe(3);
+  });
+
+  test("merge adds missing items without moving, deleting, or restoring a newer tombstone", () => {
+    const result = translateLegacyCourseWrite({
+      rows: [
+        item("11410", "server-first", 0, 1, null, 999),
+        item("11410", "server-second", 1, 2, null, 999),
+        item("11410", "deleted-recently", 2, 3, 950, 950),
+        item("11410", "deleted-earlier", 3, 4, 800, 800),
+      ],
+      value: {
+        "11410": [
+          "server-second",
+          "local-new",
+          "server-first",
+          "deleted-recently",
+          "deleted-earlier",
+        ],
+      },
+      updatedAt: 900,
+      lastModified: 900,
+      merge: true,
+      firstRev: 4,
+      now: 1_000,
+    });
+
+    expect(result.value).toEqual({
+      "11410": [
+        "server-first",
+        "server-second",
+        "local-new",
+        "deleted-earlier",
+      ],
+    });
+    expect(
+      result.changedRows.map((row) => [
+        row.courseId,
+        row.position,
+        row.deletedAt?.getTime() ?? null,
+      ]),
+    ).toEqual([
+      ["local-new", 2, null],
+      ["deleted-earlier", 3, null],
+    ]);
+  });
+
+  test("a slow legacy client can remove and reorder past newer item timestamps", () => {
+    const result = translateLegacyCourseWrite({
+      rows: [
+        item("11410", "remove-a", 0, 1, null, 1_700_000_301_000),
+        item("11410", "move-b", 1, 2, null, 1_700_000_301_000),
+        item("11410", "remove-c", 2, 3, null, 1_700_000_301_000),
+      ],
+      value: { "11410": ["move-b"] },
+      // Five minutes behind server modifiedAt, but this write passes the
+      // separate legacy blob timestamp gate in the Postgres store.
+      updatedAt: 1_700_000_001_000,
+      lastModified: 1_700_000_001_000,
+      firstRev: 3,
+      now: 1_700_000_301_000,
+    });
+
+    expect(result.value).toEqual({ "11410": ["move-b"] });
+    expect(
+      result.changedRows.map((row) => [
+        row.courseId,
+        row.position,
+        Boolean(row.deletedAt),
+      ]),
+    ).toEqual([
+      ["move-b", 0, false],
+      ["remove-a", 0, true],
+      ["remove-c", 2, true],
+    ]);
   });
 });
 
@@ -338,6 +409,101 @@ describe("Postgres course item store", () => {
     });
     expect(fake.items.get("user-1\u000011410\u0000A")?.deletedAt).toEqual(
       new Date(500),
+    );
+  });
+
+  test("legacy writes use the blob timestamp gate, then apply full desired state despite item clock skew", async () => {
+    const blobUpdatedAt = 1_700_000_000_000;
+    const serverNow = blobUpdatedAt + 5 * 60_000;
+    const fake = createFakeDatabase();
+    fake.states.set("user-1", { lastRev: 3n, legacyImported: true });
+    fake.storage.set("user-1\u0000courses", {
+      value: { "11410": ["A", "B", "C"] },
+      updatedAt: blobUpdatedAt,
+      lastModified: blobUpdatedAt,
+    });
+    fake.items.set(
+      "user-1\u000011410\u0000A",
+      item("11410", "A", 0, 1, null, serverNow),
+    );
+    fake.items.set(
+      "user-1\u000011410\u0000B",
+      item("11410", "B", 1, 2, null, serverNow),
+    );
+    fake.items.set(
+      "user-1\u000011410\u0000C",
+      item("11410", "C", 2, 3, null, serverNow),
+    );
+    const store = new PostgresCourseItemsStore(
+      fake.db as never,
+      () => serverNow,
+    );
+
+    const result = await store.applyLegacyWrite(
+      "user-1",
+      { "11410": ["B", "A"] },
+      blobUpdatedAt + 1,
+      blobUpdatedAt + 1,
+      false,
+    );
+
+    expect(result.value).toEqual({ "11410": ["B", "A"] });
+    expect(fake.items.get("user-1\u000011410\u0000B")?.position).toBe(0);
+    expect(fake.items.get("user-1\u000011410\u0000A")?.position).toBe(1);
+    expect(fake.items.get("user-1\u000011410\u0000C")?.deletedAt).toEqual(
+      new Date(serverNow),
+    );
+    expect(fake.sqlCalls.some((sql) => sql.includes("GREATEST"))).toBe(true);
+  });
+
+  test("legacy non-merge writes at or behind the stored blob timestamp are ignored", async () => {
+    const fake = createFakeDatabase();
+    fake.states.set("user-1", { lastRev: 1n, legacyImported: true });
+    fake.storage.set("user-1\u0000courses", {
+      value: { "11410": ["A"] },
+      updatedAt: 200,
+      lastModified: 200,
+    });
+    fake.items.set("user-1\u000011410\u0000A", item("11410", "A", 0, 1));
+    const store = new PostgresCourseItemsStore(fake.db as never, () => 300);
+
+    const result = await store.applyLegacyWrite(
+      "user-1",
+      { "11410": ["B"] },
+      200,
+      200,
+      false,
+    );
+
+    expect(result).toEqual({ value: { "11410": ["A"] }, changed: false });
+    expect(fake.items.has("user-1\u000011410\u0000B")).toBe(false);
+  });
+
+  test("legacy merge unions into the server state even when its blob timestamp is newer", async () => {
+    const fake = createFakeDatabase();
+    fake.states.set("user-1", { lastRev: 2n, legacyImported: true });
+    fake.storage.set("user-1\u0000courses", {
+      value: { "11410": ["A"] },
+      updatedAt: 500,
+      lastModified: 500,
+    });
+    fake.items.set("user-1\u000011410\u0000A", item("11410", "A", 0, 1));
+    fake.items.set("user-1\u000011410\u0000X", item("11410", "X", 1, 2, 600));
+    const store = new PostgresCourseItemsStore(fake.db as never, () => 1_000);
+
+    const result = await store.applyLegacyWrite(
+      "user-1",
+      { "11410": ["B", "A", "X"] },
+      400,
+      400,
+      true,
+    );
+
+    expect(result.value).toEqual({ "11410": ["A", "B"] });
+    expect(fake.items.get("user-1\u000011410\u0000A")?.position).toBe(0);
+    expect(fake.items.get("user-1\u000011410\u0000B")?.position).toBe(1);
+    expect(fake.items.get("user-1\u000011410\u0000X")?.deletedAt).toEqual(
+      new Date(600),
     );
   });
 });

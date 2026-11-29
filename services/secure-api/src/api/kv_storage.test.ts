@@ -18,6 +18,24 @@ const jsonRequest = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
+const createAppWithCourseItemsFlag = async (
+  dependencies: Parameters<
+    (typeof import("./kv_storage"))["createKvStorageApp"]
+  >[0],
+  flag: string | undefined,
+) => {
+  const previous = process.env["KV_COURSES_ITEMS"];
+  if (flag === undefined) delete process.env["KV_COURSES_ITEMS"];
+  else process.env["KV_COURSES_ITEMS"] = flag;
+  try {
+    const { createKvStorageApp } = await import("./kv_storage");
+    return createKvStorageApp(dependencies);
+  } finally {
+    if (previous === undefined) delete process.env["KV_COURSES_ITEMS"];
+    else process.env["KV_COURSES_ITEMS"] = previous;
+  }
+};
+
 describe("KV timetable custom-item contract", () => {
   test("rejects an invalid KV store mode while constructing the app", async () => {
     const { createKvStorageApp } = await import("./kv_storage");
@@ -101,14 +119,16 @@ describe("course item KV protocol", () => {
       list: async () => [],
       put: async () => true,
     };
-    const { createKvStorageApp } = await import("./kv_storage");
-    const app = createKvStorageApp({
-      mode: "postgres",
-      auth: fakeAuth,
-      rateLimit: noRateLimit,
-      courseItemsStore,
-      userStore,
-    });
+    const app = await createAppWithCourseItemsFlag(
+      {
+        mode: "postgres",
+        auth: fakeAuth,
+        rateLimit: noRateLimit,
+        courseItemsStore,
+        userStore,
+      },
+      "on",
+    );
 
     const pull = await app.request("http://test/items/courses/pull?sinceRev=2");
     expect(pull.status).toBe(200);
@@ -142,13 +162,15 @@ describe("course item KV protocol", () => {
       push: async () => result,
       applyLegacyWrite: async () => ({ value: result.value, changed: false }),
     };
-    const { createKvStorageApp } = await import("./kv_storage");
-    const app = createKvStorageApp({
-      mode: "postgres",
-      auth: fakeAuth,
-      rateLimit: noRateLimit,
-      courseItemsStore,
-    });
+    const app = await createAppWithCourseItemsFlag(
+      {
+        mode: "postgres",
+        auth: fakeAuth,
+        rateLimit: noRateLimit,
+        courseItemsStore,
+      },
+      "true",
+    );
     const duplicate = await app.request(
       jsonRequest("/items/courses/push", {
         baseRev: 0,
@@ -196,14 +218,16 @@ describe("course item KV protocol", () => {
         shadows.push(args);
       },
     };
-    const { createKvStorageApp } = await import("./kv_storage");
-    const app = createKvStorageApp({
-      mode: "postgres",
-      auth: fakeAuth,
-      rateLimit: noRateLimit,
-      courseItemsStore,
-      userStore,
-    });
+    const app = await createAppWithCourseItemsFlag(
+      {
+        mode: "postgres",
+        auth: fakeAuth,
+        rateLimit: noRateLimit,
+        courseItemsStore,
+        userStore,
+      },
+      "true",
+    );
 
     const response = await app.request(
       jsonRequest("/courses", {
@@ -211,13 +235,117 @@ describe("course item KV protocol", () => {
         updatedAt: 90,
         lastModified: 80,
         deviceId: "old-device",
-        merge: false,
+        merge: true,
       }),
     );
     expect(response.status).toBe(200);
     expect(translatedCalls).toEqual([
-      ["user-1", { "11410": ["legacy-course"] }, 90, 80],
+      ["user-1", { "11410": ["legacy-course"] }, 90, 80, true],
     ]);
     expect(shadows).toEqual([["user-1", "courses"]]);
+  });
+
+  test("off keeps the legacy store.put path and disables item routes", async () => {
+    const puts: unknown[] = [];
+    const translations: unknown[] = [];
+    const courseItemsStore: CourseItemsStore = {
+      pull: async () => result,
+      push: async () => result,
+      applyLegacyWrite: async (...args) => {
+        translations.push(args);
+        return { value: result.value, changed: true };
+      },
+    };
+    const userStore: UserStore = {
+      get: async () => undefined,
+      list: async () => [],
+      put: async (...args) => {
+        puts.push(args);
+        return true;
+      },
+    };
+    const app = await createAppWithCourseItemsFlag(
+      {
+        mode: "postgres",
+        auth: fakeAuth,
+        rateLimit: noRateLimit,
+        courseItemsStore,
+        userStore,
+      },
+      undefined,
+    );
+
+    const legacy = await app.request(
+      jsonRequest("/courses", {
+        value: { "11410": ["local"] },
+        lastModified: 10,
+        updatedAt: 11,
+        deviceId: "device-a",
+        merge: true,
+      }),
+    );
+    const pull = await app.request("http://test/items/courses/pull?sinceRev=0");
+    const push = await app.request(
+      jsonRequest("/items/courses/push", { baseRev: 0, operations: [] }),
+    );
+
+    expect(legacy.status).toBe(200);
+    expect(puts).toEqual([
+      [
+        "user-1",
+        "courses",
+        {
+          value: { "11410": ["local"] },
+          lastModified: 10,
+          updatedAt: 11,
+          deviceId: "device-a",
+        },
+        { merge: true },
+      ],
+    ]);
+    expect(translations).toEqual([]);
+    expect(pull.status).toBe(503);
+    expect(push.status).toBe(503);
+  });
+
+  test("dual mode ignores the item flag and keeps Firestore-primary writes", async () => {
+    const puts: unknown[] = [];
+    const courseItemsStore: CourseItemsStore = {
+      pull: async () => result,
+      push: async () => result,
+      applyLegacyWrite: async () => ({ value: result.value, changed: true }),
+    };
+    const userStore: UserStore = {
+      get: async () => undefined,
+      list: async () => [],
+      put: async (...args) => {
+        puts.push(args);
+        return true;
+      },
+    };
+    const app = await createAppWithCourseItemsFlag(
+      {
+        mode: "dual",
+        auth: fakeAuth,
+        rateLimit: noRateLimit,
+        courseItemsStore,
+        userStore,
+      },
+      "true",
+    );
+
+    const legacy = await app.request(
+      jsonRequest("/courses", {
+        value: { "11410": ["local"] },
+        lastModified: 10,
+        merge: true,
+      }),
+    );
+    const pull = await app.request("http://test/items/courses/pull?sinceRev=0");
+
+    expect(legacy.status).toBe(200);
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.[3]).toEqual({ merge: true });
+    expect(pull.status).toBe(503);
   });
 });

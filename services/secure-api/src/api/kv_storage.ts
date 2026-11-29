@@ -9,6 +9,7 @@ import { validKeys } from "./kv_storage_contract";
 import {
   createUserStorageStore,
   resolveUserStorageMode,
+  resolveCourseItemsEnabled,
   type UserStore,
   type UserStorageMode,
 } from "../storage/userStore";
@@ -68,6 +69,7 @@ export const createKvStorageApp = ({
   userStore: injectedUserStore,
 }: KvStorageDependencies = {}) => {
   const mode = resolveUserStorageMode(configuredMode);
+  const courseItemsEnabled = resolveCourseItemsEnabled(mode);
   const courseItemOperationSchema = z.discriminatedUnion("type", [
     z.object({
       type: z.literal("put"),
@@ -132,7 +134,7 @@ export const createKvStorageApp = ({
       auth,
       rateLimit,
       async (c) => {
-        if (mode === "firestore") {
+        if (!courseItemsEnabled) {
           return c.json({ error: "courses_item_sync_unavailable" }, 503);
         }
         const { sinceRev } = c.req.valid("query");
@@ -153,7 +155,7 @@ export const createKvStorageApp = ({
       auth,
       rateLimit,
       async (c) => {
-        if (mode === "firestore") {
+        if (!courseItemsEnabled) {
           return c.json({ error: "courses_item_sync_unavailable" }, 503);
         }
         const { baseRev, operations } = c.req.valid("json");
@@ -221,12 +223,13 @@ export const createKvStorageApp = ({
           return c.json({ error: "invalid_key" }, 400);
         }
         const store = getUserStore(c);
-        if (key === "courses" && mode !== "firestore") {
+        if (key === "courses" && courseItemsEnabled) {
           const result = await courseItemsStore.applyLegacyWrite(
             c.var.user.userId,
             value,
             updatedAt ?? lastModified,
             lastModified,
+            merge,
           );
           if (result.changed) {
             await store.refreshShadow?.(c.var.user.userId, key);

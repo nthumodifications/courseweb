@@ -26,7 +26,9 @@ import {
 const DEVICE_ID_KEY = "nthumods_device_id";
 
 type CourseItemSyncData = {
-  lastRev: number;
+  // null marks a device that has never pulled the item protocol. A stored 0
+  // is still a real cursor after completing an empty first sync.
+  lastRev: number | null;
   baseValue: Record<string, string[]>;
 };
 
@@ -91,7 +93,7 @@ const useSyncedStorage = <T = unknown,>(
   });
   const [courseItemData, setCourseItemData] =
     useLocalStorage<CourseItemSyncData>(`${storageKey}__items-v1`, {
-      lastRev: 0,
+      lastRev: null,
       baseValue: {},
     });
   const [data, setDataState] = useState<SyncedData<T>>(() =>
@@ -224,10 +226,15 @@ const useSyncedStorage = <T = unknown,>(
     setUploadFailed(false);
     const startingState = courseItemDataRef.current;
     const startingValue = dataRef.current.value as Record<string, string[]>;
-    const pendingOperations = deriveCourseItemOperations(
-      startingState.baseValue,
-      startingValue,
-    );
+    const firstSync = typeof startingState.lastRev !== "number";
+    const startingRev =
+      typeof startingState.lastRev === "number" ? startingState.lastRev : 0;
+    const pendingOperations = firstSync
+      ? undefined
+      : deriveCourseItemOperations(startingState.baseValue, startingValue);
+    let firstSyncOperations: CourseItemOperation[] = [];
+    let operationsToPush =
+      pendingOperations ?? deriveCourseItemOperations({}, startingValue);
 
     const requestPullPage = async (sinceRev: number) => {
       const response = await authClient.api.kv.items.courses.pull.$get(
@@ -263,19 +270,55 @@ const useSyncedStorage = <T = unknown,>(
     };
 
     try {
-      const initialPull = await pullAll(startingState.lastRev);
+      const initialPull = await pullAll(startingRev);
+      firstSyncOperations = firstSync
+        ? (() => {
+            const liveItems = new Set<string>();
+            const tombstones = new Set<string>();
+            const nextPositionBySemester = new Map<string, number>();
+            for (const item of initialPull.items) {
+              const key = `${item.semester}\u0000${item.courseId}`;
+              if (item.deletedAt === null) {
+                liveItems.add(key);
+                nextPositionBySemester.set(
+                  item.semester,
+                  Math.max(
+                    nextPositionBySemester.get(item.semester) ?? 0,
+                    item.position + 1,
+                  ),
+                );
+              } else {
+                tombstones.add(key);
+              }
+            }
+
+            const operations: CourseItemOperation[] = [];
+            for (const [semester, courseIds] of Object.entries(startingValue)) {
+              for (const courseId of courseIds) {
+                const key = `${semester}\u0000${courseId}`;
+                if (liveItems.has(key) || tombstones.has(key)) continue;
+                const position = nextPositionBySemester.get(semester) ?? 0;
+                operations.push({ type: "put", semester, courseId, position });
+                nextPositionBySemester.set(semester, position + 1);
+                liveItems.add(key);
+              }
+            }
+            return operations;
+          })()
+        : [];
+      operationsToPush = pendingOperations ?? firstSyncOperations;
       let finalPull = initialPull;
-      if (pendingOperations.length > 0) {
+      if (operationsToPush.length > 0) {
         for (
           let offset = 0;
-          offset < pendingOperations.length;
+          offset < operationsToPush.length;
           offset += COURSE_ITEMS_PUSH_BATCH_SIZE
         ) {
           const response = await authClient.api.kv.items.courses.push.$post(
             {
               json: {
-                baseRev: startingState.lastRev,
-                operations: pendingOperations.slice(
+                baseRev: startingRev,
+                operations: operationsToPush.slice(
                   offset,
                   offset + COURSE_ITEMS_PUSH_BATCH_SIZE,
                 ),
@@ -290,7 +333,7 @@ const useSyncedStorage = <T = unknown,>(
             );
           }
         }
-        finalPull = await pullAll(startingState.lastRev);
+        finalPull = await pullAll(startingRev);
       }
 
       const serverValue = applyCourseItemChanges(
@@ -336,7 +379,7 @@ const useSyncedStorage = <T = unknown,>(
       console.error(error);
       setCourseItemsError(true);
       setCourseItemsReady(true);
-      setUploadFailed(pendingOperations.length > 0);
+      setUploadFailed(operationsToPush.length > 0);
     } finally {
       setUploading(false);
       courseItemsRunningRef.current = false;

@@ -87,6 +87,29 @@ export const resolveUserStorageMode = (
   );
 };
 
+let warnedCoursesItemsMode = false;
+
+/** The item protocol is only safe after Postgres is the KV source of truth. */
+export const resolveCourseItemsEnabled = (
+  mode: UserStorageMode,
+  configuredFlag = process.env["KV_COURSES_ITEMS"],
+) => {
+  if (
+    configuredFlag?.toLowerCase() !== "true" &&
+    configuredFlag?.toLowerCase() !== "on"
+  ) {
+    return false;
+  }
+  if (mode === "postgres-primary" || mode === "postgres") return true;
+  if (!warnedCoursesItemsMode) {
+    warnedCoursesItemsMode = true;
+    console.warn(
+      `KV_COURSES_ITEMS is enabled but ignored while KV_STORE_MODE=${mode}; expected postgres-primary or postgres`,
+    );
+  }
+  return false;
+};
+
 const storageRef = (firestore: Firestore, userId: string, key: string) =>
   firestore.collection("users").doc(userId).collection("storage").doc(key);
 

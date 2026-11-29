@@ -36,6 +36,7 @@ export interface CourseItemsStore {
     value: unknown,
     updatedAt: number,
     lastModified: number,
+    merge: boolean,
   ): Promise<{ value: CoursesValue; changed: boolean }>;
 }
 
@@ -195,6 +196,7 @@ export const translateLegacyCourseWrite = (options: {
   value: unknown;
   updatedAt: number;
   lastModified: number;
+  merge?: boolean;
   firstRev: number;
   now: number;
 }) => {
@@ -219,6 +221,14 @@ export const translateLegacyCourseWrite = (options: {
   const changedRows: CourseItemStateRow[] = [];
   let lastRev = options.firstRev;
   const incomingTime = Math.max(options.updatedAt, options.lastModified);
+  const nextPositionBySemester = new Map<string, number>();
+  for (const row of rowsByKey.values()) {
+    if (row.deletedAt) continue;
+    nextPositionBySemester.set(
+      row.semester,
+      Math.max(nextPositionBySemester.get(row.semester) ?? 0, row.position + 1),
+    );
+  }
   const apply = (operation: CourseItemOperation) => {
     const key = rowKey(operation.semester, operation.courseId);
     const current = rowsByKey.get(key);
@@ -239,22 +249,37 @@ export const translateLegacyCourseWrite = (options: {
 
   for (const [key, desiredItem] of desiredPositions) {
     const current = rowsByKey.get(key);
-    if (current?.deletedAt) {
-      // Legacy clients have no revision cursor; the client timestamp compared
-      // with the server tombstone time is the best available stale-snapshot signal.
-      if (
-        incomingTime <= current.deletedAt.getTime() ||
-        incomingTime <= current.modifiedAt
-      ) {
+    if (options.merge) {
+      // Merge writes are first-sync unions: retain every existing live item and
+      // its position, and append only items that can safely be restored.
+      if (current && !current.deletedAt) continue;
+      if (current?.deletedAt && incomingTime <= current.deletedAt.getTime()) {
+        // Legacy clients have no revision cursor. Clock skew can only affect
+        // restoring a course another device deleted.
         continue;
       }
-    } else if (current) {
-      if (
-        current.position === desiredItem.position ||
-        incomingTime <= current.modifiedAt
-      ) {
-        continue;
-      }
+      const position = nextPositionBySemester.get(desiredItem.semester) ?? 0;
+      apply({
+        type: "put",
+        semester: desiredItem.semester,
+        courseId: desiredItem.courseId,
+        position,
+      });
+      nextPositionBySemester.set(desiredItem.semester, position + 1);
+      continue;
+    }
+
+    if (current?.deletedAt && incomingTime <= current.deletedAt.getTime()) {
+      // Legacy clients have no revision cursor. Clock skew can only affect
+      // restoring a course another device deleted.
+      continue;
+    }
+    if (
+      current &&
+      !current.deletedAt &&
+      current.position === desiredItem.position
+    ) {
+      continue;
     }
     apply({
       type: "put",
@@ -264,19 +289,15 @@ export const translateLegacyCourseWrite = (options: {
     });
   }
 
-  for (const [key, current] of rowsByKey) {
-    if (
-      current.deletedAt ||
-      desiredPositions.has(key) ||
-      incomingTime <= current.modifiedAt
-    ) {
-      continue;
+  if (!options.merge) {
+    for (const [key, current] of rowsByKey) {
+      if (current.deletedAt || desiredPositions.has(key)) continue;
+      apply({
+        type: "delete",
+        semester: current.semester,
+        courseId: current.courseId,
+      });
     }
-    apply({
-      type: "delete",
-      semester: current.semester,
-      courseId: current.courseId,
-    });
   }
 
   return {
@@ -367,10 +388,27 @@ const writeDerivedBlob = async (
     VALUES (${userId}, 'courses', ${JSON.stringify(value)}::jsonb, ${now}, ${now}, 'courses-items')
     ON CONFLICT ("userId", "key") DO UPDATE SET
       "value" = EXCLUDED."value",
+      -- Keep the legacy blob timestamp monotonic so its client-clock staleness
+      -- gate remains usable after item-protocol writes.
       "updatedAt" = GREATEST(COALESCE("user_storage"."updatedAt", -1) + 1, EXCLUDED."updatedAt"),
       "lastModified" = GREATEST(COALESCE("user_storage"."lastModified", -1) + 1, EXCLUDED."lastModified"),
       "deviceId" = EXCLUDED."deviceId"
   `);
+};
+
+const readLegacyBlobUpdatedAt = async (
+  tx: CourseItemsTransaction,
+  userId: string,
+) => {
+  const rows = await tx.$queryRaw<
+    Array<{ updatedAt: number | null }>
+  >(Prisma.sql`
+    SELECT "updatedAt"
+    FROM ${tableSql("user_storage")}
+    WHERE "userId" = ${userId} AND "key" = 'courses'
+    FOR UPDATE
+  `);
+  return rows[0]?.updatedAt;
 };
 
 const ensureLegacyImported = async (
@@ -505,24 +543,38 @@ export class PostgresCourseItemsStore implements CourseItemsStore {
     value: unknown,
     updatedAt: number,
     lastModified: number,
+    merge: boolean,
   ) {
     return this.db.$transaction(async (tx) => {
       await lockUser(tx, userId);
       const initialState = await readState(tx, userId);
       if (!initialState)
         throw new Error("Course item sync state was not created");
+      const storedUpdatedAt = await readLegacyBlobUpdatedAt(tx, userId);
       const imported = await ensureLegacyImported(
         tx,
         userId,
         initialState,
         await readItems(tx, userId, true),
       );
+      if (
+        !merge &&
+        storedUpdatedAt !== undefined &&
+        storedUpdatedAt !== null &&
+        updatedAt <= storedUpdatedAt
+      ) {
+        return {
+          value: resultValue(imported.rows),
+          changed: imported.changed,
+        };
+      }
       const now = this.now();
       const translated = translateLegacyCourseWrite({
         rows: imported.rows,
         value,
         updatedAt,
         lastModified,
+        merge,
         firstRev: revisionNumber(imported.state.lastRev),
         now,
       });
