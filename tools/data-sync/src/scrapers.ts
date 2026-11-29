@@ -754,7 +754,7 @@ const downloadPDF = async (
   env: SyncEnvironment,
   url: string,
   c_key: string,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     const file = await retryWithBackoff(
       async () => {
@@ -790,10 +790,43 @@ const downloadPDF = async (
     );
 
     console.log(`Successfully uploaded PDF for ${c_key}`);
+    return true;
   } catch (error) {
     console.error(`Failed to download/upload PDF for ${c_key}:`, error);
+    return false;
   }
 };
+
+export function parseSyllabusMarkup(html: string): {
+  brief: string | null;
+  keywords: string | null;
+  content: string | null;
+  pdfHref: string | null;
+} {
+  const doc = parseHTML(html).document;
+  const briefCell = doc.querySelectorAll("table")[4]?.querySelector(".class2");
+  const contentCell = doc
+    .querySelectorAll("table")[5]
+    ?.querySelector(".class2");
+  const contentText = contentCell?.textContent ?? null;
+  const containsPdfMarker =
+    contentText?.includes("觀看上傳之檔案(.pdf)") ?? false;
+  const pdfHref = containsPdfMarker
+    ? (contentCell?.querySelector("a")?.getAttribute("href") ?? null)
+    : null;
+
+  return {
+    brief: briefCell?.textContent ?? null,
+    keywords: doc.querySelector("p")?.textContent ?? null,
+    content: containsPdfMarker ? null : contentText,
+    pdfHref,
+  };
+}
+
+export const isSyllabusPdfAvailable = (
+  pdfHref: string | null,
+  uploadSucceeded: boolean,
+) => Boolean(pdfHref && uploadSucceeded);
 
 /**
  * Parse content from syllabus HTML
@@ -804,32 +837,21 @@ const parseContent = async (
   c_key: string,
 ) => {
   console.log("parsing " + c_key);
-  const doc = parseHTML(html).document;
-  const brief = doc
-    .querySelectorAll("table")[4]
-    ?.querySelector(".class2")?.textContent;
-  const keywords = doc.querySelector("p")?.textContent;
-  let content = null;
-  if (
-    doc
-      .querySelectorAll("table")[5]
-      ?.querySelector(".class2")
-      ?.textContent?.includes("觀看上傳之檔案(.pdf)")
-  ) {
-    const url =
-      "https://www.ccxp.nthu.edu.tw" +
-      doc
-        .querySelectorAll("table")[5]
-        ?.querySelector(".class2 a")
-        ?.getAttribute("href");
-    await downloadPDF(env, url, c_key);
-  } else {
-    content = doc
-      .querySelectorAll("table")[5]
-      ?.querySelector(".class2")?.textContent;
-  }
+  const parsed = parseSyllabusMarkup(html);
+  const uploadSucceeded = parsed.pdfHref
+    ? await downloadPDF(
+        env,
+        new URL(parsed.pdfHref, "https://www.ccxp.nthu.edu.tw").toString(),
+        c_key,
+      )
+    : false;
 
-  return { brief, keywords, content };
+  return {
+    brief: parsed.brief,
+    keywords: parsed.keywords,
+    content: parsed.content,
+    hasFile: isSyllabusPdfAvailable(parsed.pdfHref, uploadSucceeded),
+  };
 };
 
 /**
@@ -905,6 +927,7 @@ export const scrapeSyllabus = async (
         brief: _brief,
         keywords,
         content: _content,
+        hasFile,
       } = await parseContent(env, html, raw_id);
 
       // sanitize brief and content to remove all <x> instances
@@ -919,7 +942,7 @@ export const scrapeSyllabus = async (
             brief,
             keywords: keywords?.split(",") ?? [],
             content,
-            has_file: content === null,
+            has_file: hasFile,
             updated_at: new Date().toISOString(),
           });
 

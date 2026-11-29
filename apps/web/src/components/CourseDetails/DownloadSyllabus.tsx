@@ -2,9 +2,13 @@ import { Button } from "@courseweb/ui";
 import { RawCourseID } from "@/types/courses";
 import { DownloadCloud } from "lucide-react";
 import useDictionary from "@/dictionaries/useDictionary";
+import { buildSyllabusPdfUrl } from "./syllabusPdfUrl";
 const DownloadSyllabus = ({ courseId }: { courseId: RawCourseID }) => {
   const dict = useDictionary();
-  const fileURL = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/syllabus/${encodeURIComponent(courseId)}.pdf`;
+  const fileURL = buildSyllabusPdfUrl(
+    import.meta.env.VITE_SUPABASE_URL,
+    courseId,
+  );
 
   return (
     <Button variant="outline" asChild>
