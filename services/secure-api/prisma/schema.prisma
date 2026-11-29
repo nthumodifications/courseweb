@@ -48,6 +48,8 @@ model User {
   plannerTemplateUses             PlannerTemplateUse[]
   resolvedPlannerTemplateReports  PlannerTemplateReport[] @relation("PlannerTemplateReportResolver")
   pushSubscriptions     PushSubscription[]
+  courseStorageItems   UserCourseStorageItem[]
+  courseStorageState   UserCourseStorageState?
 }
 
 model PushSubscription {
@@ -92,6 +94,33 @@ model UserStorage {
   @@id([userId, key])
   @@index([userId])
   @@map("user_storage")
+}
+
+// Courses are synchronized as independently versioned rows. `rev` is scoped
+// to the user and allocated while that user's state row is locked, which
+// gives pull cursors commit-ordered revisions without relying on device clocks.
+model UserCourseStorageItem {
+  userId     String
+  semester   String
+  courseId   String
+  position   Int
+  rev        BigInt
+  deletedAt  DateTime? @db.Timestamptz(3)
+  modifiedAt Float
+  user       User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, semester, courseId])
+  @@index([userId, rev])
+  @@map("user_course_storage_items")
+}
+
+model UserCourseStorageState {
+  userId         String  @id
+  lastRev        BigInt  @default(0)
+  legacyImported Boolean @default(false)
+  user           User    @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("user_course_storage_state")
 }
 
 // Every write an admin makes through the admin center lands here. Role changes

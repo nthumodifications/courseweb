@@ -42,6 +42,8 @@ export interface UserStore {
     record: UserStorageWrite,
     options: { merge: boolean },
   ): Promise<boolean>;
+  /** Best-effort copy of the current Postgres value to the Firestore shadow. */
+  refreshShadow?(userId: string, key: string): Promise<void>;
 }
 
 type FirestoreProvider = () => Firestore;
@@ -292,6 +294,9 @@ export const createUserStorageStore = ({
         void shadowCurrentPostgresRecord(firestore, postgres, userId, key);
         return written;
       },
+      async refreshShadow(userId, key) {
+        await shadowCurrentPostgresRecord(firestore, postgres, userId, key);
+      },
     };
   }
 
@@ -314,6 +319,9 @@ export const createUserStorageStore = ({
       const written = await firestore.put(userId, key, record, options);
       void shadowCurrentFirestoreRecord(firestore, postgres, userId, key);
       return written;
+    },
+    async refreshShadow(userId, key) {
+      await shadowCurrentPostgresRecord(firestore, postgres, userId, key);
     },
   };
 };
