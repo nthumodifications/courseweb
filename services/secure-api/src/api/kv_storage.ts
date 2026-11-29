@@ -9,20 +9,24 @@ import { validKeys } from "./kv_storage_contract";
 import {
   createUserStorageStore,
   resolveUserStorageMode,
-  resolveCourseItemsEnabled,
+  resolveItemSyncEnabled,
   type UserStore,
   type UserStorageMode,
 } from "../storage/userStore";
 import type { Prisma } from "@prisma/client";
 import {
-  PostgresCourseItemsStore,
-  type CourseItemsStore,
+  ITEM_SYNC_KEYS,
+  PostgresKeyedItemStore,
+  type ItemSyncKey,
+  type KeyedItemOperation,
+  type KeyedItemStore,
 } from "../storage/courseItemsStore";
 import {
   jsonValueSchema,
   kvKeyParamSchema,
   MAX_REQUEST_BODY_BYTES,
   MAX_JSON_VALUE_BYTES,
+  getBoundedJsonViolation,
   payloadTooLarge,
   zodValidationError,
 } from "../utils/payload_limits";
@@ -40,7 +44,7 @@ type KvStorageDependencies = {
   rateLimit?: MiddlewareHandler<SecureApiEnv>;
   getFirebaseAdmin?: typeof getFirebaseAdmin;
   mode?: UserStorageMode;
-  courseItemsStore?: CourseItemsStore;
+  itemStore?: KeyedItemStore;
   userStore?: UserStore;
 };
 
@@ -65,53 +69,190 @@ export const createKvStorageApp = ({
   rateLimit = userRateLimit as MiddlewareHandler<SecureApiEnv>,
   getFirebaseAdmin: getAdmin = getFirebaseAdmin,
   mode: configuredMode,
-  courseItemsStore = new PostgresCourseItemsStore(),
+  itemStore = new PostgresKeyedItemStore(),
   userStore: injectedUserStore,
 }: KvStorageDependencies = {}) => {
   const mode = resolveUserStorageMode(configuredMode);
-  const courseItemsEnabled = resolveCourseItemsEnabled(mode);
-  const courseItemOperationSchema = z.discriminatedUnion("type", [
-    z.object({
-      type: z.literal("put"),
-      semester: courseItemIdSchema(12),
-      courseId: courseItemIdSchema(128),
-      position: z.number().int().min(0).max(100_000),
-    }),
-    z.object({
-      type: z.literal("delete"),
-      semester: courseItemIdSchema(12),
-      courseId: courseItemIdSchema(128),
-    }),
-  ]);
-  const courseItemPushSchema = z
+  const itemSyncEnabled = resolveItemSyncEnabled(mode);
+  const itemKeyParamSchema = z.object({ key: z.enum(ITEM_SYNC_KEYS) });
+  const positionSchema = z.number().int().min(0).max(100_000);
+  const semesterSchema = courseItemIdSchema(12);
+  const customItemSchema = z
     .object({
-      baseRev: z.number().int().nonnegative().safe(),
-      operations: z
-        .array(courseItemOperationSchema)
-        .max(1_000, "too_many_items"),
+      id: courseItemIdSchema(128),
+      title: z.string().max(256),
+      shortCode: z.string().max(64).optional(),
+      venue: z.string().max(256).optional(),
+      note: z.string().max(2_048).optional(),
+      color: z.string().max(64),
+      slots: z
+        .array(
+          z
+            .object({
+              day: z.number().int().min(0).max(6),
+              start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+              end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(100),
     })
-    .superRefine((value, ctx) => {
-      const seen = new Set<string>();
-      for (const operation of value.operations) {
-        const key = `${operation.semester}\u0000${operation.courseId}`;
-        if (seen.has(key)) {
+    .strict()
+    .superRefine((item, ctx) => {
+      item.slots.forEach((slot, index) => {
+        if (slot.end <= slot.start) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: "duplicate_item_operation",
+            path: ["slots", index, "end"],
+            message: "invalid_custom_item_slot",
           });
-          return;
         }
-        seen.add(key);
-      }
-      const encoded = JSON.stringify(value);
-      if (new TextEncoder().encode(encoded).byteLength > MAX_JSON_VALUE_BYTES) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "value_too_large",
-        });
-      }
+      });
     });
-  const courseItemPullQuerySchema = z.object({
+  const legacyCustomItemSchema = z
+    .union([
+      customItemSchema,
+      z
+        .object({
+          id: courseItemIdSchema(128),
+          title: z.string().max(256).optional(),
+          shortCode: z.string().max(64).optional(),
+          venue: z.string().max(256).optional(),
+          note: z.string().max(2_048).optional(),
+          color: z.string().max(64).optional(),
+          schedule: z.array(z.string().max(128)).max(100),
+        })
+        .passthrough(),
+    ])
+    .superRefine((value, ctx) => {
+      const violation = getBoundedJsonViolation(value, {
+        maxBytes: 32 * 1024,
+        maxDepth: 16,
+        tooLargeCode: "value_too_large",
+        tooDeepCode: "value_too_deep",
+      });
+      if (violation)
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: violation });
+    });
+  const itemValueSchemas: Record<ItemSyncKey, z.ZodTypeAny> = {
+    courses: z
+      .object({ semester: semesterSchema, courseId: courseItemIdSchema(128) })
+      .strict(),
+    course_favourites: courseItemIdSchema(128),
+    timetable_custom_items: customItemSchema,
+  };
+  const legacyValueSchemas: Record<ItemSyncKey, z.ZodTypeAny> = {
+    courses: z.record(
+      semesterSchema,
+      z.array(courseItemIdSchema(128)).max(10_000),
+    ),
+    course_favourites: z.array(courseItemIdSchema(128)).max(10_000),
+    timetable_custom_items: z.record(
+      semesterSchema,
+      z.array(legacyCustomItemSchema).max(2_000),
+    ),
+  };
+  const makeItemPushSchema = (key: ItemSyncKey) => {
+    const putSchema = z
+      .object({
+        type: z.literal("put"),
+        itemId: z
+          .string()
+          .min(1)
+          .max(512)
+          .refine((value) => !value.includes("\u0000"), "invalid_item_id"),
+        value: itemValueSchemas[key],
+        position: positionSchema.nullable(),
+      })
+      .strict();
+    const deleteSchema = z
+      .object({
+        type: z.literal("delete"),
+        itemId: z
+          .string()
+          .min(1)
+          .max(512)
+          .refine((value) => !value.includes("\u0000"), "invalid_item_id"),
+      })
+      .strict();
+    return z
+      .object({
+        baseRev: z.number().int().nonnegative().safe(),
+        operations: z
+          .array(z.discriminatedUnion("type", [putSchema, deleteSchema]))
+          .max(1_000, "too_many_items"),
+      })
+      .superRefine((payload, ctx) => {
+        const seen = new Set<string>();
+        for (const operation of payload.operations) {
+          if (seen.has(operation.itemId)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "duplicate_item_operation",
+            });
+            return;
+          }
+          seen.add(operation.itemId);
+          if (operation.type === "put") {
+            let identity: unknown;
+            try {
+              identity = JSON.parse(operation.itemId);
+            } catch {
+              identity = null;
+            }
+            const identityMatches =
+              key === "course_favourites"
+                ? operation.itemId === operation.value
+                : Array.isArray(identity) &&
+                  identity.length === 2 &&
+                  (key === "courses"
+                    ? identity[0] === operation.value.semester &&
+                      identity[1] === operation.value.courseId
+                    : typeof identity[0] === "string" &&
+                      identity[0].length <= 12 &&
+                      !identity[0].includes("\u0000") &&
+                      identity[1] === operation.value.id);
+            if (!identityMatches) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "invalid_item_id",
+              });
+              return;
+            }
+            const itemViolation = getBoundedJsonViolation(operation.value, {
+              maxBytes: key === "timetable_custom_items" ? 32 * 1024 : 2 * 1024,
+              maxDepth: 16,
+              tooLargeCode: "value_too_large",
+              tooDeepCode: "value_too_deep",
+            });
+            if (itemViolation) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: itemViolation,
+              });
+              return;
+            }
+          }
+        }
+        const encoded = JSON.stringify(payload);
+        if (
+          new TextEncoder().encode(encoded).byteLength > MAX_JSON_VALUE_BYTES
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "value_too_large",
+          });
+        }
+      });
+  };
+  const itemPushSchemas = ITEM_SYNC_KEYS.map(makeItemPushSchema);
+  const itemPushSchema = z.union([
+    itemPushSchemas[0]!,
+    itemPushSchemas[1]!,
+    itemPushSchemas[2]!,
+  ]);
+  const itemPullQuerySchema = z.object({
     sinceRev: z.coerce.number().int().nonnegative().safe(),
   });
   const getUserStore = (c: Parameters<MiddlewareHandler<SecureApiEnv>>[0]) =>
@@ -129,18 +270,28 @@ export const createKvStorageApp = ({
       }),
     )
     .get(
-      "/items/courses/pull",
-      zValidator("query", courseItemPullQuerySchema, zodValidationError),
+      "/items/:key/pull",
+      zValidator("param", itemKeyParamSchema, zodValidationError),
+      zValidator("query", itemPullQuerySchema, zodValidationError),
       auth,
       rateLimit,
       async (c) => {
-        if (!courseItemsEnabled) {
-          return c.json({ error: "courses_item_sync_unavailable" }, 503);
+        const { key } = c.req.valid("param");
+        if (!itemSyncEnabled) {
+          return c.json(
+            {
+              error:
+                key === "courses"
+                  ? "courses_item_sync_unavailable"
+                  : "item_sync_unavailable",
+            },
+            503,
+          );
         }
         const { sinceRev } = c.req.valid("query");
-        const result = await courseItemsStore.pull(c.var.user.userId, sinceRev);
+        const result = await itemStore.pull(c.var.user.userId, key, sinceRev);
         if (result.changed) {
-          await getUserStore(c).refreshShadow?.(c.var.user.userId, "courses");
+          await getUserStore(c).refreshShadow?.(c.var.user.userId, key);
         }
         return c.json({
           rev: result.rev,
@@ -150,22 +301,39 @@ export const createKvStorageApp = ({
       },
     )
     .post(
-      "/items/courses/push",
-      zValidator("json", courseItemPushSchema, zodValidationError),
+      "/items/:key/push",
+      zValidator("param", itemKeyParamSchema, zodValidationError),
+      zValidator("json", itemPushSchema, zodValidationError),
       auth,
       rateLimit,
       async (c) => {
-        if (!courseItemsEnabled) {
-          return c.json({ error: "courses_item_sync_unavailable" }, 503);
+        const { key } = c.req.valid("param");
+        if (!itemSyncEnabled) {
+          return c.json(
+            {
+              error:
+                key === "courses"
+                  ? "courses_item_sync_unavailable"
+                  : "item_sync_unavailable",
+            },
+            503,
+          );
         }
-        const { baseRev, operations } = c.req.valid("json");
-        const result = await courseItemsStore.push(
+        const keyedPayload = makeItemPushSchema(key).safeParse(
+          c.req.valid("json"),
+        );
+        if (!keyedPayload.success) {
+          return zodValidationError(keyedPayload, c);
+        }
+        const { baseRev, operations } = keyedPayload.data;
+        const result = await itemStore.push(
           c.var.user.userId,
+          key,
           baseRev,
-          operations,
+          operations as KeyedItemOperation[],
         );
         if (result.changed) {
-          await getUserStore(c).refreshShadow?.(c.var.user.userId, "courses");
+          await getUserStore(c).refreshShadow?.(c.var.user.userId, key);
         }
         return c.json({
           rev: result.rev,
@@ -223,16 +391,22 @@ export const createKvStorageApp = ({
           return c.json({ error: "invalid_key" }, 400);
         }
         const store = getUserStore(c);
-        if (key === "courses" && courseItemsEnabled) {
-          const result = await courseItemsStore.applyLegacyWrite(
+        if (itemSyncEnabled && ITEM_SYNC_KEYS.includes(key as ItemSyncKey)) {
+          const itemKey = key as ItemSyncKey;
+          const validatedValue = legacyValueSchemas[itemKey].safeParse(value);
+          if (!validatedValue.success) {
+            return zodValidationError(validatedValue, c);
+          }
+          const result = await itemStore.applyLegacyWrite(
             c.var.user.userId,
-            value,
+            itemKey,
+            validatedValue.data,
             updatedAt ?? lastModified,
             lastModified,
             merge,
           );
           if (result.changed) {
-            await store.refreshShadow?.(c.var.user.userId, key);
+            await store.refreshShadow?.(c.var.user.userId, itemKey);
           }
           return c.json({ success: true });
         }

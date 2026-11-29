@@ -48,6 +48,21 @@ const pushCourseItems = mock(
       status: 200,
     }),
 );
+const courseItemId = (semester: string, courseId: string) =>
+  JSON.stringify([semester, courseId]);
+const courseChange = (
+  semester: string,
+  courseId: string,
+  position: number,
+  rev: number,
+  deletedAt: number | null = null,
+) => ({
+  itemId: courseItemId(semester, courseId),
+  value: { semester, courseId },
+  position,
+  rev,
+  deletedAt,
+});
 const user = {
   access_token: "test-access-token",
   expires_at: 1,
@@ -203,7 +218,7 @@ mock.module("@/config/auth", () => ({
       kv: {
         ":key": { $get: get, $post: post },
         items: {
-          courses: {
+          ":key": {
             pull: { $get: pullCourseItems },
             push: { $post: pushCourseItems },
           },
@@ -345,27 +360,9 @@ describe("useSyncedStorage remote read states", () => {
               rev: 3,
               hasMore: false,
               items: [
-                {
-                  semester: "11410",
-                  courseId: "SERVER-A",
-                  position: 0,
-                  rev: 1,
-                  deletedAt: null,
-                },
-                {
-                  semester: "11410",
-                  courseId: "SERVER-B",
-                  position: 1,
-                  rev: 2,
-                  deletedAt: null,
-                },
-                {
-                  semester: "11410",
-                  courseId: "DELETED-REMOTE",
-                  position: 2,
-                  rev: 3,
-                  deletedAt: 500,
-                },
+                courseChange("11410", "SERVER-A", 0, 1),
+                courseChange("11410", "SERVER-B", 1, 2),
+                courseChange("11410", "DELETED-REMOTE", 2, 3, 500),
               ],
             }),
             { status: 200 },
@@ -378,34 +375,10 @@ describe("useSyncedStorage remote read states", () => {
                 rev: 4,
                 hasMore: false,
                 items: [
-                  {
-                    semester: "11410",
-                    courseId: "SERVER-A",
-                    position: 0,
-                    rev: 1,
-                    deletedAt: null,
-                  },
-                  {
-                    semester: "11410",
-                    courseId: "SERVER-B",
-                    position: 1,
-                    rev: 2,
-                    deletedAt: null,
-                  },
-                  {
-                    semester: "11410",
-                    courseId: "DELETED-REMOTE",
-                    position: 2,
-                    rev: 3,
-                    deletedAt: 500,
-                  },
-                  {
-                    semester: "11410",
-                    courseId: "LOCAL-NEW",
-                    position: 2,
-                    rev: 4,
-                    deletedAt: null,
-                  },
+                  courseChange("11410", "SERVER-A", 0, 1),
+                  courseChange("11410", "SERVER-B", 1, 2),
+                  courseChange("11410", "DELETED-REMOTE", 2, 3, 500),
+                  courseChange("11410", "LOCAL-NEW", 2, 4),
                 ],
               }),
               { status: 200 },
@@ -446,14 +419,15 @@ describe("useSyncedStorage remote read states", () => {
           operations: [
             {
               type: "put",
-              semester: "11410",
-              courseId: "LOCAL-NEW",
+              itemId: courseItemId("11410", "LOCAL-NEW"),
+              value: { semester: "11410", courseId: "LOCAL-NEW" },
               position: 2,
             },
           ],
         },
       });
       expect(pullCourseItems.mock.calls[0]?.[0]).toMatchObject({
+        param: { key: "courses" },
         query: { sinceRev: "0" },
       });
       await cleanupSyncedStorage(rendered);
@@ -482,15 +456,7 @@ describe("useSyncedStorage remote read states", () => {
               JSON.stringify({
                 rev: 1,
                 hasMore: false,
-                items: [
-                  {
-                    semester: "11410",
-                    courseId: "LOCAL-COURSE",
-                    position: 0,
-                    rev: 1,
-                    deletedAt: null,
-                  },
-                ],
+                items: [courseChange("11410", "LOCAL-COURSE", 0, 1)],
               }),
               { status: 200 },
             ),
@@ -514,8 +480,8 @@ describe("useSyncedStorage remote read states", () => {
           operations: [
             {
               type: "put",
-              semester: "11410",
-              courseId: "LOCAL-COURSE",
+              itemId: courseItemId("11410", "LOCAL-COURSE"),
+              value: { semester: "11410", courseId: "LOCAL-COURSE" },
               position: 0,
             },
           ],
@@ -528,6 +494,273 @@ describe("useSyncedStorage remote read states", () => {
       ).toEqual({
         lastRev: 1,
         baseValue: { "11410": ["LOCAL-COURSE"] },
+      });
+      await cleanupSyncedStorage(rendered);
+    });
+
+    test("first favourites sync pulls first and pushes only additions", async () => {
+      setupSignedInStorage("course_favourites", {
+        value: ["DELETED", "LOCAL-NEW", "REMOTE"],
+        lastModified: 100,
+        updatedAt: 100,
+        deviceId: "device-a",
+      });
+      pullCourseItems
+        .mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                rev: 2,
+                hasMore: false,
+                items: [
+                  {
+                    itemId: "REMOTE",
+                    value: "REMOTE",
+                    position: 0,
+                    rev: 1,
+                    deletedAt: null,
+                  },
+                  {
+                    itemId: "DELETED",
+                    value: "DELETED",
+                    position: 1,
+                    rev: 2,
+                    deletedAt: 500,
+                  },
+                ],
+              }),
+              { status: 200 },
+            ),
+        )
+        .mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                rev: 3,
+                hasMore: false,
+                items: [
+                  {
+                    itemId: "REMOTE",
+                    value: "REMOTE",
+                    position: 0,
+                    rev: 1,
+                    deletedAt: null,
+                  },
+                  {
+                    itemId: "DELETED",
+                    value: "DELETED",
+                    position: 1,
+                    rev: 2,
+                    deletedAt: 500,
+                  },
+                  {
+                    itemId: "LOCAL-NEW",
+                    value: "LOCAL-NEW",
+                    position: 1,
+                    rev: 3,
+                    deletedAt: null,
+                  },
+                ],
+              }),
+              { status: 200 },
+            ),
+        );
+      pullCourseItems.mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              rev: 3,
+              items: [],
+              hasMore: false,
+            }),
+            { status: 200 },
+          ),
+      );
+      pushCourseItems.mockImplementationOnce(async () => {
+        expect(pullCourseItems.mock.calls).toHaveLength(1);
+        return new Response(
+          JSON.stringify({ rev: 3, items: [], hasMore: false }),
+          {
+            status: 200,
+          },
+        );
+      });
+
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("course_favourites", [], (local, remote) => [
+          ...new Set([...local, ...remote]),
+        ]),
+      );
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          result?.[2] === true &&
+          JSON.stringify(result[0]) === JSON.stringify(["REMOTE", "LOCAL-NEW"]),
+      );
+      expect(pullCourseItems.mock.calls[0]?.[0]).toMatchObject({
+        param: { key: "course_favourites" },
+      });
+      expect(pushCourseItems.mock.calls[0]?.[0]).toMatchObject({
+        param: { key: "course_favourites" },
+        json: {
+          baseRev: 0,
+          operations: [
+            {
+              type: "put",
+              itemId: "LOCAL-NEW",
+              value: "LOCAL-NEW",
+              position: 1,
+            },
+          ],
+        },
+      });
+      await cleanupSyncedStorage(rendered);
+    });
+
+    test("first custom timetable sync pulls first and pushes only missing IDs", async () => {
+      const serverItem = {
+        id: "server",
+        title: "Server version",
+        color: "#123456",
+        slots: [{ day: 0, start: "09:00", end: "10:00" }],
+      };
+      const localItem = {
+        id: "local",
+        title: "Local",
+        color: "#654321",
+        slots: [{ day: 1, start: "10:00", end: "11:00" }],
+      };
+      const deletedItem = {
+        id: "deleted",
+        title: "Deleted",
+        color: "#222222",
+        slots: [{ day: 2, start: "11:00", end: "12:00" }],
+      };
+      setupSignedInStorage("timetable_custom_items", {
+        value: {
+          "11410": [
+            { ...serverItem, title: "Local edit" },
+            localItem,
+            deletedItem,
+          ],
+        },
+        lastModified: 100,
+        updatedAt: 100,
+        deviceId: "device-a",
+      });
+      const customId = (id: string) => JSON.stringify(["11410", id]);
+      pullCourseItems
+        .mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                rev: 2,
+                hasMore: false,
+                items: [
+                  {
+                    itemId: customId("server"),
+                    value: serverItem,
+                    position: 0,
+                    rev: 1,
+                    deletedAt: null,
+                  },
+                  {
+                    itemId: customId("deleted"),
+                    value: deletedItem,
+                    position: 1,
+                    rev: 2,
+                    deletedAt: 500,
+                  },
+                ],
+              }),
+              { status: 200 },
+            ),
+        )
+        .mockImplementationOnce(
+          async () =>
+            new Response(
+              JSON.stringify({
+                rev: 3,
+                hasMore: false,
+                items: [
+                  {
+                    itemId: customId("server"),
+                    value: serverItem,
+                    position: 0,
+                    rev: 1,
+                    deletedAt: null,
+                  },
+                  {
+                    itemId: customId("deleted"),
+                    value: deletedItem,
+                    position: 1,
+                    rev: 2,
+                    deletedAt: 500,
+                  },
+                  {
+                    itemId: customId("local"),
+                    value: localItem,
+                    position: 1,
+                    rev: 3,
+                    deletedAt: null,
+                  },
+                ],
+              }),
+              { status: 200 },
+            ),
+        );
+      pullCourseItems.mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              rev: 3,
+              items: [],
+              hasMore: false,
+            }),
+            { status: 200 },
+          ),
+      );
+      pushCourseItems.mockImplementationOnce(async () => {
+        expect(pullCourseItems.mock.calls).toHaveLength(1);
+        return new Response(
+          JSON.stringify({ rev: 3, items: [], hasMore: false }),
+          {
+            status: 200,
+          },
+        );
+      });
+
+      const rendered = await renderSyncedStorage(() =>
+        useSyncedStorage("timetable_custom_items", {}, (local, remote) => ({
+          ...remote,
+          ...local,
+        })),
+      );
+      await waitForResult(
+        rendered.getResult,
+        (result) =>
+          result?.[2] === true &&
+          (result[0] as Record<string, unknown[]>)?.["11410"]?.length === 2,
+      );
+      expect(rendered.getResult()?.[0]).toEqual({
+        "11410": [serverItem, localItem],
+      });
+      expect(pullCourseItems.mock.calls[0]?.[0]).toMatchObject({
+        param: { key: "timetable_custom_items" },
+      });
+      expect(pushCourseItems.mock.calls[0]?.[0]).toMatchObject({
+        param: { key: "timetable_custom_items" },
+        json: {
+          baseRev: 0,
+          operations: [
+            {
+              type: "put",
+              itemId: customId("local"),
+              value: localItem,
+              position: 1,
+            },
+          ],
+        },
       });
       await cleanupSyncedStorage(rendered);
     });

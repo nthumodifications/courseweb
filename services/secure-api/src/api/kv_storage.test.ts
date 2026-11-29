@@ -1,16 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type { MiddlewareHandler } from "hono";
 import { mergeSyncedValue, validKeys } from "./kv_storage_contract";
-import type { CourseItemsStore } from "../storage/courseItemsStore";
+import type {
+  KeyedItemStore,
+  KeyedItemsResult,
+} from "../storage/courseItemsStore";
 import type { UserStore } from "../storage/userStore";
 
 const fakeAuth: MiddlewareHandler<any> = async (c, next) => {
   c.set("user", { userId: "user-1" });
   await next();
 };
-
 const noRateLimit: MiddlewareHandler<any> = async (_c, next) => next();
-
 const jsonRequest = (path: string, body: unknown) =>
   new Request(`http://test${path}`, {
     method: "POST",
@@ -18,7 +19,7 @@ const jsonRequest = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-const createAppWithCourseItemsFlag = async (
+const createAppWithItemFlag = async (
   dependencies: Parameters<
     (typeof import("./kv_storage"))["createKvStorageApp"]
   >[0],
@@ -36,138 +37,199 @@ const createAppWithCourseItemsFlag = async (
   }
 };
 
+const emptyResult: KeyedItemsResult = {
+  rev: 3,
+  items: [],
+  hasMore: false,
+  value: {},
+  changed: false,
+};
+const makeItemStore = (overrides: Partial<KeyedItemStore> = {}) =>
+  ({
+    pull: async () => emptyResult,
+    push: async () => emptyResult,
+    applyLegacyWrite: async () => ({ value: {}, changed: false }),
+    ...overrides,
+  }) satisfies KeyedItemStore;
+
+const customItem = {
+  id: "custom-1",
+  title: "Custom class",
+  color: "#123456",
+  slots: [{ day: 0, start: "09:00", end: "10:00" }],
+};
+
 describe("KV timetable custom-item contract", () => {
   test("rejects an invalid KV store mode while constructing the app", async () => {
     const { createKvStorageApp } = await import("./kv_storage");
-
     expect(() => createKvStorageApp({ mode: "invalid" } as never)).toThrow(
       "Invalid KV_STORE_MODE=invalid; expected firestore, dual, postgres-primary, or postgres",
     );
   });
 
-  test("allows the custom timetable storage key", () => {
+  test("allows the supported and existing KV keys", () => {
     expect(validKeys).toContain("timetable_custom_items");
-  });
-
-  test("allows the self-reported grades storage key", () => {
+    expect(validKeys).toContain("course_favourites");
     expect(validKeys).toContain("grades");
-  });
-
-  test("allows the timetable display settings storage key", () => {
     expect(validKeys).toContain("timetable-display-settings");
   });
 
-  test("merges custom items by id and lets incoming edits win", () => {
+  test("legacy merge contract preserves the stored shape", () => {
     expect(
       mergeSyncedValue(
         "timetable_custom_items",
         {
           "11410": [
             { id: "keep", title: "Keep" },
-            { id: "edit", title: "Old title" },
+            { id: "edit", title: "Old" },
           ],
         },
         {
           "11410": [
             { id: "new", title: "New" },
-            { id: "edit", title: "New title" },
+            { id: "edit", title: "Edited" },
           ],
         },
       ),
     ).toEqual({
       "11410": [
         { id: "keep", title: "Keep" },
-        { id: "edit", title: "New title" },
+        { id: "edit", title: "Edited" },
         { id: "new", title: "New" },
       ],
     });
+    expect(
+      mergeSyncedValue("course_favourites", ["A", "B"], ["B", "C"]),
+    ).toEqual(["A", "B", "C"]);
   });
 });
 
-describe("course item KV protocol", () => {
-  const result = {
-    rev: 3,
-    items: [
-      {
-        semester: "11410",
-        courseId: "CS101",
-        position: 0,
-        rev: 3,
-        deletedAt: null,
-      },
-    ],
-    hasMore: false,
-    value: { "11410": ["CS101"] },
-    changed: false,
-  };
-
-  test("validates authenticated pull and push item endpoints", async () => {
+describe("keyed item KV protocol", () => {
+  test("routes pull and push for each supported key through one store", async () => {
     const calls: unknown[] = [];
-    const courseItemsStore: CourseItemsStore = {
-      pull: async (_userId, sinceRev) => {
-        calls.push(["pull", sinceRev]);
+    const result = { ...emptyResult, value: ["CS101"] };
+    const itemStore = makeItemStore({
+      pull: async (_userId, key, sinceRev) => {
+        calls.push(["pull", key, sinceRev]);
+        return {
+          ...result,
+          value: key === "course_favourites" ? ["CS101"] : {},
+        };
+      },
+      push: async (_userId, key, baseRev, operations) => {
+        calls.push(["push", key, baseRev, operations]);
         return result;
       },
-      push: async (_userId, baseRev, operations) => {
-        calls.push(["push", baseRev, operations]);
-        return result;
-      },
-      applyLegacyWrite: async () => ({ value: result.value, changed: false }),
-    };
-    const userStore: UserStore = {
-      get: async () => undefined,
-      list: async () => [],
-      put: async () => true,
-    };
-    const app = await createAppWithCourseItemsFlag(
-      {
-        mode: "postgres",
-        auth: fakeAuth,
-        rateLimit: noRateLimit,
-        courseItemsStore,
-        userStore,
-      },
+    });
+    const app = await createAppWithItemFlag(
+      { mode: "postgres", auth: fakeAuth, rateLimit: noRateLimit, itemStore },
       "on",
     );
+    const operations = [
+      {
+        key: "courses",
+        itemId: JSON.stringify(["11410", "CS101"]),
+        value: { semester: "11410", courseId: "CS101" },
+      },
+      { key: "course_favourites", itemId: "CS101", value: "CS101" },
+      {
+        key: "timetable_custom_items",
+        itemId: JSON.stringify(["11410", "custom-1"]),
+        value: customItem,
+      },
+    ] as const;
 
-    const pull = await app.request("http://test/items/courses/pull?sinceRev=2");
-    expect(pull.status).toBe(200);
-    expect(await pull.json()).toEqual({
-      rev: 3,
-      items: result.items,
-      hasMore: false,
-    });
-    const push = await app.request(
-      jsonRequest("/items/courses/push", {
-        baseRev: 2,
-        operations: [
-          { type: "put", semester: "11410", courseId: "CS101", position: 0 },
-        ],
-      }),
-    );
-    expect(push.status).toBe(200);
-    expect(calls).toEqual([
-      ["pull", 2],
-      [
-        "push",
-        2,
-        [{ type: "put", semester: "11410", courseId: "CS101", position: 0 }],
-      ],
+    for (const { key, itemId, value } of operations) {
+      const pull = await app.request(
+        `http://test/items/${key}/pull?sinceRev=2`,
+      );
+      expect(pull.status).toBe(200);
+      const push = await app.request(
+        jsonRequest(`/items/${key}/push`, {
+          baseRev: 2,
+          operations: [{ type: "put", itemId, value, position: 0 }],
+        }),
+      );
+      expect(push.status).toBe(200);
+    }
+    expect(calls.map((call) => (call as unknown[]).slice(0, 3))).toEqual([
+      ["pull", "courses", 2],
+      ["push", "courses", 2],
+      ["pull", "course_favourites", 2],
+      ["push", "course_favourites", 2],
+      ["pull", "timetable_custom_items", 2],
+      ["push", "timetable_custom_items", 2],
     ]);
   });
 
-  test("rejects duplicate and oversized operation batches", async () => {
-    const courseItemsStore: CourseItemsStore = {
-      pull: async () => result,
-      push: async () => result,
-      applyLegacyWrite: async () => ({ value: result.value, changed: false }),
-    };
-    const app = await createAppWithCourseItemsFlag(
+  test("restricts route keys and validates key-specific item values", async () => {
+    const app = await createAppWithItemFlag(
       {
         mode: "postgres",
         auth: fakeAuth,
         rateLimit: noRateLimit,
-        courseItemsStore,
+        itemStore: makeItemStore(),
+      },
+      "true",
+    );
+    const unsupported = await app.request(
+      "http://test/items/grades/pull?sinceRev=0",
+    );
+    expect(unsupported.status).toBe(400);
+    const badCourseItem = await app.request(
+      jsonRequest("/items/courses/push", {
+        baseRev: 0,
+        operations: [
+          {
+            type: "put",
+            itemId: "wrong",
+            value: { semester: "11410", courseId: "CS101" },
+            position: 0,
+          },
+        ],
+      }),
+    );
+    expect(badCourseItem.status).toBe(400);
+    const badCustomItem = await app.request(
+      jsonRequest("/items/timetable_custom_items/push", {
+        baseRev: 0,
+        operations: [
+          {
+            type: "put",
+            itemId: JSON.stringify(["11410", "bad"]),
+            value: {
+              ...customItem,
+              slots: [{ day: 8, start: "09:00", end: "10:00" }],
+            },
+            position: 0,
+          },
+        ],
+      }),
+    );
+    expect(badCustomItem.status).toBe(400);
+    const wrongKeyShape = await app.request(
+      jsonRequest("/items/course_favourites/push", {
+        baseRev: 0,
+        operations: [
+          {
+            type: "put",
+            itemId: JSON.stringify(["11410", "CS101"]),
+            value: { semester: "11410", courseId: "CS101" },
+            position: 0,
+          },
+        ],
+      }),
+    );
+    expect(wrongKeyShape.status).toBe(400);
+  });
+
+  test("rejects duplicate and oversized operation batches", async () => {
+    const app = await createAppWithItemFlag(
+      {
+        mode: "postgres",
+        auth: fakeAuth,
+        rateLimit: noRateLimit,
+        itemStore: makeItemStore(),
       },
       "true",
     );
@@ -175,8 +237,8 @@ describe("course item KV protocol", () => {
       jsonRequest("/items/courses/push", {
         baseRev: 0,
         operations: [
-          { type: "delete", semester: "11410", courseId: "CS101" },
-          { type: "delete", semester: "11410", courseId: "CS101" },
+          { type: "delete", itemId: JSON.stringify(["11410", "CS101"]) },
+          { type: "delete", itemId: JSON.stringify(["11410", "CS101"]) },
         ],
       }),
     );
@@ -186,12 +248,11 @@ describe("course item KV protocol", () => {
     });
 
     const oversized = await app.request(
-      jsonRequest("/items/courses/push", {
+      jsonRequest("/items/course_favourites/push", {
         baseRev: 0,
         operations: Array.from({ length: 1_001 }, (_, index) => ({
           type: "delete",
-          semester: "11410",
-          courseId: `CS${index}`,
+          itemId: `CS${index}`,
         })),
       }),
     );
@@ -199,17 +260,15 @@ describe("course item KV protocol", () => {
     expect(await oversized.json()).toEqual({ error: "too_many_items" });
   });
 
-  test("translates a legacy whole-value write and persists the derived blob", async () => {
+  test("translates legacy whole-value writes for every item key", async () => {
     const translatedCalls: unknown[] = [];
     const shadows: unknown[] = [];
-    const courseItemsStore: CourseItemsStore = {
-      pull: async () => result,
-      push: async () => result,
+    const itemStore = makeItemStore({
       applyLegacyWrite: async (...args) => {
         translatedCalls.push(args);
-        return { value: { "11410": ["server-current"] }, changed: true };
+        return { value: {}, changed: true };
       },
-    };
+    });
     const userStore: UserStore = {
       get: async () => undefined,
       list: async () => [],
@@ -218,44 +277,47 @@ describe("course item KV protocol", () => {
         shadows.push(args);
       },
     };
-    const app = await createAppWithCourseItemsFlag(
+    const app = await createAppWithItemFlag(
       {
         mode: "postgres",
         auth: fakeAuth,
         rateLimit: noRateLimit,
-        courseItemsStore,
+        itemStore,
         userStore,
       },
       "true",
     );
-
-    const response = await app.request(
-      jsonRequest("/courses", {
-        value: { "11410": ["legacy-course"] },
-        updatedAt: 90,
-        lastModified: 80,
-        deviceId: "old-device",
-        merge: true,
-      }),
+    const writes = [
+      ["courses", { "11410": ["CS101"] }],
+      ["course_favourites", ["CS101"]],
+      ["timetable_custom_items", { "11410": [customItem] }],
+    ] as const;
+    for (const [key, value] of writes) {
+      const response = await app.request(
+        jsonRequest(`/${key}`, {
+          value,
+          updatedAt: 90,
+          lastModified: 80,
+          merge: true,
+        }),
+      );
+      expect(response.status).toBe(200);
+    }
+    expect(translatedCalls).toEqual(
+      writes.map(([key, value]) => ["user-1", key, value, 90, 80, true]),
     );
-    expect(response.status).toBe(200);
-    expect(translatedCalls).toEqual([
-      ["user-1", { "11410": ["legacy-course"] }, 90, 80, true],
-    ]);
-    expect(shadows).toEqual([["user-1", "courses"]]);
+    expect(shadows).toEqual(writes.map(([key]) => ["user-1", key]));
   });
 
-  test("off keeps the legacy store.put path and disables item routes", async () => {
+  test("flag off preserves legacy blob writes and disables item routes", async () => {
     const puts: unknown[] = [];
     const translations: unknown[] = [];
-    const courseItemsStore: CourseItemsStore = {
-      pull: async () => result,
-      push: async () => result,
+    const itemStore = makeItemStore({
       applyLegacyWrite: async (...args) => {
         translations.push(args);
-        return { value: result.value, changed: true };
+        return { value: {}, changed: true };
       },
-    };
+    });
     const userStore: UserStore = {
       get: async () => undefined,
       list: async () => [],
@@ -264,57 +326,69 @@ describe("course item KV protocol", () => {
         return true;
       },
     };
-    const app = await createAppWithCourseItemsFlag(
+    const app = await createAppWithItemFlag(
       {
         mode: "postgres",
         auth: fakeAuth,
         rateLimit: noRateLimit,
-        courseItemsStore,
+        itemStore,
         userStore,
       },
       undefined,
     );
-
-    const legacy = await app.request(
-      jsonRequest("/courses", {
-        value: { "11410": ["local"] },
-        lastModified: 10,
-        updatedAt: 11,
-        deviceId: "device-a",
-        merge: true,
-      }),
+    const legacyValues = [
+      ["courses", { "11410": ["CS101"] }],
+      ["course_favourites", ["CS101"]],
+      ["timetable_custom_items", { "11410": [customItem] }],
+    ] as const;
+    const legacyResponses = [];
+    for (const [key, value] of legacyValues) {
+      legacyResponses.push(
+        await app.request(
+          jsonRequest(`/${key}`, {
+            value,
+            lastModified: 10,
+            updatedAt: 11,
+            deviceId: "device-a",
+            merge: true,
+          }),
+        ),
+      );
+    }
+    const pulls = await Promise.all(
+      legacyValues.map(([key]) =>
+        app.request(`http://test/items/${key}/pull?sinceRev=0`),
+      ),
     );
-    const pull = await app.request("http://test/items/courses/pull?sinceRev=0");
-    const push = await app.request(
-      jsonRequest("/items/courses/push", { baseRev: 0, operations: [] }),
+    const pushes = await Promise.all(
+      legacyValues.map(([key]) =>
+        app.request(
+          jsonRequest(`/items/${key}/push`, { baseRev: 0, operations: [] }),
+        ),
+      ),
     );
 
-    expect(legacy.status).toBe(200);
-    expect(puts).toEqual([
-      [
-        "user-1",
-        "courses",
-        {
-          value: { "11410": ["local"] },
-          lastModified: 10,
-          updatedAt: 11,
-          deviceId: "device-a",
-        },
-        { merge: true },
-      ],
+    expect(legacyResponses.map((response) => response.status)).toEqual([
+      200, 200, 200,
     ]);
+    expect(puts).toEqual(
+      legacyValues.map(([key, value]) => [
+        "user-1",
+        key,
+        { value, lastModified: 10, updatedAt: 11, deviceId: "device-a" },
+        { merge: true },
+      ]),
+    );
     expect(translations).toEqual([]);
-    expect(pull.status).toBe(503);
-    expect(push.status).toBe(503);
+    expect(pulls.map((response) => response.status)).toEqual([503, 503, 503]);
+    expect(pushes.map((response) => response.status)).toEqual([503, 503, 503]);
+    expect(await pulls[0]?.json()).toEqual({
+      error: "courses_item_sync_unavailable",
+    });
   });
 
   test("dual mode ignores the item flag and keeps Firestore-primary writes", async () => {
     const puts: unknown[] = [];
-    const courseItemsStore: CourseItemsStore = {
-      pull: async () => result,
-      push: async () => result,
-      applyLegacyWrite: async () => ({ value: result.value, changed: true }),
-    };
     const userStore: UserStore = {
       get: async () => undefined,
       list: async () => [],
@@ -323,17 +397,16 @@ describe("course item KV protocol", () => {
         return true;
       },
     };
-    const app = await createAppWithCourseItemsFlag(
+    const app = await createAppWithItemFlag(
       {
         mode: "dual",
         auth: fakeAuth,
         rateLimit: noRateLimit,
-        courseItemsStore,
+        itemStore: makeItemStore(),
         userStore,
       },
       "true",
     );
-
     const legacy = await app.request(
       jsonRequest("/courses", {
         value: { "11410": ["local"] },
@@ -342,7 +415,6 @@ describe("course item KV protocol", () => {
       }),
     );
     const pull = await app.request("http://test/items/courses/pull?sinceRev=0");
-
     expect(legacy.status).toBe(200);
     expect(puts).toHaveLength(1);
     expect(puts[0]?.[3]).toEqual({ merge: true });

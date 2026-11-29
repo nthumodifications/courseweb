@@ -59,11 +59,12 @@ The supported values are exactly `firestore`, `dual`, `postgres-primary`, and
 other non-empty value prevents the service from serving requests. The Docker
 Compose default is also `firestore`.
 
-`KV_COURSES_ITEMS` is a separate, default-off rollout flag for per-item courses
-sync. Set it to `on` (or `true`) only after the secure-api is using
+`KV_COURSES_ITEMS` is a separate, default-off rollout flag for per-item
+`courses`, `course_favourites`, and `timetable_custom_items` sync. Set it to
+`on` (or `true`) only after the secure-api is using
 `postgres-primary` or `postgres`; it is ignored in `dual` and `firestore` modes,
-with one warning per process. While off, `/kv/courses` follows the legacy
-whole-value store path and `/kv/items/courses/*` returns `503`.
+with one warning per process. While off, all three keys follow the legacy
+whole-value store path and `/kv/items/:key/*` returns `503`.
 
 ### Web Push notifications
 

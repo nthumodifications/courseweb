@@ -11,13 +11,15 @@ import {
   nextUpdatedAt,
   normalizeSyncedData,
   reconcileSyncedData,
-  applyCourseItemChanges,
-  applyCourseItemOperations,
-  deriveCourseItemOperations,
+  applySyncedItemChanges,
+  applySyncedItemOperations,
+  deriveSyncedItemOperations,
+  deriveFirstSyncedItemAdditions,
   type MergeData,
   type SyncedData,
-  type CourseItemChange,
-  type CourseItemOperation,
+  type ItemSyncKey,
+  type SyncedItemChange,
+  type SyncedItemOperation,
   valuesEqual,
   saveCourseBackup,
   writeSyncedStorageBackup,
@@ -25,20 +27,25 @@ import {
 
 const DEVICE_ID_KEY = "nthumods_device_id";
 
-type CourseItemSyncData = {
+type ItemSyncData = {
   // null marks a device that has never pulled the item protocol. A stored 0
   // is still a real cursor after completing an empty first sync.
   lastRev: number | null;
-  baseValue: Record<string, string[]>;
+  baseValue: unknown;
 };
 
-type CourseItemsPullResponse = {
+type ItemsPullResponse = {
   rev: number;
-  items: CourseItemChange[];
+  items: SyncedItemChange[];
   hasMore: boolean;
 };
 
-const COURSE_ITEMS_PUSH_BATCH_SIZE = 1_000;
+const ITEMS_PUSH_BATCH_SIZE = 1_000;
+const ITEM_SYNC_KEYS: ItemSyncKey[] = [
+  "courses",
+  "course_favourites",
+  "timetable_custom_items",
+];
 
 const randomSuffix = () => {
   const bytes = new Uint8Array(8);
@@ -80,8 +87,9 @@ const useSyncedStorage = <T = unknown,>(
   const userId = user?.profile.sub;
   // Owner: NTHUMods timetable maintainers. Remove by 2026-12-17 after the
   // 2026-12-03 Postgres cutover (see issue #1023); default off for staging.
-  const useCourseItemsSync =
-    key === "courses" && import.meta.env.VITE_KV_COURSES_ITEMS_SYNC === "true";
+  const useItemSync =
+    ITEM_SYNC_KEYS.includes(key as ItemSyncKey) &&
+    import.meta.env.VITE_KV_COURSES_ITEMS_SYNC === "true";
   const storageKey = getSyncedStorageKey(key, userId);
   const storageKeyRef = useRef(storageKey);
   const storageKeyChanged = storageKeyRef.current !== storageKey;
@@ -91,32 +99,32 @@ const useSyncedStorage = <T = unknown,>(
     updatedAt: -1,
     deviceId,
   });
-  const [courseItemData, setCourseItemData] =
-    useLocalStorage<CourseItemSyncData>(`${storageKey}__items-v1`, {
+  const [itemSyncData, setItemSyncData] = useLocalStorage<ItemSyncData>(
+    `${storageKey}__items-v1`,
+    {
       lastRev: null,
-      baseValue: {},
-    });
+      baseValue: defaultValue,
+    },
+  );
   const [data, setDataState] = useState<SyncedData<T>>(() =>
     normalizeSyncedData<T>(localData, deviceId),
   );
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFailed, setUploadFailed] = useState(false);
-  const [courseItemsReady, setCourseItemsReady] = useState(false);
-  const [courseItemsError, setCourseItemsError] = useState(false);
+  const [itemSyncReady, setItemSyncReady] = useState(false);
+  const [itemSyncError, setItemSyncError] = useState(false);
   const authSessionKey = user?.expires_at ?? 0;
   const reconciledUserRef = useRef<string>();
   const localFallbackSettledRef = useRef<string>();
   const uploadedVersionRef = useRef<string>();
   const dataRef = useRef(data);
   dataRef.current = data;
-  const courseItemDataRef = useRef(courseItemData);
-  courseItemDataRef.current = courseItemData;
-  const courseItemsRunningRef = useRef(false);
-  const courseItemsRerunRef = useRef(false);
-  const courseItemsSyncRef = useRef<(() => Promise<void>) | undefined>(
-    undefined,
-  );
+  const itemSyncDataRef = useRef(itemSyncData);
+  itemSyncDataRef.current = itemSyncData;
+  const itemSyncRunningRef = useRef(false);
+  const itemSyncRerunRef = useRef(false);
+  const itemSyncRef = useRef<(() => Promise<void>) | undefined>(undefined);
 
   const persistLocalData = useCallback(
     (nextData: SyncedData<T>) => {
@@ -140,7 +148,7 @@ const useSyncedStorage = <T = unknown,>(
   } = useQuery<SyncedData<T> | null>({
     queryKey: ["kv", userId ?? "anonymous", authSessionKey, key],
     enabled: Boolean(
-      isAuthenticated && userId && user?.access_token && !useCourseItemsSync,
+      isAuthenticated && userId && user?.access_token && !useItemSync,
     ),
     queryFn: async () => {
       const response = await authClient.api.kv[":key"].$get(
@@ -205,9 +213,9 @@ const useSyncedStorage = <T = unknown,>(
     [isAuthenticated, key, user],
   );
 
-  const runCourseItemsSync = useCallback(async () => {
+  const runItemSync = useCallback(async () => {
     if (
-      !useCourseItemsSync ||
+      !useItemSync ||
       !userId ||
       !user?.access_token ||
       !isAuthenticated ||
@@ -216,37 +224,41 @@ const useSyncedStorage = <T = unknown,>(
     ) {
       return;
     }
-    if (courseItemsRunningRef.current) {
-      courseItemsRerunRef.current = true;
+    if (itemSyncRunningRef.current) {
+      itemSyncRerunRef.current = true;
       return;
     }
 
-    courseItemsRunningRef.current = true;
+    itemSyncRunningRef.current = true;
     setUploading(true);
     setUploadFailed(false);
-    const startingState = courseItemDataRef.current;
-    const startingValue = dataRef.current.value as Record<string, string[]>;
+    const startingState = itemSyncDataRef.current;
+    const itemKey = key as ItemSyncKey;
+    const startingValue = dataRef.current.value;
     const firstSync = typeof startingState.lastRev !== "number";
     const startingRev =
       typeof startingState.lastRev === "number" ? startingState.lastRev : 0;
     const pendingOperations = firstSync
       ? undefined
-      : deriveCourseItemOperations(startingState.baseValue, startingValue);
-    let firstSyncOperations: CourseItemOperation[] = [];
-    let operationsToPush =
-      pendingOperations ?? deriveCourseItemOperations({}, startingValue);
+      : deriveSyncedItemOperations(
+          itemKey,
+          startingState.baseValue,
+          startingValue,
+        );
+    let firstSyncOperations: SyncedItemOperation[] = [];
+    let operationsToPush = pendingOperations ?? [];
 
     const requestPullPage = async (sinceRev: number) => {
-      const response = await authClient.api.kv.items.courses.pull.$get(
-        { query: { sinceRev: String(sinceRev) } },
+      const response = await authClient.api.kv.items[":key"].pull.$get(
+        { param: { key: itemKey }, query: { sinceRev: String(sinceRev) } },
         { headers: { Authorization: `Bearer ${user.access_token}` } },
       );
-      const payload = (await response.json()) as CourseItemsPullResponse & {
+      const payload = (await response.json()) as ItemsPullResponse & {
         error?: string;
       };
       if (!response.ok || payload.error) {
         throw new Error(
-          payload.error || `Failed to pull courses: ${response.status}`,
+          payload.error || `Failed to pull ${itemKey}: ${response.status}`,
         );
       }
       return payload;
@@ -254,16 +266,16 @@ const useSyncedStorage = <T = unknown,>(
 
     const pullAll = async (sinceRev: number) => {
       let cursor = sinceRev;
-      const items: CourseItemChange[] = [];
+      const items: SyncedItemChange[] = [];
       while (true) {
         const page = await requestPullPage(cursor);
         items.push(...page.items);
         if (page.rev < cursor) {
-          throw new Error("Course item pull revision moved backwards");
+          throw new Error("Item sync pull revision moved backwards");
         }
         if (!page.hasMore) return { rev: page.rev, items };
         if (page.rev <= cursor) {
-          throw new Error("Course item pull cursor did not advance");
+          throw new Error("Item sync pull cursor did not advance");
         }
         cursor = page.rev;
       }
@@ -272,39 +284,11 @@ const useSyncedStorage = <T = unknown,>(
     try {
       const initialPull = await pullAll(startingRev);
       firstSyncOperations = firstSync
-        ? (() => {
-            const liveItems = new Set<string>();
-            const tombstones = new Set<string>();
-            const nextPositionBySemester = new Map<string, number>();
-            for (const item of initialPull.items) {
-              const key = `${item.semester}\u0000${item.courseId}`;
-              if (item.deletedAt === null) {
-                liveItems.add(key);
-                nextPositionBySemester.set(
-                  item.semester,
-                  Math.max(
-                    nextPositionBySemester.get(item.semester) ?? 0,
-                    item.position + 1,
-                  ),
-                );
-              } else {
-                tombstones.add(key);
-              }
-            }
-
-            const operations: CourseItemOperation[] = [];
-            for (const [semester, courseIds] of Object.entries(startingValue)) {
-              for (const courseId of courseIds) {
-                const key = `${semester}\u0000${courseId}`;
-                if (liveItems.has(key) || tombstones.has(key)) continue;
-                const position = nextPositionBySemester.get(semester) ?? 0;
-                operations.push({ type: "put", semester, courseId, position });
-                nextPositionBySemester.set(semester, position + 1);
-                liveItems.add(key);
-              }
-            }
-            return operations;
-          })()
+        ? deriveFirstSyncedItemAdditions(
+            itemKey,
+            startingValue,
+            initialPull.items,
+          )
         : [];
       operationsToPush = pendingOperations ?? firstSyncOperations;
       let finalPull = initialPull;
@@ -312,15 +296,16 @@ const useSyncedStorage = <T = unknown,>(
         for (
           let offset = 0;
           offset < operationsToPush.length;
-          offset += COURSE_ITEMS_PUSH_BATCH_SIZE
+          offset += ITEMS_PUSH_BATCH_SIZE
         ) {
-          const response = await authClient.api.kv.items.courses.push.$post(
+          const response = await authClient.api.kv.items[":key"].push.$post(
             {
+              param: { key: itemKey },
               json: {
                 baseRev: startingRev,
                 operations: operationsToPush.slice(
                   offset,
-                  offset + COURSE_ITEMS_PUSH_BATCH_SIZE,
+                  offset + ITEMS_PUSH_BATCH_SIZE,
                 ),
               },
             },
@@ -329,25 +314,27 @@ const useSyncedStorage = <T = unknown,>(
           const payload = (await response.json()) as { error?: string };
           if (!response.ok || payload.error) {
             throw new Error(
-              payload.error || `Failed to push courses: ${response.status}`,
+              payload.error || `Failed to push ${itemKey}: ${response.status}`,
             );
           }
         }
         finalPull = await pullAll(startingRev);
       }
 
-      const serverValue = applyCourseItemChanges(
+      const serverValue = applySyncedItemChanges(
+        itemKey,
         startingState.baseValue,
         finalPull.items,
       );
-      const latestValue = dataRef.current.value as Record<string, string[]>;
-      const laterOperations = deriveCourseItemOperations(
+      const latestValue = dataRef.current.value;
+      const laterOperations = deriveSyncedItemOperations(
+        itemKey,
         startingValue,
         latestValue,
       );
       const visibleValue =
         laterOperations.length > 0
-          ? applyCourseItemOperations(serverValue, laterOperations)
+          ? applySyncedItemOperations(itemKey, serverValue, laterOperations)
           : serverValue;
 
       if (
@@ -355,8 +342,8 @@ const useSyncedStorage = <T = unknown,>(
         !valuesEqual(startingState.baseValue, serverValue)
       ) {
         const nextItemData = { lastRev: finalPull.rev, baseValue: serverValue };
-        courseItemDataRef.current = nextItemData;
-        setCourseItemData(nextItemData);
+        itemSyncDataRef.current = nextItemData;
+        setItemSyncData(nextItemData);
       }
       if (!valuesEqual(latestValue, visibleValue)) {
         const updatedAt = nextUpdatedAt(dataRef.current.updatedAt);
@@ -371,34 +358,35 @@ const useSyncedStorage = <T = unknown,>(
         persistLocalData(nextData);
       }
 
-      setCourseItemsError(false);
-      setCourseItemsReady(true);
+      setItemSyncError(false);
+      setItemSyncReady(true);
       setLastSyncedAt(Date.now());
       setUploadFailed(false);
     } catch (error) {
       console.error(error);
-      setCourseItemsError(true);
-      setCourseItemsReady(true);
+      setItemSyncError(true);
+      setItemSyncReady(true);
       setUploadFailed(operationsToPush.length > 0);
     } finally {
       setUploading(false);
-      courseItemsRunningRef.current = false;
-      if (courseItemsRerunRef.current) {
-        courseItemsRerunRef.current = false;
-        queueMicrotask(() => void courseItemsSyncRef.current?.());
+      itemSyncRunningRef.current = false;
+      if (itemSyncRerunRef.current) {
+        itemSyncRerunRef.current = false;
+        queueMicrotask(() => void itemSyncRef.current?.());
       }
     }
   }, [
     deviceId,
     isAuthenticated,
+    key,
     localData,
     persistLocalData,
     storageKeyChanged,
-    useCourseItemsSync,
+    useItemSync,
     user,
     userId,
   ]);
-  courseItemsSyncRef.current = runCourseItemsSync;
+  itemSyncRef.current = runItemSync;
 
   const upload = useCallback(
     (nextData: SyncedData<T>, merge: boolean) => {
@@ -439,13 +427,13 @@ const useSyncedStorage = <T = unknown,>(
     setLastSyncedAt(null);
     setUploading(false);
     setUploadFailed(false);
-    setCourseItemsReady(false);
-    setCourseItemsError(false);
+    setItemSyncReady(false);
+    setItemSyncError(false);
   }, [storageKey]);
 
   useEffect(() => {
     if (
-      !useCourseItemsSync &&
+      !useItemSync &&
       !storageKeyChanged &&
       isRemoteReadSuccessful &&
       isFetchedAfterMount &&
@@ -466,7 +454,7 @@ const useSyncedStorage = <T = unknown,>(
     isRemoteRefetchError,
     remoteData,
     storageKeyChanged,
-    useCourseItemsSync,
+    useItemSync,
   ]);
 
   useEffect(() => {
@@ -498,7 +486,7 @@ const useSyncedStorage = <T = unknown,>(
   }, [deviceId, localData, persistLocalData]);
 
   useEffect(() => {
-    if (useCourseItemsSync) return;
+    if (useItemSync) return;
     if (storageKeyChanged) return;
 
     if (!isAuthenticated || !userId) {
@@ -575,37 +563,33 @@ const useSyncedStorage = <T = unknown,>(
     persistLocalData,
     storageKeyChanged,
     upload,
-    useCourseItemsSync,
+    useItemSync,
     userId,
   ]);
 
   useEffect(() => {
-    if (!useCourseItemsSync || storageKeyChanged) return;
-    void runCourseItemsSync();
+    if (!useItemSync || storageKeyChanged) return;
+    void runItemSync();
   }, [
-    courseItemData.baseValue,
-    courseItemData.lastRev,
-    runCourseItemsSync,
+    itemSyncData.baseValue,
+    itemSyncData.lastRev,
+    runItemSync,
     storageKeyChanged,
-    useCourseItemsSync,
+    useItemSync,
   ]);
 
   useEffect(() => {
-    if (
-      !useCourseItemsSync ||
-      storageKeyChanged ||
-      typeof window === "undefined"
-    ) {
+    if (!useItemSync || storageKeyChanged || typeof window === "undefined") {
       return;
     }
-    const syncOnFocus = () => void courseItemsSyncRef.current?.();
+    const syncOnFocus = () => void itemSyncRef.current?.();
     const interval = window.setInterval(syncOnFocus, 30_000);
     window.addEventListener("focus", syncOnFocus);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", syncOnFocus);
     };
-  }, [storageKeyChanged, useCourseItemsSync]);
+  }, [storageKeyChanged, useItemSync]);
 
   const updateData = useCallback(
     (newData: T | ((prevData: T) => T)) => {
@@ -630,11 +614,11 @@ const useSyncedStorage = <T = unknown,>(
     [deviceId, persistLocalData, storageKeyChanged],
   );
 
-  const isSettled = useCourseItemsSync
+  const isSettled = useItemSync
     ? !storageKeyChanged &&
       (!isAuthenticated ||
         !userId ||
-        (hasSyncedMetadata(localData) && courseItemsReady))
+        (hasSyncedMetadata(localData) && itemSyncReady))
     : !storageKeyChanged &&
       (!isAuthenticated ||
         !userId ||
@@ -650,8 +634,8 @@ const useSyncedStorage = <T = unknown,>(
             isRemoteRefetchError ||
             isRemotePaused)));
 
-  const syncError = useCourseItemsSync
-    ? Boolean(isAuthenticated && userId) && courseItemsError
+  const syncError = useItemSync
+    ? Boolean(isAuthenticated && userId) && itemSyncError
     : Boolean(isAuthenticated && userId) &&
       (isRemoteReadError || isRemoteRefetchError || isRemotePaused);
 
