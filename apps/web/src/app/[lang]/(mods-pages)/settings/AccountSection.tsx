@@ -288,6 +288,7 @@ interface AccountSettingsSectionProps {
   onLogin: () => void;
   onLogout: () => void;
   onOpenRestore: () => void;
+  children?: ReactNode;
 }
 
 const AccountSettingsSection = ({
@@ -302,6 +303,7 @@ const AccountSettingsSection = ({
   onLogin,
   onLogout,
   onOpenRestore,
+  children,
 }: AccountSettingsSectionProps) => {
   let restoreDescription = copy.restoreDescription;
   if (signedIn && timetableSyncError) {
@@ -331,6 +333,7 @@ const AccountSettingsSection = ({
           description={restoreDescription}
         />
       )}
+      {children}
     </SettingsSection>
   );
 };
@@ -429,7 +432,7 @@ const AccountBackupDialog = ({
   );
 };
 
-export const AccountSection = () => {
+export const AccountSection = ({ children }: { children?: ReactNode } = {}) => {
   const dict = useDictionary();
   const { language } = useSettings();
   const {
@@ -518,7 +521,9 @@ export const AccountSection = () => {
         onLogin={handleLogin}
         onLogout={openLogoutDialog}
         onOpenRestore={handleOpenRestore}
-      />
+      >
+        {children}
+      </AccountSettingsSection>
       <AccountLogoutDialog
         open={logoutDialogOpen}
         onOpenChange={setLogoutDialogOpen}

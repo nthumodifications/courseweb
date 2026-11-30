@@ -199,6 +199,7 @@
       "subscribe_calendar": "訂閱行事曆",
       "share_timetable": "分享課表",
       "customizations": "自訂項目",
+      "customize_appearance": "自訂課表外觀",
       "community": "社群"
     },
     "custom_items": {
@@ -1276,6 +1277,9 @@
       "no_results": "找不到符合「{query}」的設定"
     },
     "move_item": "移動項目",
+    "general": {
+      "title": "一般"
+    },
     "appearance": {
       "title": "外觀",
       "preset": {
@@ -1365,7 +1369,7 @@
     "account": {
       "signin": "登入",
       "signout": "登出",
-      "title": "帳號",
+      "title": "帳號與資料",
       "description": "校務資訊系統代理登入",
       "syncDescription": "登入後即可在不同裝置間同步課表與設定。",
       "syncTitle": "課表同步",
