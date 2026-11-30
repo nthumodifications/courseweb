@@ -287,7 +287,7 @@ const renderAfterUploadFailure = async (remoteResponse: Response) => {
   post.mockImplementationOnce(async () => new Response(null, { status: 500 }));
 
   const rendered = await renderSyncedStorage(() =>
-    useSyncedStorage("grades", { source: "default" }),
+    useSyncedStorage("timetable_theme", { source: "default" }),
   );
   await waitForResult(rendered.getResult, (result) => result?.[2] === true);
   const updateData = rendered.getResult()?.[1] as (value: {
@@ -1794,7 +1794,7 @@ describe("useSyncedStorage remote read states", () => {
       ...remote,
       value: { source: "remote-refetched" },
     };
-    setupSignedInStorage("grades", local);
+    setupSignedInStorage("timetable_theme", local);
     get.mockImplementationOnce(
       async () => new Response(JSON.stringify(remote), { status: 200 }),
     );
@@ -1804,7 +1804,7 @@ describe("useSyncedStorage remote read states", () => {
     );
 
     const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("grades", { source: "default" }),
+      useSyncedStorage("timetable_theme", { source: "default" }),
     );
     await waitForResult(rendered.getResult, () => post.mock.calls.length === 1);
     await act(async () => {
@@ -1824,7 +1824,7 @@ describe("useSyncedStorage remote read states", () => {
   });
 
   test("keeps upload failure separate from the legacy remote-read sync error", async () => {
-    setupSignedInStorage("grades", {
+    setupSignedInStorage("timetable_theme", {
       value: { source: "local" },
       lastModified: -1,
       updatedAt: -1,
@@ -1855,7 +1855,7 @@ describe("useSyncedStorage remote read states", () => {
       updatedAt: 200,
       deviceId: "device-c",
     };
-    setupSignedInStorage("grades", firstRemote);
+    setupSignedInStorage("timetable_theme", firstRemote);
     const rendered = await renderAfterUploadFailure(
       new Response(JSON.stringify(firstRemote), { status: 200 }),
     );
@@ -1981,7 +1981,7 @@ describe("useSyncedStorage remote read states", () => {
   );
 
   test("persists the primary before a quota-failing backup", async () => {
-    const storageKey = setupSignedInStorage("grades", {
+    const storageKey = setupSignedInStorage("timetable_theme", {
       value: { theme: "local" },
       lastModified: 100,
       updatedAt: 100,
@@ -2024,7 +2024,7 @@ describe("useSyncedStorage remote read states", () => {
 
     const { default: useSyncedStorage } = await import("./useSyncedStorage");
     const rendered = await renderSyncedStorage(() =>
-      useSyncedStorage("grades", { theme: "default" }),
+      useSyncedStorage("timetable_theme", { theme: "default" }),
     );
     await waitForResult(
       rendered.getResult,
@@ -2037,6 +2037,186 @@ describe("useSyncedStorage remote read states", () => {
       value: { theme: "remote" },
     });
     expect(calls).toEqual([storageKey, getSyncedStorageBackupKey(storageKey)]);
+
+    await cleanupSyncedStorage(rendered);
+  });
+
+  test("grades item sync stays idle on an empty default gradebook", async () => {
+    itemSyncEnabled = true;
+    const emptyGradebook = {
+      entries: [],
+      semesters: [],
+      baseline: { currentGpa: "", completedCredits: "" },
+    };
+    setupSignedInStorage("grades", {
+      value: emptyGradebook,
+      lastModified: 100,
+      updatedAt: 100,
+      deviceId: "device-a",
+    });
+
+    const rendered = await renderSyncedStorage(() =>
+      useSyncedStorage("grades", emptyGradebook),
+    );
+    await waitForResult(rendered.getResult);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(rendered.getResult()?.[0]).toEqual(emptyGradebook);
+    expect(pullCourseItems).toHaveBeenCalled();
+    expect(pushCourseItems).toHaveBeenCalledTimes(0);
+
+    await cleanupSyncedStorage(rendered);
+  });
+
+  test("grades item sync pulls first, pushes only local additions, and syncs edits and baseline clears", async () => {
+    itemSyncEnabled = true;
+    const emptyGradebook = {
+      entries: [],
+      semesters: [],
+      baseline: { currentGpa: "", completedCredits: "" },
+    };
+    const serverEntry = {
+      id: "e-server",
+      courseName: "Calculus",
+      credits: 3,
+      score: 90,
+      letterGrade: "A+",
+    };
+    const deletedEntry = {
+      id: "e-deleted",
+      courseName: "Dropped",
+      credits: 2,
+      score: 75,
+      letterGrade: "B",
+    };
+    const localEntry = {
+      id: "e-local",
+      courseName: "Physics",
+      credits: 4,
+      score: null,
+      letterGrade: "A-",
+    };
+    const localSemester = {
+      id: "s-1",
+      name: "113-1",
+      gpa: 3.9,
+      credits: 18,
+      cumulativeGpa: null,
+    };
+
+    // Seed server with jsonb-reordered keys plus a deleted tombstone and baseline.
+    fakeItemServer.seed(
+      "grades",
+      JSON.stringify(["entry", "e-server"]),
+      {
+        courseName: "Calculus",
+        credits: 3,
+        id: "e-server",
+        letterGrade: "A+",
+        score: 90,
+      },
+      0,
+    );
+    fakeItemServer.seed(
+      "grades",
+      JSON.stringify(["entry", "e-deleted"]),
+      deletedEntry,
+      1,
+      500,
+    );
+    fakeItemServer.seed(
+      "grades",
+      JSON.stringify(["baseline", "currentGpa"]),
+      "3.80",
+      null,
+    );
+
+    setupSignedInStorage("grades", {
+      value: {
+        entries: [
+          { ...serverEntry, courseName: "Stale local title" },
+          deletedEntry,
+          localEntry,
+        ],
+        semesters: [localSemester],
+        baseline: { currentGpa: "3.50", completedCredits: "45" },
+      },
+      lastModified: 100,
+      updatedAt: 100,
+      deviceId: "device-a",
+    });
+
+    const rendered = await renderSyncedStorage(() =>
+      useSyncedStorage("grades", emptyGradebook),
+    );
+    await waitForResult(
+      rendered.getResult,
+      (result) =>
+        result?.[2] === true &&
+        (result[0] as typeof emptyGradebook)?.entries?.length === 2,
+    );
+
+    expect(rendered.getResult()?.[0]).toEqual({
+      entries: [serverEntry, localEntry],
+      semesters: [localSemester],
+      baseline: { currentGpa: "3.80", completedCredits: "45" },
+    });
+    expect(pushCourseItems).toHaveBeenCalledTimes(1);
+    expect(pushCourseItems.mock.calls[0]?.[0]).toMatchObject({
+      param: { key: "grades" },
+      json: {
+        baseRev: 0,
+        operations: [
+          {
+            type: "put",
+            itemId: JSON.stringify(["entry", "e-local"]),
+            value: localEntry,
+            position: 1,
+          },
+          {
+            type: "put",
+            itemId: JSON.stringify(["semester", "s-1"]),
+            value: localSemester,
+            position: 0,
+          },
+          {
+            type: "put",
+            itemId: JSON.stringify(["baseline", "completedCredits"]),
+            value: "45",
+            position: null,
+          },
+        ],
+      },
+    });
+
+    // Clear baseline currentGpa and delete the semester; untouched serverEntry (despite
+    // jsonb key order) must not be re-pushed.
+    const setGradebook = rendered.getResult()?.[1] as (next: unknown) => void;
+    await act(async () => {
+      setGradebook({
+        entries: [serverEntry, localEntry],
+        semesters: [],
+        baseline: { currentGpa: "", completedCredits: "45" },
+      });
+    });
+    await waitForResult(
+      rendered.getResult,
+      () => pushCourseItems.mock.calls.length === 2,
+    );
+    expect(pushCourseItems.mock.calls[1]?.[0]).toMatchObject({
+      param: { key: "grades" },
+      json: {
+        operations: [
+          { type: "delete", itemId: JSON.stringify(["semester", "s-1"]) },
+          {
+            type: "delete",
+            itemId: JSON.stringify(["baseline", "currentGpa"]),
+          },
+        ],
+      },
+    });
 
     await cleanupSyncedStorage(rendered);
   });

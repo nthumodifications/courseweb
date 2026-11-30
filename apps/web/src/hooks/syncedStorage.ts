@@ -1,4 +1,5 @@
 import { scheduleTimeSlots } from "@courseweb/shared";
+import { normalizeGradebook } from "@/app/[lang]/(mods-pages)/student/grades/calculator";
 import {
   CustomTimetableItem,
   CustomTimetableSlot,
@@ -725,7 +726,8 @@ export const applyCourseItemOperations = (
 export type ItemSyncKey =
   | "courses"
   | "course_favourites"
-  | "timetable_custom_items";
+  | "timetable_custom_items"
+  | "grades";
 export type SyncedItemOperation =
   | { type: "put"; itemId: string; value: unknown; position: number | null }
   | { type: "delete"; itemId: string };
@@ -770,6 +772,47 @@ export const toSyncedItems = (
       seen.add(entry);
       return [{ itemId: entry, value: entry, position: seen.size - 1 }];
     });
+  }
+  if (key === "grades") {
+    const book = normalizeGradebook(value);
+    const items: SyncedItem[] = [];
+    const seenEntries = new Set<string>();
+    for (const entry of book.entries) {
+      if (!entry.id || entry.id.includes("\u0000") || seenEntries.has(entry.id))
+        continue;
+      seenEntries.add(entry.id);
+      items.push({
+        itemId: syncedItemId("entry", entry.id),
+        value: entry,
+        position: seenEntries.size - 1,
+      });
+    }
+    const seenSemesters = new Set<string>();
+    for (const semester of book.semesters) {
+      if (
+        !semester.id ||
+        semester.id.includes("\u0000") ||
+        seenSemesters.has(semester.id)
+      )
+        continue;
+      seenSemesters.add(semester.id);
+      items.push({
+        itemId: syncedItemId("semester", semester.id),
+        value: semester,
+        position: seenSemesters.size - 1,
+      });
+    }
+    for (const field of ["currentGpa", "completedCredits"] as const) {
+      const raw = book.baseline[field];
+      if (raw.length > 0 && !raw.includes("\u0000")) {
+        items.push({
+          itemId: syncedItemId("baseline", field),
+          value: raw,
+          position: null,
+        });
+      }
+    }
+    return items;
   }
   if (!isRecord(value)) return [];
 
@@ -821,6 +864,33 @@ const buildSyncedValue = (
     return ordered
       .map((item) => item.value)
       .filter((value): value is string => typeof value === "string");
+  }
+  if (key === "grades") {
+    const entries: unknown[] = [];
+    const semesters: unknown[] = [];
+    const baseline = { currentGpa: "", completedCredits: "" };
+    for (const item of ordered) {
+      const identity = parseSyncedItemId(item.itemId);
+      if (!identity) continue;
+      const [group, id] = identity;
+      if (group === "entry" && isRecord(item.value) && item.value.id === id) {
+        entries.push(item.value);
+      } else if (
+        group === "semester" &&
+        isRecord(item.value) &&
+        item.value.id === id
+      ) {
+        semesters.push(item.value);
+      } else if (
+        group === "baseline" &&
+        (id === "currentGpa" || id === "completedCredits") &&
+        typeof item.value === "string" &&
+        !item.value.includes("\u0000")
+      ) {
+        baseline[id] = item.value;
+      }
+    }
+    return normalizeGradebook({ entries, semesters, baseline });
   }
   const grouped = new Map<string, unknown[]>();
   for (const item of ordered) {
@@ -910,7 +980,7 @@ export const deriveSyncedItemOperations = (
     if (
       !previousItem ||
       previousItem.position !== item.position ||
-      !sameJsonValue(previousItem.value, item.value)
+      !valuesEqual(previousItem.value, item.value)
     ) {
       operations.push({ type: "put", ...item });
     }
@@ -927,19 +997,24 @@ export const deriveFirstSyncedItemAdditions = (
   const serverIds = new Set(pulledItems.map((item) => item.itemId));
   const nextPositionByGroup = new Map<string, number>();
   for (const item of pulledItems) {
-    if (item.deletedAt !== null) continue;
+    if (item.deletedAt !== null || item.position === null) continue;
     const group =
       key === "course_favourites"
         ? ""
         : (parseSyncedItemId(item.itemId)?.[0] ?? "");
     nextPositionByGroup.set(
       group,
-      Math.max(nextPositionByGroup.get(group) ?? 0, (item.position ?? -1) + 1),
+      Math.max(nextPositionByGroup.get(group) ?? 0, item.position + 1),
     );
   }
   const additions: SyncedItemOperation[] = [];
   for (const item of toSyncedItems(key, localValue)) {
     if (serverIds.has(item.itemId)) continue;
+    if (item.position === null) {
+      additions.push({ ...item, position: null, type: "put" });
+      serverIds.add(item.itemId);
+      continue;
+    }
     const group =
       key === "course_favourites"
         ? ""
@@ -951,9 +1026,6 @@ export const deriveFirstSyncedItemAdditions = (
   }
   return additions;
 };
-
-const sameJsonValue = (left: unknown, right: unknown) =>
-  JSON.stringify(left) === JSON.stringify(right);
 
 export const mergeCustomTimetableStorage = <
   T extends Record<string, Array<{ id: string }>>,

@@ -70,6 +70,48 @@ const mergeCustomTimetableStorage = (current: unknown, incoming: unknown) => {
   return merged;
 };
 
+const mergeGradebookStorage = (current: unknown, incoming: unknown) => {
+  const currentRecord = isRecord(current) ? current : {};
+  const incomingRecord = isRecord(incoming) ? incoming : {};
+  const mergeById = (currentList: unknown, incomingList: unknown) => {
+    const byId = new Map<string, unknown>();
+    const addItems = (value: unknown) => {
+      if (!Array.isArray(value)) return;
+      for (const item of value) {
+        if (isRecord(item) && typeof item["id"] === "string") {
+          byId.set(item["id"], item);
+        }
+      }
+    };
+    addItems(currentList);
+    addItems(incomingList);
+    return [...byId.values()];
+  };
+  const currentBaseline = isRecord(currentRecord["baseline"])
+    ? currentRecord["baseline"]
+    : {};
+  const incomingBaseline = isRecord(incomingRecord["baseline"])
+    ? incomingRecord["baseline"]
+    : {};
+  const stringField = (record: Record<string, unknown>, field: string) =>
+    typeof record[field] === "string" ? record[field] : "";
+  return {
+    entries: mergeById(currentRecord["entries"], incomingRecord["entries"]),
+    semesters: mergeById(
+      currentRecord["semesters"],
+      incomingRecord["semesters"],
+    ),
+    baseline: {
+      currentGpa:
+        stringField(incomingBaseline, "currentGpa") ||
+        stringField(currentBaseline, "currentGpa"),
+      completedCredits:
+        stringField(incomingBaseline, "completedCredits") ||
+        stringField(currentBaseline, "completedCredits"),
+    },
+  };
+};
+
 export const mergeSyncedValue = (
   key: string,
   current: unknown,
@@ -81,6 +123,9 @@ export const mergeSyncedValue = (
   }
   if (key === "course_favourites") {
     return mergeStringArrays(current, incoming);
+  }
+  if (key === "grades") {
+    return mergeGradebookStorage(current, incoming);
   }
   return incoming;
 };

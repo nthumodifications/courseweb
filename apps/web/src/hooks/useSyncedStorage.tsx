@@ -46,6 +46,7 @@ const ITEM_SYNC_KEYS: ItemSyncKey[] = [
   "courses",
   "course_favourites",
   "timetable_custom_items",
+  "grades",
 ];
 
 const randomSuffix = () => {

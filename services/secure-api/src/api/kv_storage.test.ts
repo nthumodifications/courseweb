@@ -58,6 +58,25 @@ const customItem = {
   color: "#123456",
   slots: [{ day: 0, start: "09:00", end: "10:00" }],
 };
+const gradeEntry = {
+  id: "grade-1",
+  courseName: "Calculus",
+  credits: 3,
+  score: 92,
+  letterGrade: "A+" as const,
+};
+const gradeSemester = {
+  id: "sem-1",
+  name: "113-1",
+  gpa: 3.9,
+  credits: 18,
+  cumulativeGpa: null,
+};
+const gradebook = {
+  entries: [gradeEntry],
+  semesters: [gradeSemester],
+  baseline: { currentGpa: "3.85", completedCredits: "45" },
+};
 
 describe("KV timetable custom-item contract", () => {
   test("rejects an invalid KV store mode while constructing the app", async () => {
@@ -101,6 +120,28 @@ describe("KV timetable custom-item contract", () => {
     expect(
       mergeSyncedValue("course_favourites", ["A", "B"], ["B", "C"]),
     ).toEqual(["A", "B", "C"]);
+    expect(
+      mergeSyncedValue(
+        "grades",
+        {
+          entries: [gradeEntry],
+          semesters: [gradeSemester],
+          baseline: { currentGpa: "3.8", completedCredits: "" },
+        },
+        {
+          entries: [{ ...gradeEntry, id: "grade-2", courseName: "Physics" }],
+          semesters: [],
+          baseline: { currentGpa: "", completedCredits: "60" },
+        },
+      ),
+    ).toEqual({
+      entries: [
+        gradeEntry,
+        { ...gradeEntry, id: "grade-2", courseName: "Physics" },
+      ],
+      semesters: [gradeSemester],
+      baseline: { currentGpa: "3.8", completedCredits: "60" },
+    });
   });
 });
 
@@ -130,16 +171,41 @@ describe("keyed item KV protocol", () => {
         key: "courses",
         itemId: JSON.stringify(["11410", "CS101"]),
         value: { semester: "11410", courseId: "CS101" },
+        position: 0,
       },
-      { key: "course_favourites", itemId: "CS101", value: "CS101" },
+      {
+        key: "course_favourites",
+        itemId: "CS101",
+        value: "CS101",
+        position: 0,
+      },
       {
         key: "timetable_custom_items",
         itemId: JSON.stringify(["11410", "custom-1"]),
         value: customItem,
+        position: 0,
+      },
+      {
+        key: "grades",
+        itemId: JSON.stringify(["entry", "grade-1"]),
+        value: gradeEntry,
+        position: 0,
+      },
+      {
+        key: "grades",
+        itemId: JSON.stringify(["semester", "sem-1"]),
+        value: gradeSemester,
+        position: 0,
+      },
+      {
+        key: "grades",
+        itemId: JSON.stringify(["baseline", "currentGpa"]),
+        value: "3.85",
+        position: null,
       },
     ] as const;
 
-    for (const { key, itemId, value } of operations) {
+    for (const { key, itemId, value, position } of operations) {
       const pull = await app.request(
         `http://test/items/${key}/pull?sinceRev=2`,
       );
@@ -147,7 +213,7 @@ describe("keyed item KV protocol", () => {
       const push = await app.request(
         jsonRequest(`/items/${key}/push`, {
           baseRev: 2,
-          operations: [{ type: "put", itemId, value, position: 0 }],
+          operations: [{ type: "put", itemId, value, position }],
         }),
       );
       expect(push.status).toBe(200);
@@ -159,6 +225,12 @@ describe("keyed item KV protocol", () => {
       ["push", "course_favourites", 2],
       ["pull", "timetable_custom_items", 2],
       ["push", "timetable_custom_items", 2],
+      ["pull", "grades", 2],
+      ["push", "grades", 2],
+      ["pull", "grades", 2],
+      ["push", "grades", 2],
+      ["pull", "grades", 2],
+      ["push", "grades", 2],
     ]);
   });
 
@@ -173,9 +245,51 @@ describe("keyed item KV protocol", () => {
       "true",
     );
     const unsupported = await app.request(
-      "http://test/items/grades/pull?sinceRev=0",
+      "http://test/items/timetable_theme/pull?sinceRev=0",
     );
     expect(unsupported.status).toBe(400);
+    const badGradeBaselinePosition = await app.request(
+      jsonRequest("/items/grades/push", {
+        baseRev: 0,
+        operations: [
+          {
+            type: "put",
+            itemId: JSON.stringify(["baseline", "currentGpa"]),
+            value: "3.85",
+            position: 0,
+          },
+        ],
+      }),
+    );
+    expect(badGradeBaselinePosition.status).toBe(400);
+    const badGradeEntry = await app.request(
+      jsonRequest("/items/grades/push", {
+        baseRev: 0,
+        operations: [
+          {
+            type: "put",
+            itemId: JSON.stringify(["entry", "grade-1"]),
+            value: { ...gradeEntry, score: null, letterGrade: null },
+            position: 0,
+          },
+        ],
+      }),
+    );
+    expect(badGradeEntry.status).toBe(400);
+    const badGradeBaselineKey = await app.request(
+      jsonRequest("/items/grades/push", {
+        baseRev: 0,
+        operations: [
+          {
+            type: "put",
+            itemId: JSON.stringify(["baseline", "unknownField"]),
+            value: "3.85",
+            position: null,
+          },
+        ],
+      }),
+    );
+    expect(badGradeBaselineKey.status).toBe(400);
     const badCourseItem = await app.request(
       jsonRequest("/items/courses/push", {
         baseRev: 0,
@@ -291,6 +405,7 @@ describe("keyed item KV protocol", () => {
       ["courses", { "11410": ["CS101"] }],
       ["course_favourites", ["CS101"]],
       ["timetable_custom_items", { "11410": [customItem] }],
+      ["grades", gradebook],
     ] as const;
     for (const [key, value] of writes) {
       const response = await app.request(
@@ -340,6 +455,7 @@ describe("keyed item KV protocol", () => {
       ["courses", { "11410": ["CS101"] }],
       ["course_favourites", ["CS101"]],
       ["timetable_custom_items", { "11410": [customItem] }],
+      ["grades", gradebook],
     ] as const;
     const legacyResponses = [];
     for (const [key, value] of legacyValues) {
@@ -369,7 +485,7 @@ describe("keyed item KV protocol", () => {
     );
 
     expect(legacyResponses.map((response) => response.status)).toEqual([
-      200, 200, 200,
+      200, 200, 200, 200,
     ]);
     expect(puts).toEqual(
       legacyValues.map(([key, value]) => [
@@ -380,8 +496,12 @@ describe("keyed item KV protocol", () => {
       ]),
     );
     expect(translations).toEqual([]);
-    expect(pulls.map((response) => response.status)).toEqual([503, 503, 503]);
-    expect(pushes.map((response) => response.status)).toEqual([503, 503, 503]);
+    expect(pulls.map((response) => response.status)).toEqual([
+      503, 503, 503, 503,
+    ]);
+    expect(pushes.map((response) => response.status)).toEqual([
+      503, 503, 503, 503,
+    ]);
     expect(await pulls[0]?.json()).toEqual({
       error: "courses_item_sync_unavailable",
     });
