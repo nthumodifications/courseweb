@@ -759,6 +759,67 @@ const parseSyncedItemId = (itemId: string): [string, string] | null => {
   return null;
 };
 
+const gradebookToSyncedItems = (value: unknown): SyncedItem[] => {
+  const book = normalizeGradebook(value);
+  const items: SyncedItem[] = [];
+  const pushOrdered = (
+    group: "entry" | "semester",
+    list: Array<{ id: string }>,
+  ) => {
+    const seen = new Set<string>();
+    for (const item of list) {
+      if (!item.id || item.id.includes("\u0000") || seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push({
+        itemId: syncedItemId(group, item.id),
+        value: item,
+        position: seen.size - 1,
+      });
+    }
+  };
+  pushOrdered("entry", book.entries);
+  pushOrdered("semester", book.semesters);
+  for (const field of ["currentGpa", "completedCredits"] as const) {
+    const raw = book.baseline[field];
+    if (raw.length > 0 && !raw.includes("\u0000")) {
+      items.push({
+        itemId: syncedItemId("baseline", field),
+        value: raw,
+        position: null,
+      });
+    }
+  }
+  return items;
+};
+
+const gradebookFromSyncedItems = (ordered: PositionedSyncedItem[]) => {
+  const entries: unknown[] = [];
+  const semesters: unknown[] = [];
+  const baseline = { currentGpa: "", completedCredits: "" };
+  for (const item of ordered) {
+    const identity = parseSyncedItemId(item.itemId);
+    if (!identity) continue;
+    const [group, id] = identity;
+    if (group === "entry" && isRecord(item.value) && item.value.id === id) {
+      entries.push(item.value);
+    } else if (
+      group === "semester" &&
+      isRecord(item.value) &&
+      item.value.id === id
+    ) {
+      semesters.push(item.value);
+    } else if (
+      group === "baseline" &&
+      (id === "currentGpa" || id === "completedCredits") &&
+      typeof item.value === "string" &&
+      !item.value.includes("\u0000")
+    ) {
+      baseline[id] = item.value;
+    }
+  }
+  return normalizeGradebook({ entries, semesters, baseline });
+};
+
 /** Flatten a supported KV value into stable IDs and within-group ordering. */
 export const toSyncedItems = (
   key: ItemSyncKey,
@@ -773,47 +834,7 @@ export const toSyncedItems = (
       return [{ itemId: entry, value: entry, position: seen.size - 1 }];
     });
   }
-  if (key === "grades") {
-    const book = normalizeGradebook(value);
-    const items: SyncedItem[] = [];
-    const seenEntries = new Set<string>();
-    for (const entry of book.entries) {
-      if (!entry.id || entry.id.includes("\u0000") || seenEntries.has(entry.id))
-        continue;
-      seenEntries.add(entry.id);
-      items.push({
-        itemId: syncedItemId("entry", entry.id),
-        value: entry,
-        position: seenEntries.size - 1,
-      });
-    }
-    const seenSemesters = new Set<string>();
-    for (const semester of book.semesters) {
-      if (
-        !semester.id ||
-        semester.id.includes("\u0000") ||
-        seenSemesters.has(semester.id)
-      )
-        continue;
-      seenSemesters.add(semester.id);
-      items.push({
-        itemId: syncedItemId("semester", semester.id),
-        value: semester,
-        position: seenSemesters.size - 1,
-      });
-    }
-    for (const field of ["currentGpa", "completedCredits"] as const) {
-      const raw = book.baseline[field];
-      if (raw.length > 0 && !raw.includes("\u0000")) {
-        items.push({
-          itemId: syncedItemId("baseline", field),
-          value: raw,
-          position: null,
-        });
-      }
-    }
-    return items;
-  }
+  if (key === "grades") return gradebookToSyncedItems(value);
   if (!isRecord(value)) return [];
 
   const items: SyncedItem[] = [];
@@ -865,33 +886,7 @@ const buildSyncedValue = (
       .map((item) => item.value)
       .filter((value): value is string => typeof value === "string");
   }
-  if (key === "grades") {
-    const entries: unknown[] = [];
-    const semesters: unknown[] = [];
-    const baseline = { currentGpa: "", completedCredits: "" };
-    for (const item of ordered) {
-      const identity = parseSyncedItemId(item.itemId);
-      if (!identity) continue;
-      const [group, id] = identity;
-      if (group === "entry" && isRecord(item.value) && item.value.id === id) {
-        entries.push(item.value);
-      } else if (
-        group === "semester" &&
-        isRecord(item.value) &&
-        item.value.id === id
-      ) {
-        semesters.push(item.value);
-      } else if (
-        group === "baseline" &&
-        (id === "currentGpa" || id === "completedCredits") &&
-        typeof item.value === "string" &&
-        !item.value.includes("\u0000")
-      ) {
-        baseline[id] = item.value;
-      }
-    }
-    return normalizeGradebook({ entries, semesters, baseline });
-  }
+  if (key === "grades") return gradebookFromSyncedItems(ordered);
   const grouped = new Map<string, unknown[]>();
   for (const item of ordered) {
     const identity = parseSyncedItemId(item.itemId);

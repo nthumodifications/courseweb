@@ -248,6 +248,11 @@ const normalizeGradeItems = (value: unknown): NormalizedStorageItem[] => {
   return items;
 };
 
+const isGradeBaselineField = (
+  value: string,
+): value is (typeof GRADE_BASELINE_FIELDS)[number] =>
+  value === "currentGpa" || value === "completedCredits";
+
 const gradebookFromRows = (liveRows: ItemRow[]) => {
   const entries: unknown[] = [];
   const semesters: unknown[] = [];
@@ -258,13 +263,13 @@ const gradebookFromRows = (liveRows: ItemRow[]) => {
     const [group, id] = identity;
     if (group === "entry") {
       const parsed = parseGradeEntry(row.value);
-      if (parsed && parsed.id === id) entries.push(parsed);
+      if (parsed?.id === id) entries.push(parsed);
     } else if (group === "semester") {
       const parsed = parseGradeSemester(row.value);
-      if (parsed && parsed.id === id) semesters.push(parsed);
+      if (parsed?.id === id) semesters.push(parsed);
     } else if (
       group === "baseline" &&
-      (id === "currentGpa" || id === "completedCredits") &&
+      isGradeBaselineField(id) &&
       typeof row.value === "string" &&
       !row.value.includes("\u0000")
     ) {

@@ -252,6 +252,50 @@ export const createKvStorageApp = ({
     ),
     grades: legacyGradebookSchema,
   };
+  const isItemIdentityMatch = (
+    key: ItemSyncKey,
+    operation: { itemId: string; value?: unknown; position: number | null },
+  ) => {
+    if (key === "course_favourites")
+      return operation.itemId === operation.value;
+    let identity: unknown;
+    try {
+      identity = JSON.parse(operation.itemId);
+    } catch {
+      return false;
+    }
+    if (key === "grades") {
+      return isGradeIdentityMatch(
+        identity,
+        operation.value,
+        operation.position,
+      );
+    }
+    if (!Array.isArray(identity) || identity.length !== 2) return false;
+    if (key === "courses") {
+      const course = operation.value as { semester: string; courseId: string };
+      return identity[0] === course.semester && identity[1] === course.courseId;
+    }
+    const custom = operation.value as { id: string };
+    return (
+      typeof identity[0] === "string" &&
+      identity[0].length <= 12 &&
+      !identity[0].includes("\u0000") &&
+      identity[1] === custom.id
+    );
+  };
+  const validatePutOperation = (
+    key: ItemSyncKey,
+    operation: { itemId: string; value?: unknown; position: number | null },
+  ): string | null => {
+    if (!isItemIdentityMatch(key, operation)) return "invalid_item_id";
+    return getBoundedJsonViolation(operation.value, {
+      maxBytes: key === "timetable_custom_items" ? 32 * 1024 : 2 * 1024,
+      maxDepth: 16,
+      tooLargeCode: "value_too_large",
+      tooDeepCode: "value_too_deep",
+    });
+  };
   const makeItemPushSchema = (key: ItemSyncKey) => {
     const putSchema = z
       .object({
@@ -294,48 +338,9 @@ export const createKvStorageApp = ({
           }
           seen.add(operation.itemId);
           if (operation.type === "put") {
-            let identity: unknown;
-            try {
-              identity = JSON.parse(operation.itemId);
-            } catch {
-              identity = null;
-            }
-            const identityMatches =
-              key === "course_favourites"
-                ? operation.itemId === operation.value
-                : key === "grades"
-                  ? isGradeIdentityMatch(
-                      identity,
-                      operation.value,
-                      operation.position,
-                    )
-                  : Array.isArray(identity) &&
-                    identity.length === 2 &&
-                    (key === "courses"
-                      ? identity[0] === operation.value.semester &&
-                        identity[1] === operation.value.courseId
-                      : typeof identity[0] === "string" &&
-                        identity[0].length <= 12 &&
-                        !identity[0].includes("\u0000") &&
-                        identity[1] === operation.value.id);
-            if (!identityMatches) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: "invalid_item_id",
-              });
-              return;
-            }
-            const itemViolation = getBoundedJsonViolation(operation.value, {
-              maxBytes: key === "timetable_custom_items" ? 32 * 1024 : 2 * 1024,
-              maxDepth: 16,
-              tooLargeCode: "value_too_large",
-              tooDeepCode: "value_too_deep",
-            });
-            if (itemViolation) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: itemViolation,
-              });
+            const error = validatePutOperation(key, operation);
+            if (error) {
+              ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
               return;
             }
           }
