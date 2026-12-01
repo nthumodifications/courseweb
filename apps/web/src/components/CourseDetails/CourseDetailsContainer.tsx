@@ -22,13 +22,7 @@ import {
 import { toPrettySemester } from "@/helpers/semester";
 import CourseTagList from "@/components/Courses/CourseTagsList";
 import { getScoreType, getFormattedClassCode } from "@/helpers/courses";
-import {
-  Fragment,
-  Suspense,
-  useEffect,
-  useRef,
-  type ReactNode,
-} from "react";
+import { Fragment, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { Language } from "@/types/settings";
 import { contentLanguage, intlLocale } from "@/helpers/contentLanguage";
@@ -52,6 +46,7 @@ import {
 } from "@/lib/modules";
 import { cleanSyllabusFields } from "@/lib/syllabus-text";
 import { CourseOverrideChance } from "./CourseOverrideChance";
+import EnrollmentHistoryChart from "./EnrollmentHistoryChart";
 import { serializeJsonLd } from "@/lib/seo";
 import { usePrerequisiteGraphData } from "./usePrerequisiteGraphData";
 import CourseGradeStatistics, {
@@ -1040,6 +1035,12 @@ const CourseDetailContainer = ({
                         </CourseDialogLink>
                       </div>
                     )}
+                  </CourseDetailSection>
+                  <CourseDetailSection id="enrollment-history">
+                    <EnrollmentHistoryChart
+                      rawId={course.raw_id}
+                      updatedAt={course.updated_at}
+                    />
                   </CourseDetailSection>
                   <CourseDetailSection id="remarks">
                     {(course.note ?? "").trim().length > 0 && (

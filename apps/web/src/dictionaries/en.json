@@ -419,6 +419,7 @@
       "venue_time": "Venue & Time",
       "class": "Class",
       "brief": "Brief",
+      "enrollment_history": "Enrollment over time",
       "override": {
         "title": "Override chance",
         "closed_value": "Not accepted",

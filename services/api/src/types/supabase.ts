@@ -450,6 +450,27 @@ export type Database = {
         };
         Relationships: [];
       };
+      course_enrollment_history: {
+        Row: {
+          capacity: number | null;
+          enrolled: number;
+          raw_id: string;
+          recorded_on: string;
+        };
+        Insert: {
+          capacity?: number | null;
+          enrolled: number;
+          raw_id: string;
+          recorded_on: string;
+        };
+        Update: {
+          capacity?: number | null;
+          enrolled?: number;
+          raw_id?: string;
+          recorded_on?: string;
+        };
+        Relationships: [];
+      };
       course_hidden: {
         Row: {
           ckey: string;

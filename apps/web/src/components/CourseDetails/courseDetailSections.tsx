@@ -14,6 +14,7 @@ export const COURSE_DETAIL_SECTION_REGISTRY = [
   { id: "same-code-courses" },
   { id: "toc" },
   { id: "offering-history" },
+  { id: "enrollment-history" },
   { id: "remarks" },
   { id: "restrictions" },
   { id: "compulsory-membership" },
