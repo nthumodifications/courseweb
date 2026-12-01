@@ -66,6 +66,56 @@ export const fullWidthToHalfWidth = (str: string): string => {
     .replaceAll("\u3000", " "); // Full-width space to half-width space
 };
 
+const ENTITY_NAMES: Record<string, string> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  nbsp: " ",
+  quot: '"',
+};
+
+const decodeHtmlEntitiesOnce = (value: string) =>
+  value.replace(
+    /&(?:#(\d+)|#x([\da-f]+)|([a-z][\da-z]+));/gi,
+    (entity, decimal, hexadecimal, name) => {
+      if (decimal) {
+        const codePoint = Number(decimal);
+        if (codePoint === 0xa0) return " ";
+        return Number.isInteger(codePoint) &&
+          codePoint >= 0 &&
+          codePoint <= 0x10ffff
+          ? String.fromCodePoint(codePoint)
+          : entity;
+      }
+      if (hexadecimal) {
+        const codePoint = Number.parseInt(hexadecimal, 16);
+        if (codePoint === 0xa0) return " ";
+        return Number.isInteger(codePoint) &&
+          codePoint >= 0 &&
+          codePoint <= 0x10ffff
+          ? String.fromCodePoint(codePoint)
+          : entity;
+      }
+      return ENTITY_NAMES[name.toLowerCase()] ?? entity;
+    },
+  );
+
+/** Decode HTML entities and replace non-breaking spaces with regular spaces. */
+export const cleanScrapedText = (value: string): string => {
+  let decoded = value;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = decodeHtmlEntitiesOnce(decoded);
+    if (next === decoded) break;
+    decoded = next;
+  }
+  return decoded.replace(/\u00a0/g, " ").trim();
+};
+
+/** Strip HTML tags, decode entities (including `&#160;`/`&nbsp;`), and trim. */
+export const cleanScrapedHtmlText = (value: string): string =>
+  cleanScrapedText(value.replace(/<[^>]*>/g, ""));
+
 /**
  * Validate required environment variables
  */

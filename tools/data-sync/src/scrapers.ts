@@ -20,6 +20,8 @@ import {
 import {
   retryWithBackoff,
   fullWidthToHalfWidth,
+  cleanScrapedHtmlText,
+  cleanScrapedText,
   createSupabaseClient,
   SCRAPER_USER_AGENT,
 } from "./utils";
@@ -494,33 +496,33 @@ export const scrapeArchivedCourses = async (
           }
 
           const course_name = cells[1].innerHTML
-            .split("<br>")
-            .map((text) => text.trim());
+            .split(/<br\s*\/?>/i)
+            .map((text) => cleanScrapedHtmlText(text));
           const course_name_zh = course_name[0];
           const course_name_en = course_name[1];
           const course_ge_type = course_name[2];
 
-          const credit = cells[2].textContent?.trim() ?? "0";
+          const credit = cleanScrapedText(cells[2].textContent ?? "") || "0";
 
           const time: string[] = [];
-          if (cells[3].textContent?.trim()) {
-            time.push(cells[3].textContent?.trim());
+          const cleanedTime = cleanScrapedText(cells[3].textContent ?? "");
+          if (cleanedTime) {
+            time.push(cleanedTime);
           }
 
           const venues: string[] = [];
-          if (cells[4].textContent?.split("／")[0].trim()) {
-            venues.push(cells[4].textContent?.split("／")[0].trim());
+          const cleanedVenue = cleanScrapedText(
+            cells[4].textContent?.split("／")[0] ?? "",
+          );
+          if (cleanedVenue) {
+            venues.push(cleanedVenue);
           }
 
           const teacher_en: string[] = [];
           const teacher_zh: string[] = [];
-          const teacher_names = cells[5].innerHTML.split("<br>").map((text) =>
-            text
-              .replace(/<[^>]*>/g, "")
-              .replace(/&nbsp;/gi, " ")
-              .replace(/&#160;/gi, " ")
-              .trim(),
-          );
+          const teacher_names = cells[5].innerHTML
+            .split(/<br\s*\/?>/i)
+            .map((text) => cleanScrapedHtmlText(text));
 
           teacher_names.forEach((name, index) => {
             if (index % 2 === 0) {
@@ -531,7 +533,7 @@ export const scrapeArchivedCourses = async (
           });
 
           let reserve = 0;
-          const size_limit = cells[6].textContent?.trim() ?? "";
+          const size_limit = cleanScrapedText(cells[6].textContent ?? "");
           if (size_limit.includes("新生保留")) {
             reserve = Number.parseInt(
               size_limit.split("新生保留")[1].replace("人", ""),
@@ -539,7 +541,7 @@ export const scrapeArchivedCourses = async (
             );
           }
 
-          const note = cells[7].textContent?.trim() ?? "";
+          const note = cleanScrapedText(cells[7].textContent ?? "");
           const normalizedNote = fullWidthToHalfWidth(note);
 
           let course_restriction = "";
@@ -548,47 +550,31 @@ export const scrapeArchivedCourses = async (
           const second_specialty: string[] = [];
           let remark = "";
 
-          const note_html = cells[7].innerHTML.split("<br>");
+          const note_html = cells[7].innerHTML.split(/<br\s*\/?>/i);
 
           note_html.forEach((text) => {
             if (text.includes('<font color="black">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
+              const cleanedText = cleanScrapedHtmlText(text);
 
               course_restriction = cleanedText;
             } else if (text.includes('<font color="blue">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
+              const cleanedText = cleanScrapedHtmlText(text);
 
               cleanedText.split("/").forEach((text) => {
-                cross_discipline.push(text.replace("(跨領域)", ""));
+                cross_discipline.push(text.replace("(跨領域)", "").trim());
               });
             } else if (text.includes('<font color="#5F04B4">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
+              const cleanedText = cleanScrapedHtmlText(text);
 
               cleanedText.split("/").forEach((text) => {
                 if (text.includes("(第一專長)")) {
-                  first_specialty.push(text.replace("(第一專長)", ""));
+                  first_specialty.push(text.replace("(第一專長)", "").trim());
                 } else if (text.includes("(第二專長)")) {
-                  second_specialty.push(text.replace("(第二專長)", ""));
+                  second_specialty.push(text.replace("(第二專長)", "").trim());
                 }
               });
             } else if (text.includes('<font color="#0404B4">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
+              const cleanedText = cleanScrapedHtmlText(text);
               // replace empty string case to be ' ' so that it will be exactly
               // the same as sync-courses function
               if (cleanedText !== "") remark = cleanedText;
@@ -612,11 +598,11 @@ export const scrapeArchivedCourses = async (
           );
           if (no_extra_selection) tags.push("不可加簽");
 
-          const enrollment = cells[8].textContent?.trim() ?? "";
+          const enrollment = cleanScrapedText(cells[8].textContent ?? "");
 
           // replace empty string case to be ' ' so that it will be exactly
           // the same as sync-courses function
-          let object = cells[9].textContent?.trim();
+          let object = cleanScrapedText(cells[9].textContent ?? "");
           if (object === "") {
             object = " ";
           }
@@ -624,11 +610,13 @@ export const scrapeArchivedCourses = async (
           const comp: string[] = [];
           const elect: string[] = [];
 
-          const required_optional_note_cell = (
-            rows[rowIndex + 1].querySelectorAll("td")[0] as HTMLTableCellElement
-          ).textContent
-            ?.trim()
-            .replace("/", "");
+          const required_optional_note_cell = cleanScrapedText(
+            (
+              rows[rowIndex + 1].querySelectorAll(
+                "td",
+              )[0] as HTMLTableCellElement
+            ).textContent ?? "",
+          ).replace("/", "");
           const required_optional_note = required_optional_note_cell
             ?.split(",")
             .filter((text) => text.trim() !== "");
@@ -641,7 +629,7 @@ export const scrapeArchivedCourses = async (
             }
           });
 
-          const prerequisites = cells[10].textContent?.trim() ?? "";
+          const prerequisites = cleanScrapedText(cells[10].textContent ?? "");
 
           const normalizedCourse = {
             capacity: Number.parseInt(size_limit, 10),

@@ -39,6 +39,7 @@ const decodeEntitiesOnce = (value: string) =>
     (entity, decimal, hexadecimal, name) => {
       if (decimal) {
         const codePoint = Number(decimal);
+        if (codePoint === 0xa0) return " ";
         return Number.isInteger(codePoint) &&
           codePoint >= 0 &&
           codePoint <= 0x10ffff
@@ -47,6 +48,7 @@ const decodeEntitiesOnce = (value: string) =>
       }
       if (hexadecimal) {
         const codePoint = Number.parseInt(hexadecimal, 16);
+        if (codePoint === 0xa0) return " ";
         return Number.isInteger(codePoint) &&
           codePoint >= 0 &&
           codePoint <= 0x10ffff

@@ -12,6 +12,7 @@ import {
   encodeModuleSearchIndex,
   type ModuleSearchRow,
 } from "./module-search-index";
+import { cleanCourseRow } from "./utils/course-text";
 
 const MODULE_INDEX_SELECT =
   "semester, department, course, name_zh, name_en, credits, language, teacher_zh, teacher_en, capacity, enrolled";
@@ -170,7 +171,7 @@ const app = new Hono()
       console.error(error);
       throw new Error("Failed to fetch course data");
     }
-    return c.json(data);
+    return c.json(data.map((row) => cleanCourseRow(row)));
   })
   .get("/changes", courseChangesQueryValidator, async (c) => {
     const { semester, days, department, limit } = c.req.valid("query");
@@ -227,7 +228,7 @@ const app = new Hono()
         console.error("Failed to enrich course changes:", coursesError);
       } else {
         for (const course of courses ?? []) {
-          courseByRawId.set(course.raw_id, course);
+          courseByRawId.set(course.raw_id, cleanCourseRow(course));
         }
       }
     }
@@ -313,7 +314,7 @@ const app = new Hono()
     if (error) {
       throw new Error(error.message);
     }
-    return c.json(data![0]);
+    return c.json(data?.[0] ? cleanCourseRow(data[0]) : data![0]);
   })
   .get("/:courseId/syllabus", courseParamValidator, async (c) => {
     const { courseId } = c.req.valid("param");
@@ -327,7 +328,7 @@ const app = new Hono()
     if (error) {
       throw new Error(error.message);
     }
-    return c.json(data![0]);
+    return c.json(data?.[0] ? cleanCourseRow(data[0]) : data![0]);
   })
   .get("/:courseId/minimal", courseParamValidator, async (c) => {
     const { courseId } = c.req.valid("param");
@@ -338,7 +339,7 @@ const app = new Hono()
     if (error) {
       throw new Error(error.message);
     }
-    return c.json(data![0]);
+    return c.json(data?.[0] ? cleanCourseRow(data[0]) : data![0]);
   })
   .get("/:courseId/ptt", courseParamValidator, async (c) => {
     const { courseId } = c.req.valid("param");
@@ -455,7 +456,7 @@ const app = new Hono()
       .order("raw_id", { ascending: false });
     if (error) throw error;
     if (!data) throw new Error("No data");
-    return c.json(data);
+    return c.json(data.map((row) => cleanCourseRow(row)));
   })
   .get("/classes", async (c) => {
     const { data, error } = await supabase_server(c)

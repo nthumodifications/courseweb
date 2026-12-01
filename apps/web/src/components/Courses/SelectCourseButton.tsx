@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import type { CourseDefinition } from "@/config/supabase";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { RawCourseID, Semester } from "@/types/courses";
@@ -9,10 +11,13 @@ import { toggleFavourite } from "@/helpers/favourites";
 
 const SelectCourseButton = ({
   courseId,
+  course,
   iconOnly = false,
   compact = false,
 }: {
   courseId: RawCourseID;
+  /** When provided, hovering the add button previews this course on the timetable. */
+  course?: CourseDefinition | null;
   iconOnly?: boolean;
   /** 32px icon buttons for dense table rows. */
   compact?: boolean;
@@ -23,7 +28,18 @@ const SelectCourseButton = ({
     deleteCourse,
     favourites,
     setFavourites,
+    setHoverCourse,
   } = useUserTimetable();
+  const isHoveringAddRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (isHoveringAddRef.current) {
+        isHoveringAddRef.current = false;
+        setHoverCourse(null);
+      }
+    };
+  }, [setHoverCourse]);
 
   const dict = useDictionary();
   const courseSemester = courseId.slice(0, 5) as Semester;
@@ -35,7 +51,19 @@ const SelectCourseButton = ({
     setFavourites((previous) => toggleFavourite(previous, courseId));
   };
 
+  const handleAddHover = (hovering: boolean) => {
+    if (!course) return;
+    if (hovering) {
+      isHoveringAddRef.current = true;
+      setHoverCourse(course);
+    } else if (isHoveringAddRef.current) {
+      isHoveringAddRef.current = false;
+      setHoverCourse(null);
+    }
+  };
+
   const handleAddCourse = () => {
+    handleAddHover(false);
     addCourse(courseId);
     courseEvents.addToTimetable(courseId, courseId, "add");
   };
@@ -84,6 +112,8 @@ const SelectCourseButton = ({
         <Button
           variant="outline"
           onClick={handleAddCourse}
+          onMouseEnter={() => handleAddHover(true)}
+          onMouseLeave={() => handleAddHover(false)}
           size={iconOnly ? "icon" : "sm"}
           className={compact ? "h-8 w-8" : undefined}
           aria-label={dict.course.item.add_to_semester}

@@ -41,6 +41,7 @@ import {
   type ModuleVariant,
 } from "@/lib/modules";
 import { normaliseInstructorName } from "@/lib/instructors";
+import { decodeCourseText } from "@/lib/course-text";
 import ReviewsSection from "@/components/Reviews/ReviewsSection";
 
 const MODULE_STALE_TIME = 24 * 60 * 60 * 1000;
@@ -332,8 +333,8 @@ export const ModulePageContent = ({
   const latestOffering = selectedVariant.offerings.at(-1)!;
   const pageName =
     contentLanguage(lang) === "en"
-      ? latestOffering.name_en
-      : latestOffering.name_zh;
+      ? decodeCourseText(latestOffering.name_en)
+      : decodeCourseText(latestOffering.name_zh);
   const reviewInstructors = [
     ...new Set(
       getModuleInstructorSummaries(selectedVariant)
@@ -378,10 +379,10 @@ export const ModulePageContent = ({
               {module.department} {module.course}
             </div>
             <h1 className="min-w-0 whitespace-normal font-bold text-xl">
-              {latestOffering.name_zh}
+              {decodeCourseText(latestOffering.name_zh)}
             </h1>
             <h2 className="min-w-0 whitespace-normal font-medium">
-              {latestOffering.name_en}
+              {decodeCourseText(latestOffering.name_en)}
             </h2>
             <div className="flex flex-row flex-wrap gap-1 text-sm">
               <ModuleChip>

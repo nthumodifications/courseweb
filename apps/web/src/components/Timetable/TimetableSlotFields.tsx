@@ -13,6 +13,7 @@ import {
   timetableGridStart,
 } from "@/helpers/timetable";
 import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
+import { decodeCourseText } from "@/lib/course-text";
 import { CourseTimeslotData } from "@/types/timetable";
 import { scheduleTimeSlots } from "@courseweb/shared";
 import { cn } from "@courseweb/ui";
@@ -79,8 +80,8 @@ export const useTimetableSlotFields = ({
   const fullTitle = customItem
     ? customItem.title
     : displayLang == "zh"
-      ? localizeData(course.course.name_zh)
-      : course.course.name_en;
+      ? localizeData(decodeCourseText(course.course.name_zh))
+      : decodeCourseText(course.course.name_en);
   const baseFontSize = TIMETABLE_FONT_SIZE_PIXELS[preferences.fontSize ?? "sm"];
   const fontFamily =
     TIMETABLE_FONT_FAMILIES[preferences.fontFamily ?? "system"];
@@ -93,8 +94,10 @@ export const useTimetableSlotFields = ({
       customRange.end > timetableGridEnd);
   const teacherName =
     displayLang == "zh"
-      ? course.course.teacher_zh?.map(localizeData).join(", ")
-      : course.course.teacher_en?.join(", ");
+      ? course.course.teacher_zh
+          ?.map((name) => localizeData(decodeCourseText(name)))
+          .join(", ")
+      : course.course.teacher_en?.map(decodeCourseText).join(", ");
 
   const {
     containerRef: fitTextRef,
@@ -134,8 +137,8 @@ export const useTimetableSlotFields = ({
               style={titleLineClamp}
             >
               {displayLang == "zh"
-                ? localizeData(course.course.name_zh)
-                : course.course.name_en}
+                ? localizeData(decodeCourseText(course.course.name_zh))
+                : decodeCourseText(course.course.name_en)}
             </span>
           ) : null,
         );
