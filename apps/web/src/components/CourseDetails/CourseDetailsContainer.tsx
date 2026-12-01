@@ -998,6 +998,12 @@ const CourseDetailContainer = ({
                           semesters={moduleVariant.semesters}
                           size="sm"
                         />
+                        <CourseOverrideChance
+                          moduleKey={moduleKey}
+                          titleKeys={moduleVariant.titleKeys}
+                          semester={course.semester}
+                          noExtraSelection={Boolean(course.no_extra_selection)}
+                        />
                         <CourseDialogLink
                           to={`/${lang}/courses/module/${encodeURIComponent(moduleKey)}?title=${encodeURIComponent(course.name_zh)}`}
                           className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
@@ -1005,16 +1011,6 @@ const CourseDetailContainer = ({
                           {dict.course.module.view_all_semesters}
                         </CourseDialogLink>
                       </div>
-                    )}
-                  </CourseDetailSection>
-                  <CourseDetailSection id="override">
-                    {moduleVariant && (
-                      <CourseOverrideChance
-                        moduleKey={moduleKey}
-                        titleKeys={moduleVariant.titleKeys}
-                        semester={course.semester}
-                        noExtraSelection={Boolean(course.no_extra_selection)}
-                      />
                     )}
                   </CourseDetailSection>
                   <CourseDetailSection id="remarks">

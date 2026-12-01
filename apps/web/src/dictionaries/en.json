@@ -422,13 +422,7 @@
       "override": {
         "title": "Override chance",
         "closed_value": "Not accepted",
-        "closed": "This semester's notes say overrides are not accepted.",
-        "likely": "Most past semesters ended over capacity, so an override is more likely.",
-        "possible": "Some past semesters ended over capacity, so an override is sometimes possible.",
-        "unlikely": "It has filled up before but never went over capacity, so an override is less likely.",
-        "not_needed": "It has never filled up, so you usually will not need an override.",
-        "basis": "Past semesters over capacity: {over} of {total}",
-        "capacity_history": "Seats by semester"
+        "basis": "Past semesters over capacity: {over} of {total}"
       },
       "remarks": "Remarks",
       "description": "Description",
@@ -727,6 +721,7 @@
     "module": {
       "title": "Course module",
       "history": "Offering history",
+      "seat_history": "Seats by semester",
       "offering_history": "Offering history",
       "offering_details": "Offerings by semester",
       "variant_count_prefix": "This code has",

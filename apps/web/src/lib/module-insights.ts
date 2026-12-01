@@ -228,15 +228,7 @@ export interface OverrideOffering {
   enrolled: number | null;
 }
 
-export type OverrideLikelihood =
-  | "closed" // this semester's notes say 加簽 is not accepted
-  | "likely" // most past semesters ended over capacity
-  | "possible" // half or fewer past semesters ended over capacity
-  | "unlikely" // filled up before, but never went past capacity
-  | "not_needed"; // never filled, so there was nothing to override
-
 export interface OverrideEstimate {
-  likelihood: OverrideLikelihood;
   /** Past semesters with usable numbers. */
   semesters: number;
   /** Of those, how many ended over capacity. */
@@ -260,54 +252,25 @@ const OVERRIDE_BASE_RATE = 0.25;
 export const estimateOverride = (
   offerings: readonly OverrideOffering[],
   currentSemester: string,
-  currentNoExtraSelection = false,
+  noExtraSelection = false,
 ): OverrideEstimate | null => {
-  const bySemester = new Map<
-    string,
-    { capacity: number; enrolled: number; over: boolean }
-  >();
-  for (const offering of offerings) {
-    if (offering.semester >= currentSemester) continue;
+  const overBySemester = new Map<string, boolean>();
+  for (const { semester, capacity, enrolled } of offerings) {
+    if (semester >= currentSemester) continue;
     // Same rule as the demand chart: 0 enrolled means "never recorded".
-    if (!offering.capacity || !offering.enrolled) continue;
-    const entry = bySemester.get(offering.semester) ?? {
-      capacity: 0,
-      enrolled: 0,
-      over: false,
-    };
-    entry.capacity += offering.capacity;
-    entry.enrolled += offering.enrolled;
-    entry.over ||= offering.enrolled > offering.capacity;
-    bySemester.set(offering.semester, entry);
+    if (!capacity || !enrolled) continue;
+    overBySemester.set(
+      semester,
+      (overBySemester.get(semester) ?? false) || enrolled > capacity,
+    );
   }
-  const semesters = bySemester.size;
-  const overSemesters = [...bySemester.values()].filter(
-    (entry) => entry.over,
-  ).length;
+  const semesters = overBySemester.size;
+  const overSemesters = [...overBySemester.values()].filter(Boolean).length;
 
-  if (currentNoExtraSelection) {
-    return {
-      likelihood: "closed",
-      semesters,
-      overSemesters,
-      probability: null,
-    };
-  }
+  if (noExtraSelection) return { semesters, overSemesters, probability: null };
   if (semesters === 0) return null;
-
-  const filled = [...bySemester.values()].some(
-    (entry) => entry.enrolled >= entry.capacity,
-  );
   const probability = (overSemesters + OVERRIDE_BASE_RATE) / (semesters + 1);
-  const likelihood: OverrideLikelihood =
-    overSemesters === 0
-      ? filled
-        ? "unlikely"
-        : "not_needed"
-      : probability >= 0.5
-        ? "likely"
-        : "possible";
-  return { likelihood, semesters, overSemesters, probability };
+  return { semesters, overSemesters, probability };
 };
 
 export interface CapacityPoint {
@@ -317,19 +280,17 @@ export interface CapacityPoint {
 }
 
 /**
- * Total seats per semester up to `currentSemester`, most recent `limit`.
+ * Total seats per semester, most recent `limit`.
  * A semester with any section of unknown capacity is left out, because its
  * total would look like a cut.
  */
 export const getCapacityHistory = (
   offerings: readonly OverrideOffering[],
-  currentSemester: string,
-  limit = 6,
+  limit = 8,
 ): CapacityPoint[] => {
   const bySemester = new Map<string, CapacityPoint>();
   const incomplete = new Set<string>();
   for (const { semester, capacity } of offerings) {
-    if (semester > currentSemester) continue;
     if (!capacity) {
       incomplete.add(semester);
       continue;

@@ -144,70 +144,40 @@ describe("estimateOverride", () => {
     capacity,
     enrolled,
   });
+  const over = (...semesters: string[]) =>
+    semesters.map((semester) => row(semester, 50, 60));
 
-  test("most past semesters over capacity means likely", () => {
+  test("shrinks small samples toward the base rate", () => {
+    const chance = (rows: ReturnType<typeof row>[]) =>
+      estimateOverride(rows, "11510")?.probability;
+    expect(chance(over("11410"))).toBeCloseTo(0.625);
+    expect(chance([row("11410", 50, 50)])).toBeCloseTo(0.125);
+    expect(chance(over("11310", "11320", "11410", "11420"))).toBeCloseTo(0.85);
+  });
+
+  test("a semester is over when any section is", () => {
     expect(
       estimateOverride(
-        [row("11210", 50, 60), row("11310", 50, 55), row("11410", 50, 40)],
+        [row("11310", 50, 60), row("11310", 50, 20), row("11410", 50, 40)],
         "11510",
       ),
-    ).toMatchObject({ likelihood: "likely", semesters: 3, overSemesters: 2 });
+    ).toMatchObject({ semesters: 2, overSemesters: 1 });
   });
 
-  test("an occasional overshoot is only possible", () => {
+  test("ignores current and later semesters and unrecorded numbers", () => {
     expect(
       estimateOverride(
-        [row("11210", 50, 50), row("11310", 50, 52), row("11410", 50, 50)],
-        "11510",
-      )?.likelihood,
-    ).toBe("possible");
-  });
-
-  test("full but never over is unlikely; never full needs no override", () => {
-    expect(
-      estimateOverride([row("11310", 50, 50), row("11410", 50, 49)], "11510")
-        ?.likelihood,
-    ).toBe("unlikely");
-    expect(estimateOverride([row("11310", 50, 20)], "11510")?.likelihood).toBe(
-      "not_needed",
-    );
-  });
-
-  test("ignores the current and future semesters and unrecorded numbers", () => {
-    expect(
-      estimateOverride(
-        [row("11510", 50, 80), row("11410", 50, 0), row("11310", 0, 10)],
+        [...over("11510", "11520"), row("11410", 50, 0), row("11310", 0, 10)],
         "11510",
       ),
     ).toBeNull();
   });
 
-  test("the verdict never reads higher than the number", () => {
-    const half = estimateOverride(
-      [row("11310", 60, 57), row("11410", 60, 62)],
-      "11510",
-    );
-    expect(half?.likelihood).toBe("possible");
-    expect(half?.probability).toBeCloseTo(0.417);
-  });
-
-  test("probability shrinks small samples toward the base rate", () => {
-    const one = estimateOverride([row("11410", 50, 60)], "11510");
-    expect(one?.probability).toBeCloseTo(0.625);
-    const none = estimateOverride([row("11410", 50, 50)], "11510");
-    expect(none?.probability).toBeCloseTo(0.125);
-    const four = estimateOverride(
-      ["11310", "11320", "11410", "11420"].map((s) => row(s, 50, 60)),
-      "11510",
-    );
-    expect(four?.probability).toBeCloseTo(0.85);
-  });
-
-  test("the current semester's no-加簽 note wins", () => {
-    expect(
-      estimateOverride([row("11410", 50, 80)], "11510", true)?.likelihood,
-    ).toBe("closed");
+  test("a no-override note leaves no probability", () => {
     expect(estimateOverride([], "11510", true)?.probability).toBeNull();
+    expect(
+      estimateOverride(over("11410"), "11510", true)?.probability,
+    ).toBeNull();
   });
 });
 
@@ -218,33 +188,18 @@ describe("getCapacityHistory", () => {
     enrolled: null,
   });
 
-  test("sums sections, keeps the current semester, drops later ones", () => {
-    expect(
-      getCapacityHistory(
-        [
-          seats("11510", 70),
-          seats("11410", 50),
-          seats("11410", 30),
-          seats("11520", 99),
-        ],
-        "11510",
-      ),
-    ).toEqual([
-      { semester: "11410", capacity: 80, sections: 2 },
-      { semester: "11510", capacity: 70, sections: 1 },
-    ]);
-  });
-
-  test("skips partly unknown semesters and limits the length", () => {
+  test("sums sections, skips partly unknown semesters, keeps the latest", () => {
     const rows = [
       seats("11310", 10),
       seats("11320", 20),
       seats("11410", 30),
       seats("11410", null),
       seats("11420", 40),
+      seats("11420", 5),
     ];
-    expect(
-      getCapacityHistory(rows, "11510", 2).map((point) => point.semester),
-    ).toEqual(["11320", "11420"]);
+    expect(getCapacityHistory(rows, 2)).toEqual([
+      { semester: "11320", capacity: 20, sections: 1 },
+      { semester: "11420", capacity: 45, sections: 2 },
+    ]);
   });
 });

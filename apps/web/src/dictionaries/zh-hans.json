@@ -422,13 +422,7 @@
       "override": {
         "title": "加签概率",
         "closed_value": "不接受",
-        "closed": "本学期课程备注不接受加签。",
-        "likely": "过去过半学期超过名额，加签机会较高。",
-        "possible": "过去部分学期超过名额，偶尔有机会加签。",
-        "unlikely": "过去曾额满，但从未超过名额，加签机会较低。",
-        "not_needed": "过去未曾额满，通常不需要加签。",
-        "basis": "过去 {total} 个学期中，{over} 个学期超过名额",
-        "capacity_history": "历年名额"
+        "basis": "过去 {total} 个学期中，{over} 个学期超过名额"
       },
       "remarks": "备注",
       "description": "课程大纲",
@@ -727,6 +721,7 @@
     "module": {
       "title": "课程模块",
       "history": "开课纪录",
+      "seat_history": "历年名额",
       "offering_history": "历年开课",
       "offering_details": "各学期开课",
       "variant_count_prefix": "这个课号有",
