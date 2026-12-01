@@ -126,6 +126,31 @@ jobs:
           echo "Migration check passed. New migration(s):"
           echo "$NEW_MIGRATIONS"
 
+      - name: Check Supabase migrations
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash packages/database/scripts/check-migrations.sh "$BASE_SHA" "$HEAD_SHA"
+
+  migrate-supabase:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    timeout-minutes: 15
+    concurrency:
+      group: migrate-supabase-production
+      cancel-in-progress: false
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The URL must be the session pooler (port 5432): runners have no IPv6
+      # for the direct host, and the transaction pooler (6543) is not for DDL.
+      - name: Apply Supabase migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash packages/database/scripts/migrate.sh
+
   migrate-db:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -171,7 +196,7 @@ jobs:
 
   deploy-api:
     runs-on: ubuntu-latest
-    needs: [migrate-db]
+    needs: [migrate-db, migrate-supabase]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: production
     # Two merges in quick succession run two pipelines; one deploy at a time,
