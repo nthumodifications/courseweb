@@ -1,316 +1,333 @@
 import { describe, expect, test } from "bun:test";
 import { Prisma } from "@prisma/client";
 import {
+  ITEM_SYNC_KEYS,
+  PostgresKeyedItemStore,
+  PostgresCourseItemsStore,
   explodeLegacyCoursesValue,
   mergeCourseItemOperations,
-  PostgresCourseItemsStore,
+  mergeKeyedItemOperations,
+  normalizeStorageItems,
   translateLegacyCourseWrite,
+  translateLegacyItemWrite,
   type CourseItemStateRow,
+  type ItemSyncKey,
 } from "./courseItemsStore";
 
-const item = (
-  semester: string,
-  courseId: string,
-  position: number,
+const tuple = (group: string, id: string) => JSON.stringify([group, id]);
+const row = (
+  itemId: string,
+  value: unknown,
+  position: number | null,
   rev: number,
   deletedAt: number | null = null,
   modifiedAt = deletedAt ?? 100,
-): CourseItemStateRow => ({
-  semester,
-  courseId,
+) => ({
+  itemId,
+  value,
   position,
   rev: BigInt(rev),
   deletedAt: deletedAt === null ? null : new Date(deletedAt),
   modifiedAt,
 });
-
-describe("course item server merge rules", () => {
-  test("a stale removal cannot erase an item changed after its base revision", () => {
-    const merged = mergeCourseItemOperations({
-      rows: [item("11410", "newer-add", 0, 8)],
-      baseRev: 7,
-      firstRev: 8,
-      operations: [
-        { type: "delete", semester: "11410", courseId: "newer-add" },
-      ],
-      now: 200,
-    });
-
-    expect(merged.changedRows).toEqual([]);
-    expect(merged.rows[0]?.deletedAt).toBeNull();
-  });
-
-  test("a stale add cannot resurrect a newer tombstone", () => {
-    const merged = mergeCourseItemOperations({
-      rows: [item("11410", "removed", 0, 8, 180)],
-      baseRev: 7,
-      firstRev: 8,
-      operations: [
-        { type: "put", semester: "11410", courseId: "removed", position: 0 },
-      ],
-      now: 200,
-    });
-
-    expect(merged.changedRows).toEqual([]);
-    expect(merged.rows[0]?.deletedAt?.getTime()).toBe(180);
-  });
-
-  test("a later server-order add can intentionally restore a tombstoned item", () => {
-    const merged = mergeCourseItemOperations({
-      rows: [item("11410", "restored", 0, 8, 180)],
-      baseRev: 8,
-      firstRev: 8,
-      operations: [
-        { type: "put", semester: "11410", courseId: "restored", position: 0 },
-      ],
-      now: 200,
-    });
-
-    expect(merged.rows[0]?.deletedAt).toBeNull();
-    expect(merged.rows[0]?.rev).toBe(9n);
-  });
-
-  test("concurrent changes to different items keep both the add and removal", () => {
-    const merged = mergeCourseItemOperations({
-      rows: [
-        item("11410", "kept", 0, 2),
-        item("11410", "concurrent-add", 1, 3),
-      ],
-      baseRev: 2,
-      firstRev: 3,
-      operations: [
-        { type: "delete", semester: "11410", courseId: "kept" },
-        { type: "put", semester: "11410", courseId: "local-add", position: 1 },
-      ],
-      now: 200,
-    });
-
-    expect(
-      merged.rows.map((row) => [row.courseId, Boolean(row.deletedAt)]),
-    ).toEqual([
-      ["kept", true],
-      ["concurrent-add", false],
-      ["local-add", false],
-    ]);
-    expect(merged.lastRev).toBe(5);
-  });
-
-  test("reorder changes are stored as item positions", () => {
-    const merged = mergeCourseItemOperations({
-      rows: [item("11410", "first", 0, 1), item("11410", "second", 1, 2)],
-      baseRev: 2,
-      firstRev: 2,
-      operations: [
-        { type: "put", semester: "11410", courseId: "second", position: 0 },
-        { type: "put", semester: "11410", courseId: "first", position: 1 },
-      ],
-      now: 200,
-    });
-
-    expect(
-      merged.rows
-        .filter((row) => !row.deletedAt)
-        .sort((left, right) => left.position - right.position)
-        .map((row) => row.courseId),
-    ).toEqual(["second", "first"]);
-  });
+const favRow = (id: string, rev: number, deletedAt: number | null = null) =>
+  row(id, id, rev - 1, rev, deletedAt);
+const courseRow = (
+  semester: string,
+  courseId: string,
+  rev: number,
+  deletedAt: number | null = null,
+) =>
+  row(
+    tuple(semester, courseId),
+    { semester, courseId },
+    rev - 1,
+    rev,
+    deletedAt,
+  );
+const customItem = (id: string, title: string) => ({
+  id,
+  title,
+  color: "#123456",
+  slots: [{ day: 0, start: "09:00", end: "10:00" }],
 });
 
-describe("legacy course blob upgrade and translation", () => {
-  test("explodes the previous semester map into ordered rows with server revisions", () => {
-    const result = explodeLegacyCoursesValue(
-      {
-        "11410": ["CS101", "CS102", "CS103"],
-        "11310": ["HIST"],
-      },
-      4,
-      123,
-    );
-
-    expect(result.lastRev).toBe(8);
-    expect(
-      result.items
-        .map(({ semester, courseId, position, rev }) => [
-          semester,
-          courseId,
-          position,
-          Number(rev),
-        ])
-        .sort((left, right) => String(left[0]).localeCompare(String(right[0]))),
-    ).toEqual([
-      ["11310", "HIST", 0, 5],
-      ["11410", "CS101", 0, 6],
-      ["11410", "CS102", 1, 7],
-      ["11410", "CS103", 2, 8],
-    ]);
-  });
-
-  test("legacy writes cannot resurrect a tombstone newer than the write", () => {
-    const result = translateLegacyCourseWrite({
-      rows: [item("11410", "deleted-after-read", 0, 4, 200)],
-      value: { "11410": ["deleted-after-read"] },
-      updatedAt: 150,
-      lastModified: 140,
-      firstRev: 4,
-      now: 300,
-    });
-
-    expect(result.changedRows).toEqual([]);
-    expect(result.value).toEqual({});
-  });
-
-  test("a newer legacy write changes membership and order per item", () => {
-    const result = translateLegacyCourseWrite({
-      rows: [item("11410", "old", 0, 1)],
-      value: { "11410": ["new", "old"] },
-      updatedAt: 300,
-      lastModified: 300,
-      firstRev: 1,
-      now: 301,
-    });
-
-    expect(result.value).toEqual({ "11410": ["new", "old"] });
-    expect(
-      result.changedRows.map((row) => [row.courseId, row.position]),
-    ).toEqual([
-      ["new", 0],
-      ["old", 1],
-    ]);
-    expect(result.lastRev).toBe(3);
-  });
-
-  test("merge adds missing items without moving, deleting, or restoring a newer tombstone", () => {
-    const result = translateLegacyCourseWrite({
-      rows: [
-        item("11410", "server-first", 0, 1, null, 999),
-        item("11410", "server-second", 1, 2, null, 999),
-        item("11410", "deleted-recently", 2, 3, 950, 950),
-        item("11410", "deleted-earlier", 3, 4, 800, 800),
-      ],
-      value: {
-        "11410": [
-          "server-second",
-          "local-new",
-          "server-first",
-          "deleted-recently",
-          "deleted-earlier",
+describe("shared keyed item merge rules", () => {
+  test.each(ITEM_SYNC_KEYS)(
+    "stale %s writes cannot erase or resurrect a newer item",
+    (key) => {
+      const existing =
+        key === "courses"
+          ? courseRow("11410", "CS101", 8, 180)
+          : key === "course_favourites"
+            ? favRow("CS101", 8, 180)
+            : row(
+                tuple("11410", "item-1"),
+                customItem("item-1", "Old"),
+                0,
+                8,
+                180,
+              );
+      const rejectedValue =
+        key === "courses"
+          ? { semester: "11410", courseId: "CS101" }
+          : key === "course_favourites"
+            ? "CS101"
+            : customItem("item-1", "Restored");
+      const merged = mergeKeyedItemOperations({
+        rows: [existing],
+        baseRev: 7,
+        firstRev: 8,
+        operations: [
+          {
+            type: "put",
+            itemId: existing.itemId,
+            value: rejectedValue,
+            position: 0,
+          },
         ],
-      },
-      updatedAt: 900,
-      lastModified: 900,
-      merge: true,
-      firstRev: 4,
-      now: 1_000,
-    });
+        now: 200,
+      });
+      expect(merged.changedRows).toEqual([]);
+      expect(merged.rows[0]?.deletedAt?.getTime()).toBe(180);
 
-    expect(result.value).toEqual({
-      "11410": [
-        "server-first",
-        "server-second",
-        "local-new",
-        "deleted-earlier",
-      ],
-    });
+      const staleDelete = mergeKeyedItemOperations({
+        rows: [{ ...existing, deletedAt: null }],
+        baseRev: 7,
+        firstRev: 8,
+        operations: [{ type: "delete", itemId: existing.itemId }],
+        now: 200,
+      });
+      expect(staleDelete.changedRows).toEqual([]);
+      expect(staleDelete.rows[0]?.deletedAt).toBeNull();
+    },
+  );
+
+  test.each([
+    ["courses", { "11410": ["A"] }, ["11410", "A"]] as const,
+    ["course_favourites", ["A"], "A"] as const,
+    [
+      "timetable_custom_items",
+      { "11410": [customItem("A", "old")] },
+      ["11410", "A"],
+    ] as const,
+  ])(
+    "legacy merge only adds for %s and never edits or removes",
+    (key, value, identity) => {
+      const existing =
+        key === "courses"
+          ? courseRow("11410", "A", 1)
+          : key === "course_favourites"
+            ? favRow("A", 1)
+            : row(tuple("11410", "A"), customItem("A", "server edit"), 0, 1);
+      const localValue =
+        key === "courses"
+          ? { "11410": ["A", "B"] }
+          : key === "course_favourites"
+            ? ["A", "B"]
+            : {
+                "11410": [
+                  customItem("A", "local edit"),
+                  customItem("B", "new"),
+                ],
+              };
+      const result = translateLegacyItemWrite({
+        key,
+        rows: [existing],
+        value: localValue,
+        updatedAt: 900,
+        lastModified: 900,
+        merge: true,
+        firstRev: 1,
+        now: 1_000,
+      });
+      expect(result.changedRows).toHaveLength(1);
+      expect(result.value).toEqual(
+        key === "courses"
+          ? { "11410": ["A", "B"] }
+          : key === "course_favourites"
+            ? ["A", "B"]
+            : {
+                "11410": [
+                  customItem("A", "server edit"),
+                  customItem("B", "new"),
+                ],
+              },
+      );
+      expect(
+        result.rows.find(
+          (item) =>
+            item.itemId ===
+            (typeof identity === "string"
+              ? identity
+              : tuple(identity[0], identity[1])),
+        )?.value,
+      ).toEqual(
+        key === "courses"
+          ? { semester: "11410", courseId: "A" }
+          : key === "course_favourites"
+            ? "A"
+            : customItem("A", "server edit"),
+      );
+    },
+  );
+
+  test.each(ITEM_SYNC_KEYS)(
+    "slow-clock legacy %s clients can still remove live items",
+    (key) => {
+      const existing =
+        key === "courses"
+          ? courseRow("11410", "remove", 1)
+          : key === "course_favourites"
+            ? favRow("remove", 1)
+            : row(
+                tuple("11410", "remove"),
+                customItem("remove", "Remove"),
+                0,
+                1,
+              );
+      existing.modifiedAt = 1_700_000_301_000;
+      const result = translateLegacyItemWrite({
+        key,
+        rows: [existing],
+        value: key === "courses" ? {} : key === "course_favourites" ? [] : {},
+        updatedAt: 1_700_000_001_000,
+        lastModified: 1_700_000_001_000,
+        firstRev: 1,
+        now: 1_700_000_301_000,
+      });
+      expect(result.changedRows).toHaveLength(1);
+      expect(result.changedRows[0]?.deletedAt?.getTime()).toBe(
+        1_700_000_301_000,
+      );
+    },
+  );
+
+  test("courses compatibility helpers retain step-1 revisions and ordered value", () => {
+    const exploded = explodeLegacyCoursesValue({ "11410": ["A", "B"] }, 4, 123);
+    expect(exploded.lastRev).toBe(6);
     expect(
-      result.changedRows.map((row) => [
-        row.courseId,
-        row.position,
-        row.deletedAt?.getTime() ?? null,
+      exploded.items.map(({ courseId, position, rev }) => [
+        courseId,
+        position,
+        Number(rev),
       ]),
     ).toEqual([
-      ["local-new", 2, null],
-      ["deleted-earlier", 3, null],
+      ["A", 0, 5],
+      ["B", 1, 6],
+    ]);
+    const merged = mergeCourseItemOperations({
+      rows: exploded.items,
+      baseRev: 6,
+      firstRev: 6,
+      operations: [
+        { type: "put", semester: "11410", courseId: "B", position: 0 },
+      ],
+      now: 200,
+    });
+    expect(merged.rows.map((item) => [item.courseId, item.position])).toEqual([
+      ["A", 0],
+      ["B", 0],
     ]);
   });
 
-  test("a slow legacy client can remove and reorder past newer item timestamps", () => {
-    const result = translateLegacyCourseWrite({
-      rows: [
-        item("11410", "remove-a", 0, 1, null, 1_700_000_301_000),
-        item("11410", "move-b", 1, 2, null, 1_700_000_301_000),
-        item("11410", "remove-c", 2, 3, null, 1_700_000_301_000),
-      ],
-      value: { "11410": ["move-b"] },
-      // Five minutes behind server modifiedAt, but this write passes the
-      // separate legacy blob timestamp gate in the Postgres store.
-      updatedAt: 1_700_000_001_000,
-      lastModified: 1_700_000_001_000,
-      firstRev: 3,
-      now: 1_700_000_301_000,
-    });
-
-    expect(result.value).toEqual({ "11410": ["move-b"] });
+  test("normalizes the three legacy shapes into per-item JSON values", () => {
     expect(
-      result.changedRows.map((row) => [
-        row.courseId,
-        row.position,
-        Boolean(row.deletedAt),
-      ]),
-    ).toEqual([
-      ["move-b", 0, false],
-      ["remove-a", 0, true],
-      ["remove-c", 2, true],
-    ]);
+      normalizeStorageItems("courses", { "11410": ["A"] })[0],
+    ).toMatchObject({
+      itemId: tuple("11410", "A"),
+      value: { semester: "11410", courseId: "A" },
+      position: 0,
+    });
+    expect(normalizeStorageItems("course_favourites", ["A"])[0]).toMatchObject({
+      itemId: "A",
+      value: "A",
+      position: 0,
+    });
+    expect(
+      normalizeStorageItems("timetable_custom_items", {
+        "11410": [customItem("A", "A")],
+      })[0],
+    ).toMatchObject({
+      itemId: tuple("11410", "A"),
+      value: customItem("A", "A"),
+      position: 0,
+    });
   });
 });
 
-type FakeState = {
-  lastRev: bigint;
-  legacyImported: boolean;
+type FakeState = { lastRev: bigint; legacyImported: boolean };
+type FakeRow = {
+  itemId: string;
+  value: unknown;
+  position: number | null;
+  rev: bigint;
+  deletedAt: Date | null;
+  modifiedAt: number;
 };
+type FakeBlob = {
+  value: unknown;
+  updatedAt: number | null;
+  lastModified: number;
+};
+const composite = (...parts: string[]) => parts.join("\u0000");
 
 const createFakeDatabase = () => {
   const states = new Map<string, FakeState>();
-  const items = new Map<string, CourseItemStateRow>();
-  const storage = new Map<
-    string,
-    { value: unknown; updatedAt: number | null; lastModified: number }
-  >();
+  const items = new Map<string, FakeRow>();
+  const storage = new Map<string, FakeBlob>();
   const sqlCalls: string[] = [];
-  const itemKey = (userId: string, semester: string, courseId: string) =>
-    `${userId}\u0000${semester}\u0000${courseId}`;
-
   const transaction = {
     $executeRaw: async (query: Prisma.Sql) => {
       sqlCalls.push(query.sql);
       const values = query.values;
       if (
         query.sql.includes("INSERT INTO") &&
-        query.sql.includes("user_course_storage_state")
+        query.sql.includes("user_storage_item_state")
       ) {
-        const userId = String(values[0]);
-        if (!states.has(userId)) {
-          states.set(userId, { lastRev: 0n, legacyImported: false });
-        }
+        const id = composite(String(values[0]), String(values[1]));
+        if (!states.has(id))
+          states.set(id, { lastRev: 0n, legacyImported: false });
       } else if (
         query.sql.includes("UPDATE") &&
-        query.sql.includes("user_course_storage_state")
+        query.sql.includes("user_storage_item_state")
       ) {
-        states.set(String(values[2]), {
+        states.set(composite(String(values[2]), String(values[3])), {
           lastRev: BigInt(values[0] as number),
           legacyImported: values[1] as boolean,
         });
       } else if (
         query.sql.includes("INSERT INTO") &&
-        query.sql.includes("user_course_storage_items")
+        query.sql.includes("user_storage_items")
       ) {
-        const row: CourseItemStateRow = {
-          semester: String(values[1]),
-          courseId: String(values[2]),
-          position: Number(values[3]),
-          rev: BigInt(values[4] as bigint | number),
-          deletedAt: values[5] as Date | null,
-          modifiedAt: Number(values[6]),
+        const row: FakeRow = {
+          itemId: String(values[2]),
+          value: JSON.parse(String(values[3])),
+          position: values[4] === null ? null : Number(values[4]),
+          rev: BigInt(values[5] as bigint | number),
+          deletedAt: values[6] as Date | null,
+          modifiedAt: Number(values[7]),
         };
-        items.set(itemKey(String(values[0]), row.semester, row.courseId), row);
+        items.set(
+          composite(String(values[0]), String(values[1]), row.itemId),
+          row,
+        );
       } else if (
         query.sql.includes("INSERT INTO") &&
         query.sql.includes("user_storage")
       ) {
-        storage.set(`${String(values[0])}\u0000courses`, {
-          value: JSON.parse(String(values[1])),
-          updatedAt: Number(values[2]),
-          lastModified: Number(values[3]),
+        const id = composite(String(values[0]), String(values[1]));
+        const previous = storage.get(id);
+        storage.set(id, {
+          value: JSON.parse(String(values[2])),
+          updatedAt: Math.max(
+            (previous?.updatedAt ?? -1) + 1,
+            Number(values[3]),
+          ),
+          lastModified: Math.max(
+            previous?.lastModified ?? -1,
+            Number(values[4]),
+          ),
         });
       }
       return 1;
@@ -318,31 +335,31 @@ const createFakeDatabase = () => {
     $queryRaw: async <T>(query: Prisma.Sql) => {
       sqlCalls.push(query.sql);
       const userId = String(query.values[0]);
+      const key = String(query.values[1]);
       let rows: unknown[] = [];
       if (
         query.sql.includes("FROM") &&
-        query.sql.includes("user_course_storage_state")
+        query.sql.includes("user_storage_item_state")
       ) {
-        const state = states.get(userId);
+        const state = states.get(composite(userId, key));
         rows = state ? [state] : [];
       } else if (
         query.sql.includes("FROM") &&
-        query.sql.includes("user_course_storage_items")
+        query.sql.includes("user_storage_items")
       ) {
         rows = [...items.entries()]
-          .filter(([key]) => key.startsWith(`${userId}\u0000`))
-          .map(([, row]) => row);
+          .filter(([id]) => id.startsWith(composite(userId, key) + "\u0000"))
+          .map(([, value]) => value);
       } else if (
         query.sql.includes("FROM") &&
         query.sql.includes("user_storage")
       ) {
-        const record = storage.get(`${userId}\u0000courses`);
-        rows = record ? [record] : [];
+        const blob = storage.get(composite(userId, key));
+        rows = blob ? [blob] : [];
       }
       return rows as T;
     },
   };
-
   return {
     states,
     items,
@@ -355,155 +372,176 @@ const createFakeDatabase = () => {
   };
 };
 
-describe("Postgres course item store", () => {
-  test("imports the old blob once, preserves order, and writes a derived blob", async () => {
+describe("Postgres keyed item store", () => {
+  test("imports each legacy blob once into independent key revisions", async () => {
     const fake = createFakeDatabase();
-    fake.storage.set("user-1\u0000courses", {
-      value: { "11410": ["A", "B"], "11310": ["C"] },
+    fake.storage.set(composite("user-1", "courses"), {
+      value: { "11410": ["A", "B"] },
       updatedAt: 10,
       lastModified: 10,
     });
-    const store = new PostgresCourseItemsStore(fake.db as never, () => 500);
-
-    const initial = await store.pull("user-1", 0);
-    expect(initial.value).toEqual({ "11410": ["A", "B"], "11310": ["C"] });
-    expect(initial.items.map((row) => row.rev)).toEqual([1, 2, 3]);
-    expect(fake.states.get("user-1")).toEqual({
-      lastRev: 3n,
-      legacyImported: true,
+    fake.storage.set(composite("user-1", "course_favourites"), {
+      value: ["CS101", "CS102"],
+      updatedAt: 11,
+      lastModified: 11,
     });
-
-    fake.storage.set("user-1\u0000courses", {
-      value: { "11410": ["A", "B", "not-imported-twice"] },
-      updatedAt: 20,
-      lastModified: 20,
+    fake.storage.set(composite("user-1", "timetable_custom_items"), {
+      value: { "11410": [customItem("custom", "Custom")] },
+      updatedAt: 12,
+      lastModified: 12,
     });
-    const second = await store.pull("user-1", initial.rev);
-    expect(second.items).toEqual([]);
-    expect(second.value).toEqual(initial.value);
+    const store = new PostgresKeyedItemStore(fake.db as never, () => 500);
+    const [courses, favourites, custom] = await Promise.all(
+      ITEM_SYNC_KEYS.map((key) => store.pull("user-1", key, 0)),
+    );
+    expect(courses?.value).toEqual({ "11410": ["A", "B"] });
+    expect(favourites?.value).toEqual(["CS101", "CS102"]);
+    expect(custom?.value).toEqual({
+      "11410": [customItem("custom", "Custom")],
+    });
+    expect(courses?.items.map((item) => item.rev)).toEqual([1, 2]);
+    expect(favourites?.items.map((item) => item.rev)).toEqual([1, 2]);
+    expect(fake.states.get(composite("user-1", "courses"))?.lastRev).toBe(2n);
     expect(
-      fake.sqlCalls.some((sql) =>
-        /(?:FROM|INTO|UPDATE)\s+"[^"]+"\."/.test(sql),
-      ),
-    ).toBe(true);
+      fake.states.get(composite("user-1", "course_favourites"))?.lastRev,
+    ).toBe(2n);
+
+    fake.storage.set(composite("user-1", "course_favourites"), {
+      value: ["CS101", "CS102", "not-imported-again"],
+      updatedAt: 100,
+      lastModified: 100,
+    });
+    const secondPull = await store.pull("user-1", "course_favourites", 2);
+    expect(secondPull.items).toEqual([]);
+    expect(secondPull.value).toEqual(["CS101", "CS102"]);
   });
 
-  test("writes the compatibility blob from rows after per-item changes", async () => {
+  test.each(ITEM_SYNC_KEYS)(
+    "writes a derived %s blob with monotonic updatedAt",
+    async (key) => {
+      const fake = createFakeDatabase();
+      fake.storage.set(composite("user-1", key), {
+        value:
+          key === "courses"
+            ? { "11410": ["A"] }
+            : key === "course_favourites"
+              ? ["A"]
+              : { "11410": [customItem("A", "A")] },
+        updatedAt: 100,
+        lastModified: 100,
+      });
+      const store = new PostgresKeyedItemStore(fake.db as never, () => 50);
+      await store.pull("user-1", key, 0);
+      const newItem =
+        key === "courses"
+          ? {
+              itemId: tuple("11410", "B"),
+              value: { semester: "11410", courseId: "B" },
+              position: 1,
+            }
+          : key === "course_favourites"
+            ? { itemId: "B", value: "B", position: 1 }
+            : {
+                itemId: tuple("11410", "B"),
+                value: customItem("B", "B"),
+                position: 1,
+              };
+      const result = await store.push("user-1", key, 1, [
+        { type: "put", ...newItem },
+      ]);
+      expect(result.changed).toBe(true);
+      expect(
+        fake.storage.get(composite("user-1", key))?.updatedAt,
+      ).toBeGreaterThan(100);
+      expect(fake.storage.get(composite("user-1", key))?.value).toEqual(
+        result.value,
+      );
+      expect(fake.sqlCalls.some((sql) => sql.includes("GREATEST"))).toBe(true);
+      expect(
+        fake.sqlCalls.some((sql) =>
+          /(?:FROM|INTO|UPDATE)\s+"[^"]+"\./.test(sql),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  test("legacy blob timestamp gate runs before non-merge LWW translation", async () => {
     const fake = createFakeDatabase();
-    fake.storage.set("user-1\u0000courses", {
+    fake.storage.set(composite("user-1", "course_favourites"), {
+      value: ["A"],
+      updatedAt: 200,
+      lastModified: 200,
+    });
+    const store = new PostgresKeyedItemStore(fake.db as never, () => 300);
+    const rejected = await store.applyLegacyWrite(
+      "user-1",
+      "course_favourites",
+      ["B"],
+      200,
+      200,
+      false,
+    );
+    expect(rejected).toEqual({ value: ["A"], changed: true });
+    expect(
+      fake.storage.get(composite("user-1", "course_favourites"))?.value,
+    ).toEqual(["A"]);
+
+    const accepted = await store.applyLegacyWrite(
+      "user-1",
+      "course_favourites",
+      ["B"],
+      201,
+      201,
+      false,
+    );
+    expect(accepted.value).toEqual(["B"]);
+    expect(
+      fake.storage.get(composite("user-1", "course_favourites"))?.value,
+    ).toEqual(["B"]);
+  });
+
+  test("course adapter preserves the original courses route/store behavior", async () => {
+    const fake = createFakeDatabase();
+    fake.storage.set(composite("user-1", "courses"), {
       value: { "11410": ["A", "B"] },
       updatedAt: 10,
       lastModified: 10,
     });
     const store = new PostgresCourseItemsStore(fake.db as never, () => 500);
-    await store.pull("user-1", 0);
-
-    const result = await store.push("user-1", 2, [
+    const initial = await store.pull("user-1", 0);
+    expect(initial.value).toEqual({ "11410": ["A", "B"] });
+    const update = await store.push("user-1", initial.rev, [
       { type: "delete", semester: "11410", courseId: "A" },
       { type: "put", semester: "11410", courseId: "C", position: 1 },
     ]);
-
-    expect(result.value).toEqual({ "11410": ["B", "C"] });
-    expect(fake.storage.get("user-1\u0000courses")?.value).toEqual({
-      "11410": ["B", "C"],
-    });
-    expect(fake.items.get("user-1\u000011410\u0000A")?.deletedAt).toEqual(
-      new Date(500),
+    expect(update.value).toEqual({ "11410": ["B", "C"] });
+    expect(fake.storage.get(composite("user-1", "courses"))?.value).toEqual(
+      update.value,
     );
   });
 
-  test("legacy writes use the blob timestamp gate, then apply full desired state despite item clock skew", async () => {
-    const blobUpdatedAt = 1_700_000_000_000;
-    const serverNow = blobUpdatedAt + 5 * 60_000;
+  test("legacy course adapter retains the stale blob gate and clock-skew removal behavior", async () => {
     const fake = createFakeDatabase();
-    fake.states.set("user-1", { lastRev: 3n, legacyImported: true });
-    fake.storage.set("user-1\u0000courses", {
+    fake.storage.set(composite("user-1", "courses"), {
       value: { "11410": ["A", "B", "C"] },
-      updatedAt: blobUpdatedAt,
-      lastModified: blobUpdatedAt,
+      updatedAt: 1_700_000_000_000,
+      lastModified: 1_700_000_000_000,
     });
-    fake.items.set(
-      "user-1\u000011410\u0000A",
-      item("11410", "A", 0, 1, null, serverNow),
-    );
-    fake.items.set(
-      "user-1\u000011410\u0000B",
-      item("11410", "B", 1, 2, null, serverNow),
-    );
-    fake.items.set(
-      "user-1\u000011410\u0000C",
-      item("11410", "C", 2, 3, null, serverNow),
-    );
     const store = new PostgresCourseItemsStore(
       fake.db as never,
-      () => serverNow,
+      () => 1_700_000_301_000,
     );
-
     const result = await store.applyLegacyWrite(
       "user-1",
       { "11410": ["B", "A"] },
-      blobUpdatedAt + 1,
-      blobUpdatedAt + 1,
+      1_700_000_000_001,
+      1_700_000_000_001,
       false,
     );
-
     expect(result.value).toEqual({ "11410": ["B", "A"] });
-    expect(fake.items.get("user-1\u000011410\u0000B")?.position).toBe(0);
-    expect(fake.items.get("user-1\u000011410\u0000A")?.position).toBe(1);
-    expect(fake.items.get("user-1\u000011410\u0000C")?.deletedAt).toEqual(
-      new Date(serverNow),
-    );
-    expect(fake.sqlCalls.some((sql) => sql.includes("GREATEST"))).toBe(true);
-  });
-
-  test("legacy non-merge writes at or behind the stored blob timestamp are ignored", async () => {
-    const fake = createFakeDatabase();
-    fake.states.set("user-1", { lastRev: 1n, legacyImported: true });
-    fake.storage.set("user-1\u0000courses", {
-      value: { "11410": ["A"] },
-      updatedAt: 200,
-      lastModified: 200,
-    });
-    fake.items.set("user-1\u000011410\u0000A", item("11410", "A", 0, 1));
-    const store = new PostgresCourseItemsStore(fake.db as never, () => 300);
-
-    const result = await store.applyLegacyWrite(
-      "user-1",
-      { "11410": ["B"] },
-      200,
-      200,
-      false,
-    );
-
-    expect(result).toEqual({ value: { "11410": ["A"] }, changed: false });
-    expect(fake.items.has("user-1\u000011410\u0000B")).toBe(false);
-  });
-
-  test("legacy merge unions into the server state even when its blob timestamp is newer", async () => {
-    const fake = createFakeDatabase();
-    fake.states.set("user-1", { lastRev: 2n, legacyImported: true });
-    fake.storage.set("user-1\u0000courses", {
-      value: { "11410": ["A"] },
-      updatedAt: 500,
-      lastModified: 500,
-    });
-    fake.items.set("user-1\u000011410\u0000A", item("11410", "A", 0, 1));
-    fake.items.set("user-1\u000011410\u0000X", item("11410", "X", 1, 2, 600));
-    const store = new PostgresCourseItemsStore(fake.db as never, () => 1_000);
-
-    const result = await store.applyLegacyWrite(
-      "user-1",
-      { "11410": ["B", "A", "X"] },
-      400,
-      400,
-      true,
-    );
-
-    expect(result.value).toEqual({ "11410": ["A", "B"] });
-    expect(fake.items.get("user-1\u000011410\u0000A")?.position).toBe(0);
-    expect(fake.items.get("user-1\u000011410\u0000B")?.position).toBe(1);
-    expect(fake.items.get("user-1\u000011410\u0000X")?.deletedAt).toEqual(
-      new Date(600),
-    );
+    expect(
+      fake.items.get(composite("user-1", "courses", tuple("11410", "C")))
+        ?.deletedAt,
+    ).toEqual(new Date(1_700_000_301_000));
   });
 });

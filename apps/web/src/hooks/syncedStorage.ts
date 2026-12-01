@@ -722,6 +722,239 @@ export const applyCourseItemOperations = (
     })),
   );
 
+export type ItemSyncKey =
+  | "courses"
+  | "course_favourites"
+  | "timetable_custom_items";
+export type SyncedItemOperation =
+  | { type: "put"; itemId: string; value: unknown; position: number | null }
+  | { type: "delete"; itemId: string };
+export type SyncedItemChange = {
+  itemId: string;
+  value: unknown;
+  position: number | null;
+  rev: number;
+  deletedAt: number | null;
+};
+type SyncedItem = { itemId: string; value: unknown; position: number | null };
+type PositionedSyncedItem = SyncedItem & { rev: number };
+
+const syncedItemId = (group: string, id: string) => JSON.stringify([group, id]);
+const parseSyncedItemId = (itemId: string): [string, string] | null => {
+  try {
+    const parsed: unknown = JSON.parse(itemId);
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 2 &&
+      typeof parsed[0] === "string" &&
+      typeof parsed[1] === "string"
+    ) {
+      return [parsed[0], parsed[1]];
+    }
+  } catch {
+    // Ignore an invalid stored identity when rebuilding the compatibility value.
+  }
+  return null;
+};
+
+/** Flatten a supported KV value into stable IDs and within-group ordering. */
+export const toSyncedItems = (
+  key: ItemSyncKey,
+  value: unknown,
+): SyncedItem[] => {
+  if (key === "course_favourites") {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set<string>();
+    return value.flatMap((entry) => {
+      if (typeof entry !== "string" || !entry || seen.has(entry)) return [];
+      seen.add(entry);
+      return [{ itemId: entry, value: entry, position: seen.size - 1 }];
+    });
+  }
+  if (!isRecord(value)) return [];
+
+  const items: SyncedItem[] = [];
+  for (const [group, entries] of Object.entries(value)) {
+    if (!Array.isArray(entries)) continue;
+    if (key === "courses") {
+      const seen = new Set<string>();
+      for (const entry of entries) {
+        if (typeof entry !== "string" || !entry || seen.has(entry)) continue;
+        seen.add(entry);
+        items.push({
+          itemId: syncedItemId(group, entry),
+          value: { semester: group, courseId: entry },
+          position: seen.size - 1,
+        });
+      }
+      continue;
+    }
+    const byId = new Map<string, SyncedItem>();
+    entries.forEach((entry, index) => {
+      if (!isRecord(entry) || typeof entry.id !== "string" || !entry.id) return;
+      byId.set(entry.id, {
+        itemId: syncedItemId(group, entry.id),
+        value: entry,
+        position: index,
+      });
+    });
+    items.push(...byId.values());
+  }
+  return items;
+};
+
+const orderedSyncedItems = (items: Iterable<PositionedSyncedItem>) =>
+  [...items].sort(
+    (left, right) =>
+      (left.position ?? Number.MAX_SAFE_INTEGER) -
+        (right.position ?? Number.MAX_SAFE_INTEGER) ||
+      left.rev - right.rev ||
+      left.itemId.localeCompare(right.itemId),
+  );
+
+const buildSyncedValue = (
+  key: ItemSyncKey,
+  items: Iterable<PositionedSyncedItem>,
+): unknown => {
+  const ordered = orderedSyncedItems(items);
+  if (key === "course_favourites") {
+    return ordered
+      .map((item) => item.value)
+      .filter((value): value is string => typeof value === "string");
+  }
+  const grouped = new Map<string, unknown[]>();
+  for (const item of ordered) {
+    const identity = parseSyncedItemId(item.itemId);
+    if (!identity) continue;
+    const [group, id] = identity;
+    const value =
+      key === "courses" && isRecord(item.value)
+        ? item.value.courseId
+        : key === "courses"
+          ? id
+          : item.value;
+    if (
+      key === "timetable_custom_items" &&
+      (!isRecord(value) || value.id !== id)
+    )
+      continue;
+    if (key === "courses" && typeof value !== "string") continue;
+    const groupItems = grouped.get(group) ?? [];
+    groupItems.push(value);
+    grouped.set(group, groupItems);
+  }
+  return Object.fromEntries(grouped);
+};
+
+/** Apply server item changes to the last server-derived whole value. */
+export const applySyncedItemChanges = (
+  key: ItemSyncKey,
+  value: unknown,
+  changes: SyncedItemChange[],
+): unknown => {
+  const items = new Map<string, PositionedSyncedItem>(
+    toSyncedItems(key, value).map((item) => [item.itemId, { ...item, rev: 0 }]),
+  );
+  for (const change of [...changes].sort(
+    (left, right) => left.rev - right.rev,
+  )) {
+    if (change.deletedAt !== null) {
+      items.delete(change.itemId);
+    } else {
+      items.set(change.itemId, {
+        itemId: change.itemId,
+        value: change.value,
+        position: change.position,
+        rev: change.rev,
+      });
+    }
+  }
+  return buildSyncedValue(key, items.values());
+};
+
+export const applySyncedItemOperations = (
+  key: ItemSyncKey,
+  value: unknown,
+  operations: SyncedItemOperation[],
+) =>
+  applySyncedItemChanges(
+    key,
+    value,
+    operations.map((operation, index) => ({
+      itemId: operation.itemId,
+      value: operation.type === "put" ? operation.value : null,
+      position: operation.type === "put" ? operation.position : null,
+      rev: Number.MAX_SAFE_INTEGER - operations.length + index,
+      deletedAt: operation.type === "delete" ? 1 : null,
+    })),
+  );
+
+/** Derive item changes, including per-item edits and ordering changes. */
+export const deriveSyncedItemOperations = (
+  key: ItemSyncKey,
+  previous: unknown,
+  next: unknown,
+): SyncedItemOperation[] => {
+  const previousItems = new Map(
+    toSyncedItems(key, previous).map((item) => [item.itemId, item]),
+  );
+  const nextItems = new Map(
+    toSyncedItems(key, next).map((item) => [item.itemId, item]),
+  );
+  const operations: SyncedItemOperation[] = [];
+  for (const [itemId] of previousItems) {
+    if (!nextItems.has(itemId)) operations.push({ type: "delete", itemId });
+  }
+  for (const [itemId, item] of nextItems) {
+    const previousItem = previousItems.get(itemId);
+    if (
+      !previousItem ||
+      previousItem.position !== item.position ||
+      !sameJsonValue(previousItem.value, item.value)
+    ) {
+      operations.push({ type: "put", ...item });
+    }
+  }
+  return operations;
+};
+
+/** First sync is pull-first and emits only local IDs absent from server rows. */
+export const deriveFirstSyncedItemAdditions = (
+  key: ItemSyncKey,
+  localValue: unknown,
+  pulledItems: SyncedItemChange[],
+): SyncedItemOperation[] => {
+  const serverIds = new Set(pulledItems.map((item) => item.itemId));
+  const nextPositionByGroup = new Map<string, number>();
+  for (const item of pulledItems) {
+    if (item.deletedAt !== null) continue;
+    const group =
+      key === "course_favourites"
+        ? ""
+        : (parseSyncedItemId(item.itemId)?.[0] ?? "");
+    nextPositionByGroup.set(
+      group,
+      Math.max(nextPositionByGroup.get(group) ?? 0, (item.position ?? -1) + 1),
+    );
+  }
+  const additions: SyncedItemOperation[] = [];
+  for (const item of toSyncedItems(key, localValue)) {
+    if (serverIds.has(item.itemId)) continue;
+    const group =
+      key === "course_favourites"
+        ? ""
+        : (parseSyncedItemId(item.itemId)?.[0] ?? "");
+    const position = nextPositionByGroup.get(group) ?? 0;
+    additions.push({ ...item, position, type: "put" });
+    nextPositionByGroup.set(group, position + 1);
+    serverIds.add(item.itemId);
+  }
+  return additions;
+};
+
+const sameJsonValue = (left: unknown, right: unknown) =>
+  JSON.stringify(left) === JSON.stringify(right);
+
 export const mergeCustomTimetableStorage = <
   T extends Record<string, Array<{ id: string }>>,
 >(

@@ -90,7 +90,7 @@ export const resolveUserStorageMode = (
 let warnedCoursesItemsMode = false;
 
 /** The item protocol is only safe after Postgres is the KV source of truth. */
-export const resolveCourseItemsEnabled = (
+export const resolveItemSyncEnabled = (
   mode: UserStorageMode,
   configuredFlag = process.env["KV_COURSES_ITEMS"],
 ) => {
@@ -109,6 +109,9 @@ export const resolveCourseItemsEnabled = (
   }
   return false;
 };
+
+/** Compatibility export retained from the original courses-only rollout. */
+export const resolveCourseItemsEnabled = resolveItemSyncEnabled;
 
 const storageRef = (firestore: Firestore, userId: string, key: string) =>
   firestore.collection("users").doc(userId).collection("storage").doc(key);

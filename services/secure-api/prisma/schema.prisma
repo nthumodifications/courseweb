@@ -94,29 +94,32 @@ model UserStorage {
   @@map("user_storage")
 }
 
-// Courses are synchronized as independently versioned rows. `rev` is scoped
-// to the user and allocated while that user's state row is locked, which
-// gives pull cursors commit-ordered revisions without relying on device clocks.
-model UserCourseStorageItem {
+// Supported KV values are synchronized as independently versioned items.
+// Revisions are scoped to (user, key), so each pull cursor is commit ordered
+// without relying on device clocks.
+model UserStorageItem {
   userId     String
-  semester   String
-  courseId   String
-  position   Int
+  key        String
+  itemId     String
+  value      Json
+  position   Int?
   rev        BigInt
   deletedAt  DateTime? @db.Timestamptz(3)
   modifiedAt Float
 
-  @@id([userId, semester, courseId])
-  @@index([userId, rev])
-  @@map("user_course_storage_items")
+  @@id([userId, key, itemId])
+  @@index([userId, key, rev])
+  @@map("user_storage_items")
 }
 
-model UserCourseStorageState {
-  userId         String  @id
+model UserStorageItemState {
+  userId         String
+  key            String
   lastRev        BigInt  @default(0)
   legacyImported Boolean @default(false)
 
-  @@map("user_course_storage_state")
+  @@id([userId, key])
+  @@map("user_storage_item_state")
 }
 
 // Every write an admin makes through the admin center lands here. Role changes
