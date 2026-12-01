@@ -10,6 +10,7 @@ import {
   NavItemConfig,
   NavItemId,
 } from "@/app/[lang]/(mods-pages)/settings/BottomNavSection";
+import { trackEvent } from "@/lib/analytics";
 
 const BottomNav: FC = () => {
   const { pathname } = useLocation();
@@ -78,7 +79,14 @@ const BottomNav: FC = () => {
             aria-label={link.title}
             className={`flex flex-col items-center gap-1 ${link.href === pathname ? "text-primary" : "text-muted-foreground"}`}
             key={link.id}
-            onClick={() => navigate(link.href)}
+            onClick={() => {
+              trackEvent("navigation_select", {
+                nav_surface: "bottom_nav",
+                destination: link.href,
+                item_id: link.id,
+              });
+              navigate(link.href);
+            }}
           >
             <span className="w-6 h-6">{link.icon}</span>
             <span className="text-xs font-medium select-none">

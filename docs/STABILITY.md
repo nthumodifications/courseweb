@@ -49,7 +49,7 @@ Snapshot: `origin/main` at `616fa241`, revised 2026-10-15. Issue and PR states b
 
 - `docs/README.md` is the index and records the rules for current documentation.
 - `docs/design/LANGUAGE.md` and `docs/design/PHILOSOPHY.md` are the current design language and rationale. The live `/design-system` route supplies component examples.
-- `docs/GTM_SETUP.md` is the short, verified setup note for the integration in `apps/web/index.html` and `apps/web/src/lib/gtm.ts`.
+- `docs/ANALYTICS.md` is the verified setup note for the direct GA4 (`gtag.js` + Consent Mode v2) integration in `apps/web/src/lib/analytics/` and `apps/web/src/components/GoogleAnalytics.tsx`.
 - `docs/STABILITY.md` records current runtime paths, owners, removal decisions, and tracking issues.
 
 Historical agent reports, plans, specs, the old design catalog, and the separate security review notes were removed. The SQL index definition moved to `packages/database/indexes/search_fallback.sql`.

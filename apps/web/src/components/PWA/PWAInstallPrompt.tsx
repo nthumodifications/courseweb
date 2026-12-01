@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
+import { trackEvent } from "@/lib/analytics";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -52,11 +53,18 @@ const PWAInstallPrompt = () => {
       // Stash the event so it can be triggered later by our custom button
       setDeferredPrompt(e);
       setIsInstallable(true);
+      trackEvent("pwa_lifecycle", {
+        action: "prompt_available",
+        platform: isIOSDevice ? "ios" : "web",
+      });
     };
 
     // Listen for app installed event
     const handleAppInstalled = () => {
-      console.log("PWA was installed");
+      trackEvent("pwa_lifecycle", {
+        action: "installed",
+        platform: isIOSDevice ? "ios" : "web",
+      });
       setIsInstallable(false);
       setDeferredPrompt(null);
     };
@@ -85,27 +93,41 @@ const PWAInstallPrompt = () => {
   }, []);
 
   const handleInstallClick = async () => {
+    trackEvent("pwa_lifecycle", {
+      action: "prompt_click",
+      platform: isIOS ? "ios" : "web",
+    });
     if (deferredPrompt) {
       // Show the install prompt for Android/Chrome
       try {
         await deferredPrompt.prompt();
         const choiceResult = await deferredPrompt.userChoice;
 
-        if (choiceResult.outcome === "accepted") {
-          console.log("User accepted the install prompt");
-        } else {
-          console.log("User dismissed the install prompt");
-        }
+        trackEvent("pwa_lifecycle", {
+          action:
+            choiceResult.outcome === "accepted"
+              ? "prompt_accepted"
+              : "prompt_dismissed",
+          platform: choiceResult.platform || "web",
+        });
 
         setDeferredPrompt(null);
         setIsInstallable(false);
       } catch (error) {
         console.error("Error showing install prompt:", error);
         // Fallback to instructions dialog
+        trackEvent("pwa_lifecycle", {
+          action: "instructions_open",
+          platform: isIOS ? "ios" : "web",
+        });
         setShowInstructions(true);
       }
     } else {
       // Show instructions dialog for iOS or unsupported browsers
+      trackEvent("pwa_lifecycle", {
+        action: "instructions_open",
+        platform: isIOS ? "ios" : "web",
+      });
       setShowInstructions(true);
     }
   };

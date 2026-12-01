@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
+import { trackEvent } from "@/lib/analytics";
 import {
   Building2,
   Check,
@@ -147,9 +148,31 @@ const DirectoryPage = () => {
   const sourceUrl =
     safeExternalUrl(response?.source.url) ?? DIRECTORY_SOURCE_URL;
 
+  const lastTrackedQueryRef = useRef("");
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed || trimmed === lastTrackedQueryRef.current) return;
+    const timer = window.setTimeout(() => {
+      lastTrackedQueryRef.current = trimmed;
+      trackEvent("search", {
+        search_term: trimmed,
+        search_scope: "directory",
+        results_count: filteredUnits.length,
+        has_results: filteredUnits.length > 0,
+        search_engine: "client",
+      });
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [filteredUnits.length, searchQuery]);
+
   const copyValue = (key: string, value: string) => {
     if (!navigator.clipboard) return;
     void navigator.clipboard.writeText(value).then(() => {
+      trackEvent("campus_service_interaction", {
+        service: "directory",
+        action: "copy_contact",
+        target: key.startsWith("email-") ? "email" : "phone",
+      });
       setCopied(key);
       window.setTimeout(() => setCopied(null), 1500);
     });

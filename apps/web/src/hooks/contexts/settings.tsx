@@ -13,6 +13,7 @@ import { Language } from "@/types/settings";
 import { apps } from "@/const/apps";
 import { updateThemeColor } from "@/lib/theme-color";
 import { localizedLocation } from "@/types/locale";
+import { trackEvent } from "@/lib/analytics";
 
 const settingsContext = createContext<ReturnType<typeof useSettingsProvider>>({
   language: "zh",
@@ -51,11 +52,40 @@ const useSettingsProvider = () => {
     [],
   );
   const [analytics, setAnalytics] = useLocalStorage<boolean>("analytics", true);
-  const [showAcademicCalendar, setShowAcademicCalendar] =
+  const [showAcademicCalendar, _setShowAcademicCalendar] =
     useLocalStorage<boolean>("show_academic_calendar", true);
-  const [homeCampus, setHomeCampus] = useLocalStorage<
+  const [homeCampus, _setHomeCampus] = useLocalStorage<
     "none" | "main" | "nanda"
   >("bus_home_campus", "none");
+
+  const setShowAcademicCalendar: typeof _setShowAcademicCalendar = (value) => {
+    const next =
+      typeof value === "function" ? value(showAcademicCalendar) : value;
+    _setShowAcademicCalendar(next);
+    trackEvent("calendar_action", {
+      action: "academic_toggle",
+      detail: next ? "on" : "off",
+    });
+    trackEvent("setting_change", {
+      setting_category: "calendar",
+      setting_name: "show_academic_calendar",
+      setting_value: next,
+    });
+  };
+
+  const setHomeCampus: typeof _setHomeCampus = (value) => {
+    const next = typeof value === "function" ? value(homeCampus) : value;
+    _setHomeCampus(next);
+    trackEvent("bus_interaction", {
+      action: "home_campus_set",
+      detail: next,
+    });
+    trackEvent("setting_change", {
+      setting_category: "display",
+      setting_name: "home_campus",
+      setting_value: next,
+    });
+  };
 
   useEffect(() => {
     if (
@@ -69,6 +99,17 @@ const useSettingsProvider = () => {
   }, [language]);
 
   const setLanguage = (newLang: Language) => {
+    if (newLang !== language) {
+      trackEvent("language_change", {
+        from_language: language,
+        to_language: newLang,
+      });
+      trackEvent("setting_change", {
+        setting_category: "display",
+        setting_name: "language",
+        setting_value: newLang,
+      });
+    }
     //set cookie of 'locale'
     setCookie("locale", newLang, {
       path: "/",
@@ -117,6 +158,11 @@ const useSettingsProvider = () => {
 
   const setDarkMode = (val: boolean) => {
     if (typeof window == "undefined") return;
+    trackEvent("setting_change", {
+      setting_category: "appearance",
+      setting_name: "theme_mode",
+      setting_value: val ? "dark" : "light",
+    });
     removeCookie("theme");
     setCookie("theme", val ? "dark" : "light", {
       path: "/",
@@ -141,7 +187,12 @@ const useSettingsProvider = () => {
   }, [darkMode]);
 
   const toggleApp = (app: string) => {
-    if (pinnedApps.includes(app)) {
+    const isCurrentlyPinned = pinnedApps.includes(app);
+    trackEvent("app_pin_toggle", {
+      app_id: app,
+      pinned: !isCurrentlyPinned,
+    });
+    if (isCurrentlyPinned) {
       setPinnedApps(pinnedApps.filter((appId) => appId != app));
     } else {
       setPinnedApps([...pinnedApps, app]);

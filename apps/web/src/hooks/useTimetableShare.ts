@@ -1,6 +1,7 @@
 import { useAuth } from "react-oidc-context";
 import { useCallback, useMemo } from "react";
 import { CustomTimetableItemInput } from "@/types/timetable";
+import { trackEvent } from "@/lib/analytics";
 
 const API_BASE = import.meta.env.VITE_COURSEWEB_API_URL as string;
 
@@ -136,7 +137,19 @@ export function useTimetableShare() {
         headers: authHeaders,
         body: JSON.stringify(data),
       });
-      return parseResponse(res);
+      const result = await parseResponse<
+        SharedTimetable & { shareUrl: string }
+      >(res);
+      trackEvent("share", {
+        method:
+          data.visibility === "public" ? "community_publish" : "copy_link",
+        content_type: "timetable",
+      });
+      trackEvent("timetable_community_action", {
+        action: "share_create",
+        detail: `${data.visibility ?? "link_only"}:${data.isLive ? "live" : "snapshot"}`,
+      });
+      return result;
     },
     [authHeaders],
   );
@@ -163,7 +176,7 @@ export function useTimetableShare() {
         headers: authHeaders,
         body: JSON.stringify(data),
       });
-      return parseResponse(res);
+      return parseResponse<SharedTimetable>(res);
     },
     [authHeaders],
   );
@@ -175,6 +188,9 @@ export function useTimetableShare() {
         headers: authHeaders,
       });
       await parseResponse(res);
+      trackEvent("timetable_community_action", {
+        action: "share_delete",
+      });
     },
     [authHeaders],
   );
@@ -197,7 +213,12 @@ export function useTimetableShare() {
         headers: authHeaders,
         body: JSON.stringify(data),
       });
-      return parseResponse(res);
+      const result = await parseResponse<SavedTimetable>(res);
+      trackEvent("timetable_community_action", {
+        action: "clone",
+        detail: data.syncMode ?? "live",
+      });
+      return result;
     },
     [authHeaders],
   );
@@ -212,7 +233,7 @@ export function useTimetableShare() {
         headers: authHeaders,
         body: JSON.stringify(data),
       });
-      return parseResponse(res);
+      return parseResponse<SavedTimetable>(res);
     },
     [authHeaders],
   );
@@ -258,7 +279,16 @@ export function useTimetableShare() {
         headers: authHeaders,
         body: JSON.stringify(data),
       });
-      return parseResponse(res);
+      const result = await parseResponse<TimetableGroup>(res);
+      trackEvent("share", {
+        method: "group_code",
+        content_type: "timetable_group",
+      });
+      trackEvent("timetable_community_action", {
+        action: "group_create",
+        detail: data.semester,
+      });
+      return result;
     },
     [authHeaders],
   );
@@ -276,7 +306,11 @@ export function useTimetableShare() {
           body: JSON.stringify(data),
         },
       );
-      return parseResponse(res);
+      const result = await parseResponse<TimetableGroup>(res);
+      trackEvent("timetable_community_action", {
+        action: "group_join",
+      });
+      return result;
     },
     [authHeaders],
   );

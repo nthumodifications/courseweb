@@ -22,7 +22,14 @@ import {
 import { toPrettySemester } from "@/helpers/semester";
 import CourseTagList from "@/components/Courses/CourseTagsList";
 import { getScoreType, getFormattedClassCode } from "@/helpers/courses";
-import { Fragment, Suspense, type ReactNode } from "react";
+import {
+  Fragment,
+  Suspense,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
+import { trackEvent } from "@/lib/analytics";
 import { Language } from "@/types/settings";
 import { contentLanguage, intlLocale } from "@/helpers/contentLanguage";
 import { sanitizeCourseHtml } from "@/lib/sanitizeHtml";
@@ -254,6 +261,27 @@ const CourseDetailContainer = ({
       return res.json();
     },
   });
+
+  const trackedCourseIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!course?.raw_id || trackedCourseIdRef.current === course.raw_id) return;
+    trackedCourseIdRef.current = course.raw_id;
+    trackEvent("view_item", {
+      item_id: course.raw_id,
+      item_name: course.name_zh || course.name_en || course.raw_id,
+      item_category: "course",
+      item_category2: course.department,
+      open_mode: modal ? "dialog" : "page",
+      semester: course.semester,
+    });
+  }, [
+    course?.raw_id,
+    course?.name_zh,
+    course?.name_en,
+    course?.department,
+    course?.semester,
+    modal,
+  ]);
 
   const { parsedPrerequisite, hasStructuredPrerequisites, prerequisiteRows } =
     usePrerequisiteGraphData(course);

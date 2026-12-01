@@ -26,6 +26,7 @@ import {
   getTransitionDuration,
   getTransitionSpeedAttribute,
 } from "@/lib/transitionSettings";
+import { trackEvent } from "@/lib/analytics";
 
 interface ThemeContextValue {
   config: ThemeConfig;
@@ -178,6 +179,11 @@ const useThemeProvider = () => {
   const setPreset = useCallback(
     (id: string) => {
       setConfig((prev) => ({ ...prev, preset: id }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "theme_preset",
+        setting_value: id,
+      });
     },
     [setConfig],
   );
@@ -185,6 +191,11 @@ const useThemeProvider = () => {
   const setRadius = useCallback(
     (radius: ThemeRadius) => {
       setConfig((prev) => ({ ...prev, radius }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "radius",
+        setting_value: radius,
+      });
     },
     [setConfig],
   );
@@ -192,6 +203,11 @@ const useThemeProvider = () => {
   const setFontScale = useCallback(
     (fontScale: number) => {
       setConfig((prev) => ({ ...prev, fontScale }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "font_scale",
+        setting_value: fontScale,
+      });
     },
     [setConfig],
   );
@@ -199,6 +215,11 @@ const useThemeProvider = () => {
   const setFont = useCallback(
     (font: ThemeFont) => {
       setConfig((prev) => ({ ...prev, font }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "font",
+        setting_value: font,
+      });
     },
     [setConfig],
   );
@@ -206,6 +227,11 @@ const useThemeProvider = () => {
   const setDensity = useCallback(
     (density: ThemeDensity) => {
       setConfig((prev) => ({ ...prev, density }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "density",
+        setting_value: density,
+      });
     },
     [setConfig],
   );
@@ -213,6 +239,11 @@ const useThemeProvider = () => {
   const setTransitionSpeed = useCallback(
     (transitionSpeed: TransitionSpeed) => {
       setConfig((prev) => ({ ...prev, transitionSpeed }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "transition_speed",
+        setting_value: transitionSpeed,
+      });
     },
     [setConfig],
   );
@@ -229,6 +260,11 @@ const useThemeProvider = () => {
         backgroundGradientTo: opts?.to ?? prev.backgroundGradientTo,
         backgroundGradientDir: opts?.dir ?? prev.backgroundGradientDir,
       }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "background",
+        setting_value: background,
+      });
     },
     [setConfig],
   );
@@ -236,18 +272,36 @@ const useThemeProvider = () => {
   const setAccentOverride = useCallback(
     (accentOverride: string | undefined) => {
       setConfig((prev) => ({ ...prev, accentOverride }));
+      trackEvent("setting_change", {
+        setting_category: "appearance",
+        setting_name: "accent_override",
+        setting_value: accentOverride ? "custom" : "default",
+      });
     },
     [setConfig],
   );
 
   const resetTheme = useCallback(() => {
     setConfig(DEFAULT_THEME_CONFIG);
+    trackEvent("setting_change", {
+      setting_category: "appearance",
+      setting_name: "reset_theme",
+      setting_value: true,
+    });
   }, [setConfig]);
 
   const [zenMode, setZenMode] = useLocalStorage<boolean>("zen_mode", false);
 
   const toggleZenMode = useCallback(
-    () => setZenMode((prev) => !prev),
+    () =>
+      setZenMode((prev) => {
+        trackEvent("setting_change", {
+          setting_category: "display",
+          setting_name: "zen_mode",
+          setting_value: !prev,
+        });
+        return !prev;
+      }),
     [setZenMode],
   );
 
@@ -257,7 +311,15 @@ const useThemeProvider = () => {
   );
 
   const toggleCompactHeader = useCallback(
-    () => setCompactHeader((prev) => !prev),
+    () =>
+      setCompactHeader((prev) => {
+        trackEvent("setting_change", {
+          setting_category: "display",
+          setting_name: "compact_header",
+          setting_value: !prev,
+        });
+        return !prev;
+      }),
     [setCompactHeader],
   );
 

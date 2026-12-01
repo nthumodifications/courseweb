@@ -4,7 +4,7 @@ import { RawCourseID, Semester } from "@/types/courses";
 import { Heart, Minus, Plus } from "lucide-react";
 import { Button } from "@courseweb/ui";
 import { lastSemester } from "@courseweb/shared";
-import { courseEvents } from "@/lib/trackingEvents";
+import { trackEvent } from "@/lib/analytics";
 import { toggleFavourite } from "@/helpers/favourites";
 
 const SelectCourseButton = ({
@@ -32,17 +32,20 @@ const SelectCourseButton = ({
 
   const isInFavourites = favourites.includes(courseId);
   const handleToggleFavourite = () => {
+    trackEvent("course_favourite_toggle", {
+      course_id: courseId,
+      action: isInFavourites ? "remove" : "add",
+      semester: courseSemester,
+    });
     setFavourites((previous) => toggleFavourite(previous, courseId));
   };
 
   const handleAddCourse = () => {
     addCourse(courseId);
-    courseEvents.addToTimetable(courseId, courseId, "add");
   };
 
   const handleRemoveCourse = () => {
     deleteCourse(courseId);
-    courseEvents.addToTimetable(courseId, courseId, "remove");
   };
 
   return (

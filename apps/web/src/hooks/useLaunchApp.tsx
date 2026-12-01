@@ -1,23 +1,34 @@
 import { apps } from "@/const/apps";
 import { useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { event } from "@/lib/gtag";
-const useLaunchApp = (app: (typeof apps)[number]) => {
+import { trackEvent } from "@/lib/analytics";
+
+const useLaunchApp = (
+  app: (typeof apps)[number],
+  launchSource:
+    | "apps_page"
+    | "sidebar"
+    | "bottom_nav"
+    | "command_palette"
+    | "pinned_widget"
+    | "other" = "apps_page",
+) => {
   const navigate = useNavigate();
   const { lang } = useParams<{ lang: string }>();
 
   const launchFn = useCallback(() => {
-    event({
-      action: "open_app" + app.id,
-      category: "app",
-      label: "open_app_" + app.id,
+    const isExternal = app.href.startsWith("http");
+    trackEvent("app_launch", {
+      app_id: app.id,
+      launch_source: launchSource,
+      is_external: isExternal,
     });
-    if (app.href.startsWith("http")) {
+    if (isExternal) {
       window.open(app.href, "_blank");
     } else {
       navigate(`/${lang}${app.href}`);
     }
-  }, [navigate, app, lang]);
+  }, [navigate, app, lang, launchSource]);
 
   return [launchFn] as const;
 };

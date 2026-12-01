@@ -22,7 +22,6 @@ process.env.VITE_NTHUMODS_AUTH_URL ??= "https://auth.example.test";
 const actualOidcContext = await import("react-oidc-context");
 const actualApi = await import("@/config/api");
 const actualAuth = await import("@/config/auth");
-const actualGtag = await import("@/lib/gtag");
 const actualSettings = await import("@/hooks/contexts/settings");
 const actualDictionary = await import("@/dictionaries/useDictionary");
 const actualRouter = await import("react-router-dom");
@@ -51,7 +50,6 @@ mock.module("@/config/api", () => ({
   },
 }));
 mock.module("@/config/auth", () => ({ default: {} }));
-mock.module("@/lib/gtag", () => ({ event: () => {} }));
 mock.module("@/hooks/contexts/settings", () => ({
   useSettings: () => ({ language: "en" }),
 }));
@@ -180,7 +178,6 @@ afterAll(() => {
   mock.module("react-oidc-context", () => actualOidcContext);
   mock.module("@/config/api", () => actualApi);
   mock.module("@/config/auth", () => actualAuth);
-  mock.module("@/lib/gtag", () => actualGtag);
   mock.module("@/hooks/contexts/settings", () => actualSettings);
   mock.module("@/dictionaries/useDictionary", () => actualDictionary);
   mock.module("usehooks-ts", () => actualUsehooksTs);

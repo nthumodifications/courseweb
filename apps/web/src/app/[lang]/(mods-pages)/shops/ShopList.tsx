@@ -29,6 +29,7 @@ import {
   pickCandidates,
   pickRandom,
 } from "./pick";
+import { trackEvent } from "@/lib/analytics";
 
 const HIDDEN_STORAGE_KEY = "shops_pick_hidden";
 const INCLUDE_SNACKS_STORAGE_KEY = "shops_pick_include_snacks";
@@ -177,6 +178,12 @@ const Shops = ({ data }: { data: DiningArea[] }) => {
       const selected = pickRandom(nextCandidates) ?? candidates[0];
       if (!selected) return;
       setPick({ shop: selected, count: candidates.length });
+      trackEvent("campus_service_interaction", {
+        service: "shops",
+        action: "select",
+        target: "random_pick",
+        detail: filterArea || "anywhere",
+      });
 
       if (candidates.length === 1 || prefersReducedMotion()) {
         setIsShuffling(false);
@@ -216,6 +223,12 @@ const Shops = ({ data }: { data: DiningArea[] }) => {
   const handleAreaChange = (value: string) => {
     const area = value === "anywhere" ? "" : value;
     setFilterArea(area);
+    trackEvent("campus_service_interaction", {
+      service: "shops",
+      action: "filter",
+      target: "area",
+      detail: area || "anywhere",
+    });
     setFilterAreas(undefined);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("building");

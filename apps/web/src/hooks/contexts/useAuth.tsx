@@ -9,6 +9,7 @@ import {
   useAuth,
 } from "react-oidc-context";
 import { consumePostSigninRedirect } from "@/lib/credentialStorage";
+import { trackEvent } from "@/lib/analytics";
 
 const RefreshOnLoad = () => {
   const auth = useAuth();
@@ -50,7 +51,9 @@ const OidcAuthProvider = ({ children }: PropsWithChildren) => {
       scope: "openid profile offline_access email kv calendar planner",
       userStore: new WebStorageStateStore({ store: window.localStorage }),
       automaticSilentRenew: true,
-      onSigninCallback(user) {
+      onSigninCallback() {
+        trackEvent("login", { method: "oidc" });
+        trackEvent("auth_action", { action: "login_success", method: "oidc" });
         navigate(consumePostSigninRedirect());
       },
       ui_locales: language,

@@ -2,10 +2,12 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import {
   useInfiniteHits,
   useInstantSearch,
+  useSearchBox,
   useStats,
   InstantSearch,
 } from "react-instantsearch";
 import { useMediaQuery } from "usehooks-ts";
+import { trackEvent } from "@/lib/analytics";
 import { createCourseSearchRouter } from "@/components/Courses/courseSearchRouting";
 import { Button, EmptyState, ErrorState, cn } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
@@ -195,6 +197,26 @@ const ModuleSearchContent = ({
   const { status, indexUiState, refresh } = useInstantSearch();
   const { nbHits, processingTimeMS } = useStats();
   const hasFilters = hasCourseSearchRefinements(indexUiState);
+  const { query } = useSearchBox();
+  const lastTrackedQueryRef = useRef("");
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed || indexLoading || status !== "idle") return;
+    const signature = `${trimmed}|${nbHits}`;
+    if (signature === lastTrackedQueryRef.current) return;
+    const timer = window.setTimeout(() => {
+      lastTrackedQueryRef.current = signature;
+      trackEvent("search", {
+        search_term: trimmed,
+        search_scope: "modules",
+        results_count: nbHits,
+        has_results: nbHits > 0,
+        search_engine: "local",
+      });
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [indexLoading, nbHits, query, status]);
 
   useEffect(() => {
     if (!results) return;

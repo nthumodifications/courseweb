@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import useUserTimetable from "./contexts/useUserTimetable";
 import { useAuth } from "react-oidc-context";
-import { event as gtagEvent } from "@/lib/gtag";
+import { trackEvent } from "@/lib/analytics";
 import { SSEParser, ParsedSSEEvent } from "./sseParser";
 import { readAiSettings } from "@/lib/credentialStorage";
 
@@ -270,16 +270,13 @@ export function useAIChat(options: UseAIChatOptions = {}) {
       setQuotaError(null);
       setRequiresSignIn(false);
 
-      gtagEvent({
-        action: "ai_chat_message_sent",
-        category: "AI Chat",
-        label: "User Message",
-        data: {
-          message_length: content.length,
-          has_context: !!(
-            getUserContext().department || getUserContext().currentSemester
-          ),
-        },
+      const requestStartedAt = Date.now();
+      trackEvent("ai_chat_action", {
+        action: "message_sent",
+        message_length: content.length,
+        has_context: Boolean(
+          getUserContext().department || getUserContext().currentSemester,
+        ),
       });
 
       const controller = new AbortController();
@@ -478,23 +475,18 @@ export function useAIChat(options: UseAIChatOptions = {}) {
           metadata,
         });
 
-        gtagEvent({
-          action: "ai_chat_response_received",
-          category: "AI Chat",
-          label: "Assistant Response",
-          data: {
-            response_length: fullContent.length,
-            tools_used: toolCalls.length,
-            tool_names: toolCalls.map((tool) => tool.name).join(","),
-          },
+        trackEvent("ai_chat_action", {
+          action: "response_received",
+          response_length: fullContent.length,
+          latency_ms: Math.max(0, Date.now() - requestStartedAt),
+          tools_used: toolCalls.length,
+          tool_names: toolCalls.map((tool) => tool.name).join(","),
         });
       } catch (caughtError) {
         if ((caughtError as Error).name === "AbortError") {
           removeAssistant();
-          gtagEvent({
-            action: "ai_chat_cancelled",
-            category: "AI Chat",
-            label: "User Cancelled",
+          trackEvent("ai_chat_action", {
+            action: "cancelled",
           });
         } else {
           const failure =
@@ -525,10 +517,9 @@ export function useAIChat(options: UseAIChatOptions = {}) {
             removeAssistant();
           }
 
-          gtagEvent({
-            action: "ai_chat_error",
-            category: "AI Chat",
-            label: failure.code,
+          trackEvent("ai_chat_action", {
+            action: "error",
+            error_code: failure.code,
           });
         }
       } finally {
@@ -542,6 +533,7 @@ export function useAIChat(options: UseAIChatOptions = {}) {
 
   const retryLastMessage = useCallback(async () => {
     if (loadingRef.current || !lastPromptRef.current) return;
+    trackEvent("ai_chat_action", { action: "retry" });
     const prompt = lastPromptRef.current;
     const currentMessages = messagesRef.current;
     const lastUserIndex = currentMessages
@@ -564,6 +556,7 @@ export function useAIChat(options: UseAIChatOptions = {}) {
   }, []);
 
   const clear = useCallback(() => {
+    trackEvent("ai_chat_action", { action: "clear" });
     messagesRef.current = [];
     setMessages([]);
     setError(null);

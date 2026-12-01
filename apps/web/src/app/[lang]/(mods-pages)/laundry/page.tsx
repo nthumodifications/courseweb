@@ -38,6 +38,7 @@ import {
   shouldPersistLaundryDorm,
 } from "./deep-link";
 import { reconcileSearchState } from "@/lib/deep-links/reconcile-search-state";
+import { trackEvent } from "@/lib/analytics";
 type MachineFilter = "all" | LaundryMachineType;
 type GenderFilter = "all" | Exclude<LaundryGender, "mixed">;
 const filterValues: MachineFilter[] = ["all", "washer", "dryer"];
@@ -464,6 +465,11 @@ const LaundryPage = () => {
 
   const updateMyDorm = (value: string) => {
     const next = getLaundryDormFromValue(value) ?? "";
+    trackEvent("campus_service_interaction", {
+      service: "laundry",
+      action: "select",
+      target: next || "none",
+    });
     setMyDorm(next);
     setDeepLinkArea(null);
     storedDormRef.current = next;
