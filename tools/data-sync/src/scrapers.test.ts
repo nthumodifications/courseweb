@@ -2,8 +2,10 @@ import { expect, test } from "bun:test";
 import {
   ccxpListingHasCourses,
   fetchOcrResult,
+  isWrongCheckCode,
   isSyllabusPdfAvailable,
   parseSyllabusMarkup,
+  scrapeArchivedCourses,
   shouldSkipUpcomingSemesterScrape,
   syncCourseRows,
 } from "./scrapers";
@@ -61,6 +63,167 @@ test("sends a browser-like User-Agent to the OCR service", async () => {
 
   expect(new Headers(requestInit?.headers).get("User-Agent")).toStartWith(
     "Mozilla/5.0",
+  );
+});
+
+const wrongCheckCodeHtml =
+  "<script>alert('驗證碼錯誤! Wrong check code!');window.location.href='JH629001.php';</script>";
+const emptyListing = "<table><tr><td>科號</td></tr><tr><td></td></tr>";
+const courseListing = `${emptyListing}<tr>${[
+  course.raw_id,
+  "Computer Science",
+  "3",
+  "",
+  "",
+  "",
+  "50",
+  "",
+  "10",
+  "",
+  "",
+]
+  .map((cell) => `<td>${cell}</td>`)
+  .join("")}</tr><tr><td></td></tr></table>`;
+
+const withMockedCourseScrape = async (
+  listings: string[],
+  check: (
+    scrape: (skipIfEmpty?: boolean) => Promise<Course[]>,
+    requests: string[],
+  ) => Promise<void>,
+  departmentOption = '<option value="CS">CS Computer Science</option>',
+) => {
+  const originalFetch = globalThis.fetch;
+  const requests: string[] = [];
+  let sessions = 0;
+  let posts = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/JH629001.php")) {
+      const store = `session${++sessions}`;
+      requests.push(store);
+      return new Response(
+        `<img src="auth_img.php?ACIXSTORE=${store}"><select name="cou_code">${departmentOption}</select>`,
+      );
+    }
+    if (url.hostname === "ocr.nthumods.com") {
+      requests.push("ocr");
+      expect(url.searchParams.get("url")).toContain(
+        `ACIXSTORE=session${sessions}`,
+      );
+      return new Response(String(100 + sessions));
+    }
+    if (url.pathname.endsWith("/JH629002.php")) {
+      requests.push("post");
+      expect(init?.method).toBe("POST");
+      const body = init?.body as URLSearchParams;
+      expect(body.get("ACIXSTORE")).toBe(`session${sessions}`);
+      expect(body.get("auth_num")).toBe(String(100 + sessions));
+      expect(body.get("cou_code")).toBe("CS");
+      // Encode the Chinese text in Big5, as CCXP does.
+      return new Response(
+        Buffer.from(
+          listings[posts++]
+            .replace("科號", "\xac\xec\xb8\xb9")
+            .replace("驗證碼錯誤", "\xc5\xe7\xc3\xd2\xbd\x58\xbf\xf9\xbb\x7e"),
+          "latin1",
+        ),
+      );
+    }
+    requests.push(init?.method ?? "GET");
+    return new Response(init?.method === "POST" ? null : "[]");
+  }) as unknown as typeof fetch;
+
+  try {
+    await check(
+      (skipIfEmpty) =>
+        scrapeArchivedCourses(
+          {
+            SUPABASE_URL: "https://supabase.example",
+            SUPABASE_SERVICE_ROLE_KEY: "test-key",
+          },
+          course.semester,
+          { skipIfEmpty, sessionRetryDelayMs: 0 },
+        ),
+      requests,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+};
+
+test("detects either language in a CCXP check code rejection", () => {
+  expect(isWrongCheckCode("驗證碼錯誤")).toBe(true);
+  expect(isWrongCheckCode("Wrong check code")).toBe(true);
+  expect(isWrongCheckCode(courseListing)).toBe(false);
+});
+
+test("opens a fresh session after a rejection and reuses the accepted listing", async () => {
+  await withMockedCourseScrape(
+    [wrongCheckCodeHtml, courseListing],
+    async (scrape, requests) => {
+      const courses = await scrape(true);
+      expect(courses.map(({ raw_id }) => raw_id)).toEqual([course.raw_id]);
+      expect(requests).toEqual([
+        "session1",
+        "ocr",
+        "post",
+        "session2",
+        "ocr",
+        "post",
+        "GET",
+        "POST",
+      ]);
+    },
+  );
+});
+
+test("fails after five rejected sessions without contacting Supabase", async () => {
+  await withMockedCourseScrape(
+    Array.from({ length: 5 }, () => wrongCheckCodeHtml),
+    async (scrape, requests) => {
+      await expect(scrape()).rejects.toThrow(
+        "rejected the check code after 5 sessions",
+      );
+      expect(requests).toEqual(
+        Array.from({ length: 5 }, (_, index) => [
+          `session${index + 1}`,
+          "ocr",
+          "post",
+        ]).flat(),
+      );
+    },
+  );
+});
+
+test("fails when a required semester has no courses", async () => {
+  await withMockedCourseScrape(
+    [`${emptyListing}</table>`],
+    async (scrape, requests) => {
+      await expect(scrape()).rejects.toThrow("No CCXP courses found");
+      expect(requests).toEqual(["session1", "ocr", "post"]);
+    },
+  );
+});
+
+test("skips an optional semester when CCXP returns a valid empty table", async () => {
+  await withMockedCourseScrape(
+    [`${emptyListing}</table>`],
+    async (scrape, requests) => {
+      await expect(scrape(true)).resolves.toEqual([]);
+      expect(requests).toEqual(["session1", "ocr", "post"]);
+    },
+  );
+});
+
+test("fails when the landing page has no departments", async () => {
+  await withMockedCourseScrape(
+    [],
+    async (scrape, requests) => {
+      await expect(scrape(true)).rejects.toThrow("No CCXP departments found");
+      expect(requests).toEqual(["session1", "ocr"]);
+    },
+    "",
   );
 });
 
