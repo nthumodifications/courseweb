@@ -22,9 +22,13 @@ import {
   fullWidthToHalfWidth,
   createSupabaseClient,
   SCRAPER_USER_AGENT,
+  sleep,
 } from "./utils";
 
 const baseUrl = `https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/JH/6/6.2/6.2.9/JH629002.php`;
+
+export const isWrongCheckCode = (html: string): boolean =>
+  html.includes("驗證碼錯誤") || html.includes("Wrong check code");
 
 export const ccxpListingHasCourses = (html: string): boolean | undefined => {
   const doc = parseHTML(html).document;
@@ -285,14 +289,7 @@ export const syncCourseRows = async (
   await upsertCourses(supabase, normalizedCourses);
 };
 
-/**
- * Scrape archived courses from CCXP system
- */
-export const scrapeArchivedCourses = async (
-  env: SyncEnvironment,
-  semester: string,
-  options: { skipIfEmpty?: boolean } = {},
-): Promise<Course[]> => {
+const openCourseSession = async () => {
   // Fetch landing page with retry
   const landingPageRes = await retryWithBackoff(
     async () => {
@@ -323,7 +320,11 @@ export const scrapeArchivedCourses = async (
   const acixStore = acixStoreMatch[1];
   // Fetch OCR results with retry
   const ocrResults = await fetchOcrResult(acixStore);
-  const webLanding = parseHTML(landingPageRes).document;
+  return { landingPageRes, acixStore, ocrResults };
+};
+
+const parseDepartments = (html: string): Department[] => {
+  const webLanding = parseHTML(html).document;
 
   // Extract department options from the select element
   const selectElement = webLanding.querySelector('select[name="cou_code"]');
@@ -403,52 +404,96 @@ export const scrapeArchivedCourses = async (
 
   console.log(`Found ${departments.length} departments`);
 
-  const fetchCourses = async (
-    department: Department,
-    yearSemester: string,
-  ): Promise<string> => {
-    return await retryWithBackoff(
-      async () => {
-        const response = await fetch(baseUrl, {
-          headers: { "User-Agent": SCRAPER_USER_AGENT },
-          body: new URLSearchParams({
-            "cache-control": "max-age=0",
-            ACIXSTORE: `${acixStore}`,
-            YS: `${yearSemester.slice(0, 3)}|${yearSemester.slice(3, 5)}`,
-            cond: "a",
-            cou_code: `${department.code}`,
-            auth_num: `${ocrResults}`,
-          }),
-          method: "POST",
-        });
+  return departments;
+};
 
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
+class WrongCheckCodeError extends Error {
+  constructor() {
+    super("CCXP rejected the check code");
+  }
+}
 
-        return response
-          .arrayBuffer()
-          .then((arrayBuffer) =>
-            new TextDecoder("big5").decode(new Uint8Array(arrayBuffer)),
-          );
-      },
-      3,
-      1500,
-      `${department.code} courses`,
-    );
-  };
+const fetchCourses = async (
+  department: Department,
+  yearSemester: string,
+  { acixStore, ocrResults }: Awaited<ReturnType<typeof openCourseSession>>,
+): Promise<string> => {
+  const html = await retryWithBackoff(
+    async () => {
+      const response = await fetch(baseUrl, {
+        headers: { "User-Agent": SCRAPER_USER_AGENT },
+        body: new URLSearchParams({
+          "cache-control": "max-age=0",
+          ACIXSTORE: acixStore,
+          YS: `${yearSemester.slice(0, 3)}|${yearSemester.slice(3, 5)}`,
+          cond: "a",
+          cou_code: department.code,
+          auth_num: ocrResults,
+        }),
+        method: "POST",
+      });
 
-  let probedDepartment: { code: string; html: string } | undefined;
-  if (options.skipIfEmpty && departments.length > 0) {
-    const department = departments[0]!;
-    const html = await fetchCourses(department, semester);
-    if (shouldSkipUpcomingSemesterScrape(html)) {
-      console.log(
-        `⏭️ CCXP probe found no ${semester} courses in ${department.code}`,
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const arrayBuffer = await response.arrayBuffer();
+      return new TextDecoder("big5").decode(new Uint8Array(arrayBuffer));
+    },
+    3,
+    1500,
+    `${department.code} courses`,
+  );
+
+  if (isWrongCheckCode(html)) throw new WrongCheckCodeError();
+  return html;
+};
+
+/**
+ * Scrape archived courses from CCXP system
+ */
+export const scrapeArchivedCourses = async (
+  env: SyncEnvironment,
+  semester: string,
+  options: { skipIfEmpty?: boolean; sessionRetryDelayMs?: number } = {},
+): Promise<Course[]> => {
+  let session = await openCourseSession();
+  const departments = parseDepartments(session.landingPageRes);
+  const firstDepartment = departments[0];
+  if (!firstDepartment) {
+    throw new Error(`No CCXP departments found for ${semester}`);
+  }
+
+  const maxSessions = 5;
+  let firstDepartmentHtml: string;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      firstDepartmentHtml = await fetchCourses(
+        firstDepartment,
+        semester,
+        session,
       );
-      return [];
+      break;
+    } catch (error) {
+      if (!(error instanceof WrongCheckCodeError)) throw error;
+      if (attempt === maxSessions) {
+        throw new Error(
+          `CCXP rejected the check code after ${maxSessions} sessions for ${semester}`,
+        );
+      }
+      await sleep(options.sessionRetryDelayMs ?? 500);
+      session = await openCourseSession();
     }
-    probedDepartment = { code: department.code, html };
+  }
+
+  if (
+    options.skipIfEmpty &&
+    shouldSkipUpcomingSemesterScrape(firstDepartmentHtml)
+  ) {
+    console.log(
+      `⏭️ CCXP probe found no ${semester} courses in ${firstDepartment.code}`,
+    );
+    return [];
   }
 
   const normalizedCourses: Course[] = [];
@@ -464,9 +509,9 @@ export const scrapeArchivedCourses = async (
         console.log(`Scraping ${department.code} ${semester}...`);
 
         const text =
-          department.code === probedDepartment?.code
-            ? probedDepartment.html
-            : await fetchCourses(department, semester);
+          department === firstDepartment
+            ? firstDepartmentHtml
+            : await fetchCourses(department, semester, session);
 
         const doc = parseHTML(text).document;
         const tables = doc.querySelectorAll("table");
@@ -710,8 +755,9 @@ export const scrapeArchivedCourses = async (
   }
   console.log(`Found ${normalizedCourses.length} courses in ${semester}`);
 
-  if (options.skipIfEmpty && normalizedCourses.length === 0) {
-    return normalizedCourses;
+  if (normalizedCourses.length === 0) {
+    if (options.skipIfEmpty) return normalizedCourses;
+    throw new Error(`No CCXP courses found for ${semester}`);
   }
 
   const supabase = createSupabaseClient(env);
