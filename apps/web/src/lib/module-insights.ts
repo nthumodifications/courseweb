@@ -221,3 +221,130 @@ export const getInstructorInsights = (
         left.key.localeCompare(right.key),
     );
 };
+
+export interface OverrideOffering {
+  semester: string;
+  capacity: number | null;
+  enrolled: number | null;
+}
+
+export type OverrideLikelihood =
+  | "closed" // this semester's notes say 加簽 is not accepted
+  | "likely" // most past semesters ended over capacity
+  | "possible" // half or fewer past semesters ended over capacity
+  | "unlikely" // filled up before, but never went past capacity
+  | "not_needed"; // never filled, so there was nothing to override
+
+export interface OverrideEstimate {
+  likelihood: OverrideLikelihood;
+  /** Past semesters with usable numbers. */
+  semesters: number;
+  /** Of those, how many ended over capacity. */
+  overSemesters: number;
+  /**
+   * Chance in 0..1 that this semester ends over capacity: the past share,
+   * pulled toward the base rate so one semester never reads as certainty.
+   * Null when the course notes rule overrides out.
+   */
+  probability: number | null;
+}
+
+const OVERRIDE_BASE_RATE = 0.25;
+
+/**
+ * Whether a 加簽 request has a realistic chance, inferred from how past
+ * semesters of the same course ended. Enrolled above capacity is the signal:
+ * it is a proxy, since individual approvals are not published. Returns null when
+ * there is no past data to infer from.
+ */
+export const estimateOverride = (
+  offerings: readonly OverrideOffering[],
+  currentSemester: string,
+  currentNoExtraSelection = false,
+): OverrideEstimate | null => {
+  const bySemester = new Map<
+    string,
+    { capacity: number; enrolled: number; over: boolean }
+  >();
+  for (const offering of offerings) {
+    if (offering.semester >= currentSemester) continue;
+    // Same rule as the demand chart: 0 enrolled means "never recorded".
+    if (!offering.capacity || !offering.enrolled) continue;
+    const entry = bySemester.get(offering.semester) ?? {
+      capacity: 0,
+      enrolled: 0,
+      over: false,
+    };
+    entry.capacity += offering.capacity;
+    entry.enrolled += offering.enrolled;
+    entry.over ||= offering.enrolled > offering.capacity;
+    bySemester.set(offering.semester, entry);
+  }
+  const semesters = bySemester.size;
+  const overSemesters = [...bySemester.values()].filter(
+    (entry) => entry.over,
+  ).length;
+
+  if (currentNoExtraSelection) {
+    return {
+      likelihood: "closed",
+      semesters,
+      overSemesters,
+      probability: null,
+    };
+  }
+  if (semesters === 0) return null;
+
+  const filled = [...bySemester.values()].some(
+    (entry) => entry.enrolled >= entry.capacity,
+  );
+  const probability = (overSemesters + OVERRIDE_BASE_RATE) / (semesters + 1);
+  const likelihood: OverrideLikelihood =
+    overSemesters === 0
+      ? filled
+        ? "unlikely"
+        : "not_needed"
+      : probability >= 0.5
+        ? "likely"
+        : "possible";
+  return { likelihood, semesters, overSemesters, probability };
+};
+
+export interface CapacityPoint {
+  semester: string;
+  capacity: number;
+  sections: number;
+}
+
+/**
+ * Total seats per semester up to `currentSemester`, most recent `limit`.
+ * A semester with any section of unknown capacity is left out, because its
+ * total would look like a cut.
+ */
+export const getCapacityHistory = (
+  offerings: readonly OverrideOffering[],
+  currentSemester: string,
+  limit = 6,
+): CapacityPoint[] => {
+  const bySemester = new Map<string, CapacityPoint>();
+  const incomplete = new Set<string>();
+  for (const { semester, capacity } of offerings) {
+    if (semester > currentSemester) continue;
+    if (!capacity) {
+      incomplete.add(semester);
+      continue;
+    }
+    const point = bySemester.get(semester) ?? {
+      semester,
+      capacity: 0,
+      sections: 0,
+    };
+    point.capacity += capacity;
+    point.sections += 1;
+    bySemester.set(semester, point);
+  }
+  return [...bySemester.values()]
+    .filter((point) => !incomplete.has(point.semester))
+    .sort((left, right) => left.semester.localeCompare(right.semester))
+    .slice(-limit);
+};

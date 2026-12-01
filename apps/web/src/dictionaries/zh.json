@@ -419,6 +419,17 @@
       "venue_time": "時間地點",
       "class": "系班",
       "brief": "簡介",
+      "override": {
+        "title": "加簽機率",
+        "closed_value": "不接受",
+        "closed": "本學期課程備註不接受加簽。",
+        "likely": "過去過半學期超過名額，加簽機會較高。",
+        "possible": "過去部分學期超過名額，偶爾有機會加簽。",
+        "unlikely": "過去曾額滿，但從未超過名額，加簽機會較低。",
+        "not_needed": "過去未曾額滿，通常不需要加簽。",
+        "basis": "過去 {total} 個學期中，{over} 個學期超過名額",
+        "capacity_history": "歷年名額"
+      },
       "remarks": "備註",
       "description": "課程大綱",
       "restrictions": "課程限制",

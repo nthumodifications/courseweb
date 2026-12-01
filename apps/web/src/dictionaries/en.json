@@ -419,6 +419,17 @@
       "venue_time": "Venue & Time",
       "class": "Class",
       "brief": "Brief",
+      "override": {
+        "title": "Override chance",
+        "closed_value": "Not accepted",
+        "closed": "This semester's notes say overrides are not accepted.",
+        "likely": "Most past semesters ended over capacity, so an override is more likely.",
+        "possible": "Some past semesters ended over capacity, so an override is sometimes possible.",
+        "unlikely": "It has filled up before but never went over capacity, so an override is less likely.",
+        "not_needed": "It has never filled up, so you usually will not need an override.",
+        "basis": "Past semesters over capacity: {over} of {total}",
+        "capacity_history": "Seats by semester"
+      },
       "remarks": "Remarks",
       "description": "Description",
       "restrictions": "Restrictions",

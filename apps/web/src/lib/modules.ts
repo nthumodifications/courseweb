@@ -420,6 +420,21 @@ export const getModuleOfferings = async (moduleKey: string) => {
   );
 };
 
+/** Seat numbers of every section of a course, across all semesters. */
+export const getModuleSeatHistory = async (moduleKey: string) => {
+  const parsed = parseModuleKey(moduleKey);
+  if (!parsed) throw new Error("Invalid module key");
+
+  const { data, error } = await (await loadSupabase())
+    .from("courses")
+    .select("semester, name_zh, capacity, enrolled")
+    .eq("department", parsed.department)
+    .eq("course", parsed.course);
+
+  if (error) throw error;
+  return data ?? [];
+};
+
 export const getInstructorOfferings = async (name: string) => {
   return (await getInstructorRows(name, MODULE_OFFERING_SELECT))
     .map((row) => normalizeOffering(row as unknown as ModuleOfferingRow))

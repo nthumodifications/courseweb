@@ -44,6 +44,7 @@ import {
   safeCreateModuleKey,
 } from "@/lib/modules";
 import { cleanSyllabusFields } from "@/lib/syllabus-text";
+import { CourseOverrideChance } from "./CourseOverrideChance";
 import { serializeJsonLd } from "@/lib/seo";
 import { usePrerequisiteGraphData } from "./usePrerequisiteGraphData";
 import CourseGradeStatistics, {
@@ -1004,6 +1005,16 @@ const CourseDetailContainer = ({
                           {dict.course.module.view_all_semesters}
                         </CourseDialogLink>
                       </div>
+                    )}
+                  </CourseDetailSection>
+                  <CourseDetailSection id="override">
+                    {moduleVariant && (
+                      <CourseOverrideChance
+                        moduleKey={moduleKey}
+                        titleKeys={moduleVariant.titleKeys}
+                        semester={course.semester}
+                        noExtraSelection={Boolean(course.no_extra_selection)}
+                      />
                     )}
                   </CourseDetailSection>
                   <CourseDetailSection id="remarks">
