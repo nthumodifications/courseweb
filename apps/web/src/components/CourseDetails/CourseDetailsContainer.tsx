@@ -44,6 +44,7 @@ import {
   safeCreateModuleKey,
 } from "@/lib/modules";
 import { cleanSyllabusFields } from "@/lib/syllabus-text";
+import { CourseOverrideChance } from "./CourseOverrideChance";
 import { serializeJsonLd } from "@/lib/seo";
 import { usePrerequisiteGraphData } from "./usePrerequisiteGraphData";
 import CourseGradeStatistics, {
@@ -996,6 +997,12 @@ const CourseDetailContainer = ({
                         <ModuleTermAvailability
                           semesters={moduleVariant.semesters}
                           size="sm"
+                        />
+                        <CourseOverrideChance
+                          moduleKey={moduleKey}
+                          titleKeys={moduleVariant.titleKeys}
+                          semester={course.semester}
+                          noExtraSelection={Boolean(course.no_extra_selection)}
                         />
                         <CourseDialogLink
                           to={`/${lang}/courses/module/${encodeURIComponent(moduleKey)}?title=${encodeURIComponent(course.name_zh)}`}

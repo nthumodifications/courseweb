@@ -26,6 +26,7 @@ import {
   ModuleBrief,
   ModuleDemand,
   ModuleInstructors,
+  ModuleSeatHistory,
   ModuleStats,
 } from "@/components/Courses/ModuleInsights";
 import { toPrettySemester } from "@/helpers/semester";
@@ -458,6 +459,7 @@ export const ModulePageContent = ({
                 )}
               <ModuleBrief variant={selectedVariant} />
               <ModuleDemand variant={selectedVariant} />
+              <ModuleSeatHistory variant={selectedVariant} />
               <OfferingList
                 variant={selectedVariant}
                 lang={lang}

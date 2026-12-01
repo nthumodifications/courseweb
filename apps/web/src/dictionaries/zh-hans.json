@@ -419,6 +419,11 @@
       "venue_time": "时间地点",
       "class": "系班",
       "brief": "简介",
+      "override": {
+        "title": "加签概率",
+        "closed_value": "不接受",
+        "basis": "过去 {total} 个学期中，{over} 个学期超过名额"
+      },
       "remarks": "备注",
       "description": "课程大纲",
       "restrictions": "课程限制",
@@ -716,6 +721,7 @@
     "module": {
       "title": "课程模块",
       "history": "开课纪录",
+      "seat_history": "历年名额",
       "offering_history": "历年开课",
       "offering_details": "各学期开课",
       "variant_count_prefix": "这个课号有",

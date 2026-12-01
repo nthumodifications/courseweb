@@ -419,6 +419,11 @@
       "venue_time": "時間地點",
       "class": "系班",
       "brief": "簡介",
+      "override": {
+        "title": "加簽機率",
+        "closed_value": "不接受",
+        "basis": "過去 {total} 個學期中，{over} 個學期超過名額"
+      },
       "remarks": "備註",
       "description": "課程大綱",
       "restrictions": "課程限制",
@@ -716,6 +721,7 @@
     "module": {
       "title": "課程模組",
       "history": "開課紀錄",
+      "seat_history": "歷年名額",
       "offering_history": "歷年開課",
       "offering_details": "各學期開課",
       "variant_count_prefix": "這個課號有",

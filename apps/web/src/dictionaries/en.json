@@ -419,6 +419,11 @@
       "venue_time": "Venue & Time",
       "class": "Class",
       "brief": "Brief",
+      "override": {
+        "title": "Override chance",
+        "closed_value": "Not accepted",
+        "basis": "Past semesters over capacity: {over} of {total}"
+      },
       "remarks": "Remarks",
       "description": "Description",
       "restrictions": "Restrictions",
@@ -716,6 +721,7 @@
     "module": {
       "title": "Course module",
       "history": "Offering history",
+      "seat_history": "Seats by semester",
       "offering_history": "Offering history",
       "offering_details": "Offerings by semester",
       "variant_count_prefix": "This code has",

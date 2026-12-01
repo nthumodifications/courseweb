@@ -8,6 +8,7 @@ import {
   type ModuleVariant,
 } from "@/lib/modules";
 import {
+  getCapacityHistory,
   getCommonTimes,
   getDemandSeries,
   getInstructorInsights,
@@ -238,6 +239,34 @@ export const ModuleDemand = ({ variant }: { variant: ModuleVariant }) => {
         {dict.course.module.demand.caption}
       </p>
       <ModuleDemandChart series={series} />
+    </section>
+  );
+};
+
+/** Total seats offered per semester, most recent last. */
+export const ModuleSeatHistory = ({ variant }: { variant: ModuleVariant }) => {
+  const dict = useDictionary();
+  const points = getCapacityHistory(variant.offerings);
+  if (points.length < 2) return null;
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="font-bold">{dict.course.module.seat_history}</h3>
+      <ol className="flex flex-row flex-wrap gap-3 text-sm">
+        {points.map((point) => (
+          <li key={point.semester} className="flex flex-col">
+            <span className="text-xs text-muted-foreground">
+              {toPrettySemester(point.semester)}
+            </span>
+            <span className="font-medium tabular-nums">{point.capacity}</span>
+            {point.sections > 1 && (
+              <span className="text-xs text-muted-foreground">
+                {point.sections} {dict.course.module.stats.classes}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 };
