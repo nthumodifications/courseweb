@@ -34,7 +34,7 @@ Snapshot: `origin/main` at `616fa241`, revised 2026-10-15. Issue and PR states b
 ## Temporary flag: keyed KV item sync
 
 `VITE_KV_COURSES_ITEMS_SYNC` selects the per-item protocol for `courses`,
-`course_favourites`, and `timetable_custom_items` in
+`course_favourites`, `timetable_custom_items`, and `grades` in
 `apps/web/src/hooks/useSyncedStorage.tsx`. The server-side `KV_COURSES_ITEMS`
 flag controls the keyed item routes and legacy-write translation in
 `services/secure-api`; it defaults off and is honored only in `postgres-primary`

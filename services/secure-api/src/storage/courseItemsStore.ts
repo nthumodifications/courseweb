@@ -6,6 +6,7 @@ export const ITEM_SYNC_KEYS = [
   "courses",
   "course_favourites",
   "timetable_custom_items",
+  "grades",
 ] as const;
 export type ItemSyncKey = (typeof ITEM_SYNC_KEYS)[number];
 
@@ -122,8 +123,161 @@ const parseStorageItemId = (itemId: string): [string, string] | null => {
 };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const canonicalJson = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort((left, right) => left.localeCompare(right))
+        .flatMap((key) =>
+          value[key] === undefined ? [] : [[key, canonicalJson(value[key])]],
+        ),
+    );
+  }
+  return value;
+};
 const sameJson = (left: unknown, right: unknown) =>
-  JSON.stringify(left) === JSON.stringify(right);
+  JSON.stringify(canonicalJson(left)) === JSON.stringify(canonicalJson(right));
+
+export const GRADE_LETTERS = [
+  "A+",
+  "A",
+  "A-",
+  "B+",
+  "B",
+  "B-",
+  "C+",
+  "C",
+  "C-",
+  "F",
+] as const;
+const GRADE_LETTER_SET = new Set<string>(GRADE_LETTERS);
+const GRADE_BASELINE_FIELDS = ["currentGpa", "completedCredits"] as const;
+const inRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value >= min &&
+  value <= max;
+const validItemId = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && !value.includes("\u0000");
+
+const parseGradeEntry = (raw: unknown) => {
+  if (
+    !isRecord(raw) ||
+    !validItemId(raw["id"]) ||
+    typeof raw["courseName"] !== "string" ||
+    typeof raw["credits"] !== "number" ||
+    !Number.isFinite(raw["credits"]) ||
+    raw["credits"] <= 0
+  )
+    return null;
+  const score = inRange(raw["score"], 0, 100) ? raw["score"] : null;
+  const letterGrade =
+    typeof raw["letterGrade"] === "string" &&
+    GRADE_LETTER_SET.has(raw["letterGrade"])
+      ? raw["letterGrade"]
+      : null;
+  if (score === null && letterGrade === null) return null;
+  return {
+    id: raw["id"],
+    courseName: raw["courseName"],
+    credits: raw["credits"],
+    score,
+    letterGrade,
+  };
+};
+
+const parseGradeSemester = (raw: unknown) => {
+  if (
+    !isRecord(raw) ||
+    !validItemId(raw["id"]) ||
+    typeof raw["name"] !== "string" ||
+    !inRange(raw["gpa"], 0, 4.3) ||
+    typeof raw["credits"] !== "number" ||
+    !Number.isFinite(raw["credits"]) ||
+    raw["credits"] <= 0
+  )
+    return null;
+  return {
+    id: raw["id"],
+    name: raw["name"],
+    gpa: raw["gpa"],
+    credits: raw["credits"],
+    cumulativeGpa: inRange(raw["cumulativeGpa"], 0, 4.3)
+      ? raw["cumulativeGpa"]
+      : null,
+  };
+};
+
+const normalizeGradeItems = (value: unknown): NormalizedStorageItem[] => {
+  if (!isRecord(value)) return [];
+  const items: NormalizedStorageItem[] = [];
+  const pushList = <T extends { id: string }>(
+    group: "entry" | "semester",
+    rawList: unknown,
+    parse: (item: unknown) => T | null,
+  ) => {
+    if (!Array.isArray(rawList)) return;
+    const byId = new Map<string, NormalizedStorageItem>();
+    let position = 0;
+    for (const raw of rawList) {
+      const parsed = parse(raw);
+      if (!parsed) continue;
+      byId.set(parsed.id, {
+        itemId: storageItemId(group, parsed.id),
+        value: parsed,
+        position: byId.get(parsed.id)?.position ?? position++,
+      });
+    }
+    items.push(...byId.values());
+  };
+  pushList("entry", value["entries"], parseGradeEntry);
+  pushList("semester", value["semesters"], parseGradeSemester);
+  if (isRecord(value["baseline"])) {
+    for (const field of GRADE_BASELINE_FIELDS) {
+      const raw = value["baseline"][field];
+      if (validItemId(raw)) {
+        items.push({
+          itemId: storageItemId("baseline", field),
+          value: raw,
+          position: null,
+        });
+      }
+    }
+  }
+  return items;
+};
+
+const isGradeBaselineField = (
+  value: string,
+): value is (typeof GRADE_BASELINE_FIELDS)[number] =>
+  value === "currentGpa" || value === "completedCredits";
+
+const gradebookFromRows = (liveRows: ItemRow[]) => {
+  const entries: unknown[] = [];
+  const semesters: unknown[] = [];
+  const baseline = { currentGpa: "", completedCredits: "" };
+  for (const row of liveRows) {
+    const identity = parseStorageItemId(row.itemId);
+    if (!identity) continue;
+    const [group, id] = identity;
+    if (group === "entry") {
+      const parsed = parseGradeEntry(row.value);
+      if (parsed?.id === id) entries.push(parsed);
+    } else if (group === "semester") {
+      const parsed = parseGradeSemester(row.value);
+      if (parsed?.id === id) semesters.push(parsed);
+    } else if (
+      group === "baseline" &&
+      isGradeBaselineField(id) &&
+      typeof row.value === "string" &&
+      !row.value.includes("\u0000")
+    ) {
+      baseline[id] = row.value;
+    }
+  }
+  return { entries, semesters, baseline };
+};
 
 export type NormalizedStorageItem = {
   itemId: string;
@@ -152,6 +306,10 @@ export const normalizeStorageItems = (
       items.push({ itemId: raw, value: raw, position: items.length });
     }
     return items;
+  }
+
+  if (key === "grades") {
+    return normalizeGradeItems(value);
   }
 
   if (!isRecord(value)) return [];
@@ -223,6 +381,9 @@ const valueFromRows = (key: ItemSyncKey, rows: Iterable<ItemRow>): unknown => {
     return liveRows
       .map((row) => row.value)
       .filter((value): value is string => typeof value === "string");
+  }
+  if (key === "grades") {
+    return gradebookFromRows(liveRows);
   }
   const grouped = new Map<string, unknown[]>();
   for (const row of liveRows) {
@@ -346,6 +507,10 @@ export const translateLegacyItemWrite = (options: {
       if (current && current.deletedAt === null) continue;
       if (current?.deletedAt && incomingTime <= current.deletedAt.getTime())
         continue;
+      if (item.position === null) {
+        apply(item, false);
+        continue;
+      }
       const group = itemGroup(options.key, {
         itemId: item.itemId,
         value: item.value,

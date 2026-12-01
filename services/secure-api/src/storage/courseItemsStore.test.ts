@@ -51,6 +51,29 @@ const customItem = (id: string, title: string) => ({
   color: "#123456",
   slots: [{ day: 0, start: "09:00", end: "10:00" }],
 });
+const gradeEntry = (
+  id: string,
+  courseName: string,
+  score: number | null = 92,
+) => ({
+  id,
+  courseName,
+  credits: 3,
+  score,
+  letterGrade: score === null ? "A" : "A+",
+});
+const semesterRecord = (id: string, name: string, gpa = 3.85) => ({
+  id,
+  name,
+  gpa,
+  credits: 18,
+  cumulativeGpa: null,
+});
+const gradebook = (
+  entries: ReturnType<typeof gradeEntry>[] = [],
+  semesters: ReturnType<typeof semesterRecord>[] = [],
+  baseline = { currentGpa: "", completedCredits: "" },
+) => ({ entries, semesters, baseline });
 
 describe("shared keyed item merge rules", () => {
   test.each(ITEM_SYNC_KEYS)(
@@ -61,19 +84,29 @@ describe("shared keyed item merge rules", () => {
           ? courseRow("11410", "CS101", 8, 180)
           : key === "course_favourites"
             ? favRow("CS101", 8, 180)
-            : row(
-                tuple("11410", "item-1"),
-                customItem("item-1", "Old"),
-                0,
-                8,
-                180,
-              );
+            : key === "timetable_custom_items"
+              ? row(
+                  tuple("11410", "item-1"),
+                  customItem("item-1", "Old"),
+                  0,
+                  8,
+                  180,
+                )
+              : row(
+                  tuple("entry", "entry-1"),
+                  gradeEntry("entry-1", "Old"),
+                  0,
+                  8,
+                  180,
+                );
       const rejectedValue =
         key === "courses"
           ? { semester: "11410", courseId: "CS101" }
           : key === "course_favourites"
             ? "CS101"
-            : customItem("item-1", "Restored");
+            : key === "timetable_custom_items"
+              ? customItem("item-1", "Restored")
+              : gradeEntry("entry-1", "Restored");
       const merged = mergeKeyedItemOperations({
         rows: [existing],
         baseRev: 7,
@@ -111,26 +144,35 @@ describe("shared keyed item merge rules", () => {
       { "11410": [customItem("A", "old")] },
       ["11410", "A"],
     ] as const,
+    ["grades", gradebook([gradeEntry("A", "old")]), ["entry", "A"]] as const,
   ])(
     "legacy merge only adds for %s and never edits or removes",
-    (key, value, identity) => {
+    (key, _value, identity) => {
       const existing =
         key === "courses"
           ? courseRow("11410", "A", 1)
           : key === "course_favourites"
             ? favRow("A", 1)
-            : row(tuple("11410", "A"), customItem("A", "server edit"), 0, 1);
+            : key === "timetable_custom_items"
+              ? row(tuple("11410", "A"), customItem("A", "server edit"), 0, 1)
+              : row(tuple("entry", "A"), gradeEntry("A", "server edit"), 0, 1);
       const localValue =
         key === "courses"
           ? { "11410": ["A", "B"] }
           : key === "course_favourites"
             ? ["A", "B"]
-            : {
-                "11410": [
-                  customItem("A", "local edit"),
-                  customItem("B", "new"),
-                ],
-              };
+            : key === "timetable_custom_items"
+              ? {
+                  "11410": [
+                    customItem("A", "local edit"),
+                    customItem("B", "new"),
+                  ],
+                }
+              : gradebook(
+                  [gradeEntry("A", "local edit"), gradeEntry("B", "new")],
+                  [],
+                  { currentGpa: "3.9", completedCredits: "" },
+                );
       const result = translateLegacyItemWrite({
         key,
         rows: [existing],
@@ -141,19 +183,32 @@ describe("shared keyed item merge rules", () => {
         firstRev: 1,
         now: 1_000,
       });
-      expect(result.changedRows).toHaveLength(1);
+      expect(result.changedRows).toHaveLength(key === "grades" ? 2 : 1);
       expect(result.value).toEqual(
         key === "courses"
           ? { "11410": ["A", "B"] }
           : key === "course_favourites"
             ? ["A", "B"]
-            : {
-                "11410": [
-                  customItem("A", "server edit"),
-                  customItem("B", "new"),
-                ],
-              },
+            : key === "timetable_custom_items"
+              ? {
+                  "11410": [
+                    customItem("A", "server edit"),
+                    customItem("B", "new"),
+                  ],
+                }
+              : gradebook(
+                  [gradeEntry("A", "server edit"), gradeEntry("B", "new")],
+                  [],
+                  { currentGpa: "3.9", completedCredits: "" },
+                ),
       );
+      if (key === "grades") {
+        expect(
+          result.rows.find(
+            (item) => item.itemId === tuple("baseline", "currentGpa"),
+          )?.position,
+        ).toBeNull();
+      }
       expect(
         result.rows.find(
           (item) =>
@@ -167,7 +222,9 @@ describe("shared keyed item merge rules", () => {
           ? { semester: "11410", courseId: "A" }
           : key === "course_favourites"
             ? "A"
-            : customItem("A", "server edit"),
+            : key === "timetable_custom_items"
+              ? customItem("A", "server edit")
+              : gradeEntry("A", "server edit"),
       );
     },
   );
@@ -180,17 +237,29 @@ describe("shared keyed item merge rules", () => {
           ? courseRow("11410", "remove", 1)
           : key === "course_favourites"
             ? favRow("remove", 1)
-            : row(
-                tuple("11410", "remove"),
-                customItem("remove", "Remove"),
-                0,
-                1,
-              );
+            : key === "timetable_custom_items"
+              ? row(
+                  tuple("11410", "remove"),
+                  customItem("remove", "Remove"),
+                  0,
+                  1,
+                )
+              : row(
+                  tuple("entry", "remove"),
+                  gradeEntry("remove", "Remove"),
+                  0,
+                  1,
+                );
       existing.modifiedAt = 1_700_000_301_000;
       const result = translateLegacyItemWrite({
         key,
         rows: [existing],
-        value: key === "courses" ? {} : key === "course_favourites" ? [] : {},
+        value:
+          key === "course_favourites"
+            ? []
+            : key === "grades"
+              ? gradebook()
+              : {},
         updatedAt: 1_700_000_001_000,
         lastModified: 1_700_000_001_000,
         firstRev: 1,
@@ -231,7 +300,7 @@ describe("shared keyed item merge rules", () => {
     ]);
   });
 
-  test("normalizes the three legacy shapes into per-item JSON values", () => {
+  test("normalizes all four legacy shapes into per-item JSON values", () => {
     expect(
       normalizeStorageItems("courses", { "11410": ["A"] })[0],
     ).toMatchObject({
@@ -253,6 +322,64 @@ describe("shared keyed item merge rules", () => {
       value: customItem("A", "A"),
       position: 0,
     });
+    expect(normalizeStorageItems("grades", gradebook())).toEqual([]);
+    expect(
+      normalizeStorageItems(
+        "grades",
+        gradebook(
+          [gradeEntry("e1", "Calculus", 95)],
+          [semesterRecord("s1", "113-1", 3.9)],
+          { currentGpa: "3.85", completedCredits: "" },
+        ),
+      ),
+    ).toEqual([
+      {
+        itemId: tuple("entry", "e1"),
+        value: gradeEntry("e1", "Calculus", 95),
+        position: 0,
+      },
+      {
+        itemId: tuple("semester", "s1"),
+        value: semesterRecord("s1", "113-1", 3.9),
+        position: 0,
+      },
+      {
+        itemId: tuple("baseline", "currentGpa"),
+        value: "3.85",
+        position: null,
+      },
+    ]);
+  });
+
+  test("key-order differences from jsonb do not trigger spurious grade rev bumps", () => {
+    const existing = row(
+      tuple("entry", "e1"),
+      {
+        courseName: "Calculus",
+        credits: 3,
+        id: "e1",
+        letterGrade: "A+",
+        score: 92,
+      },
+      0,
+      4,
+    );
+    const merged = mergeKeyedItemOperations({
+      rows: [existing],
+      baseRev: 4,
+      firstRev: 4,
+      operations: [
+        {
+          type: "put",
+          itemId: tuple("entry", "e1"),
+          value: gradeEntry("e1", "Calculus", 92),
+          position: 0,
+        },
+      ],
+      now: 500,
+    });
+    expect(merged.changedRows).toEqual([]);
+    expect(merged.lastRev).toBe(4);
   });
 });
 
@@ -390,8 +517,18 @@ describe("Postgres keyed item store", () => {
       updatedAt: 12,
       lastModified: 12,
     });
+    const initialGrades = gradebook(
+      [gradeEntry("e1", "Linear Algebra", 88)],
+      [semesterRecord("s1", "113-1", 3.8)],
+      { currentGpa: "3.75", completedCredits: "45" },
+    );
+    fake.storage.set(composite("user-1", "grades"), {
+      value: initialGrades,
+      updatedAt: 13,
+      lastModified: 13,
+    });
     const store = new PostgresKeyedItemStore(fake.db as never, () => 500);
-    const [courses, favourites, custom] = await Promise.all(
+    const [courses, favourites, custom, grades] = await Promise.all(
       ITEM_SYNC_KEYS.map((key) => store.pull("user-1", key, 0)),
     );
     expect(courses?.value).toEqual({ "11410": ["A", "B"] });
@@ -399,12 +536,15 @@ describe("Postgres keyed item store", () => {
     expect(custom?.value).toEqual({
       "11410": [customItem("custom", "Custom")],
     });
+    expect(grades?.value).toEqual(initialGrades);
     expect(courses?.items.map((item) => item.rev)).toEqual([1, 2]);
     expect(favourites?.items.map((item) => item.rev)).toEqual([1, 2]);
+    expect(grades?.items.map((item) => item.rev)).toEqual([1, 2, 3, 4]);
     expect(fake.states.get(composite("user-1", "courses"))?.lastRev).toBe(2n);
     expect(
       fake.states.get(composite("user-1", "course_favourites"))?.lastRev,
     ).toBe(2n);
+    expect(fake.states.get(composite("user-1", "grades"))?.lastRev).toBe(4n);
 
     fake.storage.set(composite("user-1", "course_favourites"), {
       value: ["CS101", "CS102", "not-imported-again"],
@@ -426,7 +566,9 @@ describe("Postgres keyed item store", () => {
             ? { "11410": ["A"] }
             : key === "course_favourites"
               ? ["A"]
-              : { "11410": [customItem("A", "A")] },
+              : key === "timetable_custom_items"
+                ? { "11410": [customItem("A", "A")] }
+                : gradebook([gradeEntry("A", "A")]),
         updatedAt: 100,
         lastModified: 100,
       });
@@ -441,11 +583,17 @@ describe("Postgres keyed item store", () => {
             }
           : key === "course_favourites"
             ? { itemId: "B", value: "B", position: 1 }
-            : {
-                itemId: tuple("11410", "B"),
-                value: customItem("B", "B"),
-                position: 1,
-              };
+            : key === "timetable_custom_items"
+              ? {
+                  itemId: tuple("11410", "B"),
+                  value: customItem("B", "B"),
+                  position: 1,
+                }
+              : {
+                  itemId: tuple("entry", "B"),
+                  value: gradeEntry("B", "B"),
+                  position: 1,
+                };
       const result = await store.push("user-1", key, 1, [
         { type: "put", ...newItem },
       ]);
@@ -543,5 +691,52 @@ describe("Postgres keyed item store", () => {
       fake.items.get(composite("user-1", "courses", tuple("11410", "C")))
         ?.deletedAt,
     ).toEqual(new Date(1_700_000_301_000));
+  });
+
+  test("grades items preserve concurrent edits across entries, semesters, and baseline tombstones", async () => {
+    const fake = createFakeDatabase();
+    const store = new PostgresKeyedItemStore(fake.db as never, () => 900);
+    const seed = await store.push("user-1", "grades", 0, [
+      {
+        type: "put",
+        itemId: tuple("entry", "e1"),
+        value: gradeEntry("e1", "Calc", 85),
+        position: 0,
+      },
+      {
+        type: "put",
+        itemId: tuple("baseline", "currentGpa"),
+        value: "3.70",
+        position: null,
+      },
+    ]);
+    expect(seed.rev).toBe(2);
+
+    // Device A clears baseline currentGpa while Device B (same baseRev) adds a semester.
+    const cleared = await store.push("user-1", "grades", 2, [
+      { type: "delete", itemId: tuple("baseline", "currentGpa") },
+    ]);
+    expect(cleared.rev).toBe(3);
+    const concurrent = await store.push("user-1", "grades", 2, [
+      {
+        type: "put",
+        itemId: tuple("semester", "s1"),
+        value: semesterRecord("s1", "113-2", 4.0),
+        position: 0,
+      },
+      {
+        type: "put",
+        itemId: tuple("baseline", "currentGpa"),
+        value: "3.70",
+        position: null,
+      },
+    ]);
+    expect(concurrent.value).toEqual(
+      gradebook(
+        [gradeEntry("e1", "Calc", 85)],
+        [semesterRecord("s1", "113-2", 4.0)],
+        { currentGpa: "", completedCredits: "" },
+      ),
+    );
   });
 });

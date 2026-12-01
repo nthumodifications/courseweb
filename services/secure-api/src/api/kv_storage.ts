@@ -15,6 +15,7 @@ import {
 } from "../storage/userStore";
 import type { Prisma } from "@prisma/client";
 import {
+  GRADE_LETTERS,
   ITEM_SYNC_KEYS,
   PostgresKeyedItemStore,
   type ItemSyncKey,
@@ -135,12 +136,109 @@ export const createKvStorageApp = ({
       if (violation)
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: violation });
     });
+  const gradeLetterSchema = z.enum(GRADE_LETTERS);
+  const gradeEntrySchema = z
+    .object({
+      id: courseItemIdSchema(128),
+      courseName: z.string().max(256),
+      credits: z.number().finite().positive().max(1_000),
+      score: z.number().finite().min(0).max(100).nullable(),
+      letterGrade: gradeLetterSchema.nullable(),
+    })
+    .strict()
+    .refine(
+      (entry) => entry.score !== null || entry.letterGrade !== null,
+      "invalid_grade_entry",
+    );
+  const semesterRecordSchema = z
+    .object({
+      id: courseItemIdSchema(128),
+      name: z.string().max(256),
+      gpa: z.number().finite().min(0).max(4.3),
+      credits: z.number().finite().positive().max(1_000),
+      cumulativeGpa: z.number().finite().min(0).max(4.3).nullable(),
+    })
+    .strict();
+  const gradeBaselineValueSchema = courseItemIdSchema(64);
+  const legacyGradebookSchema = z
+    .object({
+      entries: z
+        .array(z.object({ id: courseItemIdSchema(128) }).passthrough())
+        .max(2_000)
+        .optional(),
+      semesters: z
+        .array(z.object({ id: courseItemIdSchema(128) }).passthrough())
+        .max(500)
+        .optional(),
+      baseline: z
+        .object({
+          currentGpa: z.string().max(64).optional(),
+          completedCredits: z.string().max(64).optional(),
+        })
+        .passthrough()
+        .optional(),
+    })
+    .passthrough()
+    .superRefine((value, ctx) => {
+      const violation = getBoundedJsonViolation(value, {
+        maxBytes: MAX_JSON_VALUE_BYTES,
+        maxDepth: 16,
+        tooLargeCode: "value_too_large",
+        tooDeepCode: "value_too_deep",
+      });
+      if (violation)
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: violation });
+    });
+  const isGradeIdentityMatch = (
+    identity: unknown,
+    value: unknown,
+    position: number | null,
+  ) => {
+    if (
+      !Array.isArray(identity) ||
+      identity.length !== 2 ||
+      typeof identity[0] !== "string" ||
+      typeof identity[1] !== "string"
+    ) {
+      return false;
+    }
+    const [group, id] = identity;
+    if (group === "entry") {
+      return (
+        position !== null &&
+        gradeEntrySchema.safeParse(value).success &&
+        (value as { id: string }).id === id
+      );
+    }
+    if (group === "semester") {
+      return (
+        position !== null &&
+        semesterRecordSchema.safeParse(value).success &&
+        (value as { id: string }).id === id
+      );
+    }
+    if (group === "baseline") {
+      return (
+        position === null &&
+        (id === "currentGpa" || id === "completedCredits") &&
+        typeof value === "string" &&
+        value.length > 0 &&
+        !value.includes("\u0000")
+      );
+    }
+    return false;
+  };
   const itemValueSchemas: Record<ItemSyncKey, z.ZodTypeAny> = {
     courses: z
       .object({ semester: semesterSchema, courseId: courseItemIdSchema(128) })
       .strict(),
     course_favourites: courseItemIdSchema(128),
     timetable_custom_items: customItemSchema,
+    grades: z.union([
+      gradeEntrySchema,
+      semesterRecordSchema,
+      gradeBaselineValueSchema,
+    ]),
   };
   const legacyValueSchemas: Record<ItemSyncKey, z.ZodTypeAny> = {
     courses: z.record(
@@ -152,6 +250,51 @@ export const createKvStorageApp = ({
       semesterSchema,
       z.array(legacyCustomItemSchema).max(2_000),
     ),
+    grades: legacyGradebookSchema,
+  };
+  const isItemIdentityMatch = (
+    key: ItemSyncKey,
+    operation: { itemId: string; value?: unknown; position: number | null },
+  ) => {
+    if (key === "course_favourites")
+      return operation.itemId === operation.value;
+    let identity: unknown;
+    try {
+      identity = JSON.parse(operation.itemId);
+    } catch {
+      return false;
+    }
+    if (key === "grades") {
+      return isGradeIdentityMatch(
+        identity,
+        operation.value,
+        operation.position,
+      );
+    }
+    if (!Array.isArray(identity) || identity.length !== 2) return false;
+    if (key === "courses") {
+      const course = operation.value as { semester: string; courseId: string };
+      return identity[0] === course.semester && identity[1] === course.courseId;
+    }
+    const custom = operation.value as { id: string };
+    return (
+      typeof identity[0] === "string" &&
+      identity[0].length <= 12 &&
+      !identity[0].includes("\u0000") &&
+      identity[1] === custom.id
+    );
+  };
+  const validatePutOperation = (
+    key: ItemSyncKey,
+    operation: { itemId: string; value?: unknown; position: number | null },
+  ): string | null => {
+    if (!isItemIdentityMatch(key, operation)) return "invalid_item_id";
+    return getBoundedJsonViolation(operation.value, {
+      maxBytes: key === "timetable_custom_items" ? 32 * 1024 : 2 * 1024,
+      maxDepth: 16,
+      tooLargeCode: "value_too_large",
+      tooDeepCode: "value_too_deep",
+    });
   };
   const makeItemPushSchema = (key: ItemSyncKey) => {
     const putSchema = z
@@ -195,42 +338,9 @@ export const createKvStorageApp = ({
           }
           seen.add(operation.itemId);
           if (operation.type === "put") {
-            let identity: unknown;
-            try {
-              identity = JSON.parse(operation.itemId);
-            } catch {
-              identity = null;
-            }
-            const identityMatches =
-              key === "course_favourites"
-                ? operation.itemId === operation.value
-                : Array.isArray(identity) &&
-                  identity.length === 2 &&
-                  (key === "courses"
-                    ? identity[0] === operation.value.semester &&
-                      identity[1] === operation.value.courseId
-                    : typeof identity[0] === "string" &&
-                      identity[0].length <= 12 &&
-                      !identity[0].includes("\u0000") &&
-                      identity[1] === operation.value.id);
-            if (!identityMatches) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: "invalid_item_id",
-              });
-              return;
-            }
-            const itemViolation = getBoundedJsonViolation(operation.value, {
-              maxBytes: key === "timetable_custom_items" ? 32 * 1024 : 2 * 1024,
-              maxDepth: 16,
-              tooLargeCode: "value_too_large",
-              tooDeepCode: "value_too_deep",
-            });
-            if (itemViolation) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: itemViolation,
-              });
+            const error = validatePutOperation(key, operation);
+            if (error) {
+              ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
               return;
             }
           }
@@ -251,6 +361,7 @@ export const createKvStorageApp = ({
     itemPushSchemas[0]!,
     itemPushSchemas[1]!,
     itemPushSchemas[2]!,
+    itemPushSchemas[3]!,
   ]);
   const itemPullQuerySchema = z.object({
     sinceRev: z.coerce.number().int().nonnegative().safe(),

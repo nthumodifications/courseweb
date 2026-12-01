@@ -42,6 +42,22 @@ const mergeCourseStorage = (current: unknown, incoming: unknown) => {
   return merged;
 };
 
+const mergeRecordsById = (currentList: unknown, incomingList: unknown) => {
+  const byId = new Map<string, unknown>();
+  const addItems = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    for (const item of value) {
+      if (isRecord(item) && typeof item["id"] === "string") {
+        byId.set(item["id"], item);
+      }
+    }
+  };
+  // Incoming values win for an edited item, matching the web merge helper.
+  addItems(currentList);
+  addItems(incomingList);
+  return [...byId.values()];
+};
+
 const mergeCustomTimetableStorage = (current: unknown, incoming: unknown) => {
   const currentStorage = isRecord(current) ? current : {};
   const incomingStorage = isRecord(incoming) ? incoming : {};
@@ -51,23 +67,44 @@ const mergeCustomTimetableStorage = (current: unknown, incoming: unknown) => {
     ...Object.keys(currentStorage),
     ...Object.keys(incomingStorage),
   ])) {
-    const byId = new Map<string, unknown>();
-    const addItems = (value: unknown) => {
-      if (!Array.isArray(value)) return;
-      for (const item of value) {
-        if (isRecord(item) && typeof item["id"] === "string") {
-          byId.set(item["id"], item);
-        }
-      }
-    };
-
-    // Incoming values win for an edited item, matching the web merge helper.
-    addItems(currentStorage[semester]);
-    addItems(incomingStorage[semester]);
-    merged[semester] = [...byId.values()];
+    merged[semester] = mergeRecordsById(
+      currentStorage[semester],
+      incomingStorage[semester],
+    );
   }
 
   return merged;
+};
+
+const mergeGradebookStorage = (current: unknown, incoming: unknown) => {
+  const currentRecord = isRecord(current) ? current : {};
+  const incomingRecord = isRecord(incoming) ? incoming : {};
+  const currentBaseline = isRecord(currentRecord["baseline"])
+    ? currentRecord["baseline"]
+    : {};
+  const incomingBaseline = isRecord(incomingRecord["baseline"])
+    ? incomingRecord["baseline"]
+    : {};
+  const stringField = (record: Record<string, unknown>, field: string) =>
+    typeof record[field] === "string" ? record[field] : "";
+  return {
+    entries: mergeRecordsById(
+      currentRecord["entries"],
+      incomingRecord["entries"],
+    ),
+    semesters: mergeRecordsById(
+      currentRecord["semesters"],
+      incomingRecord["semesters"],
+    ),
+    baseline: {
+      currentGpa:
+        stringField(incomingBaseline, "currentGpa") ||
+        stringField(currentBaseline, "currentGpa"),
+      completedCredits:
+        stringField(incomingBaseline, "completedCredits") ||
+        stringField(currentBaseline, "completedCredits"),
+    },
+  };
 };
 
 export const mergeSyncedValue = (
@@ -81,6 +118,9 @@ export const mergeSyncedValue = (
   }
   if (key === "course_favourites") {
     return mergeStringArrays(current, incoming);
+  }
+  if (key === "grades") {
+    return mergeGradebookStorage(current, incoming);
   }
   return incoming;
 };
