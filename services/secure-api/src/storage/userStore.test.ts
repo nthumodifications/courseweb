@@ -434,6 +434,27 @@ describe("user storage mode switch", () => {
     });
   });
 
+  test("refreshes the Firestore shadow from the current Postgres record", async () => {
+    const firestore = createFirestoreFake();
+    const postgres = createPrismaFake();
+    postgres.records.set("user-1\0courses", {
+      userId: "user-1",
+      key: "courses",
+      ...makeRecord({ "11410": ["current-course"] }, 50, "courses-items"),
+    });
+    const store = createUserStorageStore({
+      mode: "postgres-primary",
+      getFirestore: () => firestore.adminFirestore,
+      prisma: postgres.db,
+    });
+
+    await store.refreshShadow?.("user-1", "courses");
+
+    expect(
+      firestore.records.get("users/user-1/storage/courses")?.value,
+    ).toEqual({ "11410": ["current-course"] });
+  });
+
   test("unset mode uses Firestore and does not touch Postgres", async () => {
     const previous = process.env["KV_STORE_MODE"];
     delete process.env["KV_STORE_MODE"];

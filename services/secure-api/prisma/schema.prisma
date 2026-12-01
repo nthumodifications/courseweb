@@ -94,6 +94,31 @@ model UserStorage {
   @@map("user_storage")
 }
 
+// Courses are synchronized as independently versioned rows. `rev` is scoped
+// to the user and allocated while that user's state row is locked, which
+// gives pull cursors commit-ordered revisions without relying on device clocks.
+model UserCourseStorageItem {
+  userId     String
+  semester   String
+  courseId   String
+  position   Int
+  rev        BigInt
+  deletedAt  DateTime? @db.Timestamptz(3)
+  modifiedAt Float
+
+  @@id([userId, semester, courseId])
+  @@index([userId, rev])
+  @@map("user_course_storage_items")
+}
+
+model UserCourseStorageState {
+  userId         String  @id
+  lastRev        BigInt  @default(0)
+  legacyImported Boolean @default(false)
+
+  @@map("user_course_storage_state")
+}
+
 // Every write an admin makes through the admin center lands here. Role changes
 // and bans are the kind of action that has to be attributable after the fact,
 // and the acting admin cannot edit or delete their own trail through the API.

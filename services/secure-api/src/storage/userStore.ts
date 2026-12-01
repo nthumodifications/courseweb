@@ -42,6 +42,8 @@ export interface UserStore {
     record: UserStorageWrite,
     options: { merge: boolean },
   ): Promise<boolean>;
+  /** Best-effort copy of the current Postgres value to the Firestore shadow. */
+  refreshShadow?(userId: string, key: string): Promise<void>;
 }
 
 type FirestoreProvider = () => Firestore;
@@ -83,6 +85,29 @@ export const resolveUserStorageMode = (
   throw new Error(
     `Invalid KV_STORE_MODE=${mode}; expected firestore, dual, postgres-primary, or postgres`,
   );
+};
+
+let warnedCoursesItemsMode = false;
+
+/** The item protocol is only safe after Postgres is the KV source of truth. */
+export const resolveCourseItemsEnabled = (
+  mode: UserStorageMode,
+  configuredFlag = process.env["KV_COURSES_ITEMS"],
+) => {
+  if (
+    configuredFlag?.toLowerCase() !== "true" &&
+    configuredFlag?.toLowerCase() !== "on"
+  ) {
+    return false;
+  }
+  if (mode === "postgres-primary" || mode === "postgres") return true;
+  if (!warnedCoursesItemsMode) {
+    warnedCoursesItemsMode = true;
+    console.warn(
+      `KV_COURSES_ITEMS is enabled but ignored while KV_STORE_MODE=${mode}; expected postgres-primary or postgres`,
+    );
+  }
+  return false;
 };
 
 const storageRef = (firestore: Firestore, userId: string, key: string) =>
@@ -292,6 +317,9 @@ export const createUserStorageStore = ({
         void shadowCurrentPostgresRecord(firestore, postgres, userId, key);
         return written;
       },
+      async refreshShadow(userId, key) {
+        await shadowCurrentPostgresRecord(firestore, postgres, userId, key);
+      },
     };
   }
 
@@ -314,6 +342,9 @@ export const createUserStorageStore = ({
       const written = await firestore.put(userId, key, record, options);
       void shadowCurrentFirestoreRecord(firestore, postgres, userId, key);
       return written;
+    },
+    async refreshShadow(userId, key) {
+      await shadowCurrentPostgresRecord(firestore, postgres, userId, key);
     },
   };
 };
