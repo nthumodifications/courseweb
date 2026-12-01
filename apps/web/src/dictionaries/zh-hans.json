@@ -419,6 +419,7 @@
       "venue_time": "时间地点",
       "class": "系班",
       "brief": "简介",
+      "enrollment_history": "选课人数变化",
       "override": {
         "title": "加签概率",
         "closed_value": "不接受",

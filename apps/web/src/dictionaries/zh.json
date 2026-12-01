@@ -419,6 +419,7 @@
       "venue_time": "時間地點",
       "class": "系班",
       "brief": "簡介",
+      "enrollment_history": "選課人數變化",
       "override": {
         "title": "加簽機率",
         "closed_value": "不接受",
