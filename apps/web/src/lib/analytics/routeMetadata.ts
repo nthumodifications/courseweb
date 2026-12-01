@@ -352,7 +352,11 @@ const LOCALE_PREFIX = /^\/(zh-cn|zh|en)(?=\/|$)/;
 
 const stripTrailingSlash = (pathname: string): string => {
   if (!pathname || pathname === "/") return "/";
-  return pathname.replace(/\/+$/, "") || "/";
+  let end = pathname.length;
+  while (end > 1 && pathname.codePointAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return pathname.slice(0, end) || "/";
 };
 
 export const classifyPathname = (

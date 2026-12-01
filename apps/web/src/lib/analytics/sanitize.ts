@@ -39,7 +39,7 @@ const SENSITIVE_QUERY_KEYS = new Set([
   "studentid",
 ]);
 
-const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const EMAIL_PATTERN = /[A-Z0-9._%+-]+@(?:[A-Z0-9-]+\.)+[A-Z]{2,}/gi;
 const JWT_PATTERN =
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/g;
 const SECRET_PREFIX_PATTERN =
@@ -74,11 +74,13 @@ export const sanitizeUrlString = (
       cleanedParams.append(key, redactSensitiveText(val));
     });
     const search = cleanedParams.toString();
+    const searchSuffix = search ? `?${search}` : "";
     const isAbsolute = /^https?:\/\//i.test(rawUrl);
     const hash = parsed.hash ? redactSensitiveText(parsed.hash) : "";
+    const pathWithQuery = `${parsed.pathname}${searchSuffix}${hash}`;
     const result = isAbsolute
-      ? `${parsed.origin}${parsed.pathname}${search ? `?${search}` : ""}${hash}`
-      : `${parsed.pathname}${search ? `?${search}` : ""}${hash}`;
+      ? `${parsed.origin}${pathWithQuery}`
+      : pathWithQuery;
     return result.slice(0, maxLength);
   } catch {
     return redactSensitiveText(rawUrl).slice(0, maxLength);

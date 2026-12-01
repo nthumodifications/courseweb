@@ -109,12 +109,12 @@ const GoogleAnalytics = () => {
       observersRef.current?.notifyRouteChange(metadata);
     }
 
+    const initialReferrer =
+      typeof document !== "undefined" && document.referrer
+        ? document.referrer
+        : undefined;
     const pageReferrer =
-      previous === null
-        ? typeof document !== "undefined" && document.referrer
-          ? document.referrer
-          : undefined
-        : lastTrackedUrl.current;
+      previous === null ? initialReferrer : lastTrackedUrl.current;
 
     const pageTitle =
       (typeof document !== "undefined" && document.title) || "NTHUMods";

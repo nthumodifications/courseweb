@@ -195,6 +195,60 @@ export function InfiniteHits({
   );
 }
 
+const collectCourseFilters = (
+  refinementList: Record<string, string[]> | undefined,
+  toggle: Record<string, boolean> | undefined,
+): Record<string, string[]> => {
+  const filters: Record<string, string[]> = {};
+  for (const [key, values] of Object.entries(refinementList ?? {})) {
+    if (Array.isArray(values) && values.length > 0) {
+      filters[key] = [...values].sort((a, b) => a.localeCompare(b));
+    }
+  }
+  for (const [key, enabled] of Object.entries(toggle ?? {})) {
+    if (enabled) filters[`toggle_${key}`] = ["true"];
+  }
+  return filters;
+};
+
+const emitCourseFilterDiffs = (
+  previousFilters: Record<string, string[]>,
+  currentFilters: Record<string, string[]>,
+  activeFilterCount: number,
+  semester: string,
+) => {
+  const allKeys = new Set([
+    ...Object.keys(previousFilters),
+    ...Object.keys(currentFilters),
+  ]);
+  for (const key of allKeys) {
+    const prevList = previousFilters[key] ?? [];
+    const nextList = currentFilters[key] ?? [];
+    if (prevList.join("|") === nextList.join("|")) continue;
+    const added = nextList.filter((item) => !prevList.includes(item));
+    const removed = prevList.filter((item) => !nextList.includes(item));
+    if (added.length > 0) {
+      trackEvent("course_filter_change", {
+        filter_type: key,
+        filter_value: added.join(","),
+        action: "apply",
+        active_filter_count: activeFilterCount,
+        semester,
+        search_scope: "courses",
+      });
+    } else if (removed.length > 0) {
+      trackEvent("course_filter_change", {
+        filter_type: key,
+        filter_value: removed.join(","),
+        action: nextList.length === 0 ? "clear" : "remove",
+        active_filter_count: activeFilterCount,
+        semester,
+        search_scope: "courses",
+      });
+    }
+  }
+};
+
 const SearchContainer = memo(
   ({
     searchClient,
@@ -233,49 +287,16 @@ const SearchContainer = memo(
     const lastTrackedFiltersRef = useRef<Record<string, string[]>>({});
 
     useEffect(() => {
-      const currentFilters: Record<string, string[]> = {};
-      for (const [key, values] of Object.entries(
-        indexUiState.refinementList ?? {},
-      )) {
-        if (Array.isArray(values) && values.length > 0) {
-          currentFilters[key] = [...values].sort();
-        }
-      }
-      for (const [key, enabled] of Object.entries(indexUiState.toggle ?? {})) {
-        if (enabled) currentFilters[`toggle_${key}`] = ["true"];
-      }
-
-      const previousFilters = lastTrackedFiltersRef.current;
-      const allKeys = new Set([
-        ...Object.keys(previousFilters),
-        ...Object.keys(currentFilters),
-      ]);
-      for (const key of allKeys) {
-        const prevList = previousFilters[key] ?? [];
-        const nextList = currentFilters[key] ?? [];
-        if (prevList.join("|") === nextList.join("|")) continue;
-        const added = nextList.filter((item) => !prevList.includes(item));
-        const removed = prevList.filter((item) => !nextList.includes(item));
-        if (added.length > 0) {
-          trackEvent("course_filter_change", {
-            filter_type: key,
-            filter_value: added.join(","),
-            action: "apply",
-            active_filter_count: activeFilterCount,
-            semester,
-            search_scope: "courses",
-          });
-        } else if (removed.length > 0) {
-          trackEvent("course_filter_change", {
-            filter_type: key,
-            filter_value: removed.join(","),
-            action: nextList.length === 0 ? "clear" : "remove",
-            active_filter_count: activeFilterCount,
-            semester,
-            search_scope: "courses",
-          });
-        }
-      }
+      const currentFilters = collectCourseFilters(
+        indexUiState.refinementList,
+        indexUiState.toggle,
+      );
+      emitCourseFilterDiffs(
+        lastTrackedFiltersRef.current,
+        currentFilters,
+        activeFilterCount,
+        semester,
+      );
       lastTrackedFiltersRef.current = currentFilters;
     }, [
       activeFilterCount,

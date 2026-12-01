@@ -215,7 +215,7 @@ describe("analytics/core Consent Mode v2, user_id, and user properties", () => {
       launch_source: "apps_page",
       is_external: false,
     });
-    expect(calls.length).toBe(countBefore);
+    expect(calls).toHaveLength(countBefore);
   });
 
   test("diffs user_properties so unchanged properties are not re-sent", () => {

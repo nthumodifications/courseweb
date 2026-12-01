@@ -46,9 +46,7 @@ export const setAnalyticsRouteContext = (
 };
 
 const getConsentState = (): boolean => {
-  if (consentGranted === null) {
-    consentGranted = readStoredAnalyticsConsent();
-  }
+  consentGranted ??= readStoredAnalyticsConsent();
   return consentGranted;
 };
 

@@ -42,48 +42,33 @@ const getLinkSection = (element: HTMLElement): string | undefined => {
     "[data-analytics-section], nav, header, footer, aside, [role='dialog'], main",
   );
   if (!landmark) return undefined;
-  const explicit = landmark.getAttribute("data-analytics-section");
+  const explicit =
+    landmark instanceof HTMLElement
+      ? landmark.dataset.analyticsSection
+      : undefined;
   if (explicit) return explicit;
   if (landmark.getAttribute("role") === "dialog") return "dialog";
   return landmark.tagName.toLowerCase();
 };
 
+type WebVitalName = "LCP" | "INP" | "CLS" | "FCP" | "TTFB";
+
+const WEB_VITAL_THRESHOLDS: Record<WebVitalName, readonly [number, number]> = {
+  LCP: [2500, 4000],
+  INP: [200, 500],
+  CLS: [0.1, 0.25],
+  FCP: [1800, 3000],
+  TTFB: [800, 1800],
+};
+
 const rateWebVital = (
-  name: "LCP" | "INP" | "CLS" | "FCP" | "TTFB",
+  name: WebVitalName,
   value: number,
 ): "good" | "needs_improvement" | "poor" => {
-  switch (name) {
-    case "LCP":
-      return value <= 2500
-        ? "good"
-        : value <= 4000
-          ? "needs_improvement"
-          : "poor";
-    case "INP":
-      return value <= 200
-        ? "good"
-        : value <= 500
-          ? "needs_improvement"
-          : "poor";
-    case "CLS":
-      return value <= 0.1
-        ? "good"
-        : value <= 0.25
-          ? "needs_improvement"
-          : "poor";
-    case "FCP":
-      return value <= 1800
-        ? "good"
-        : value <= 3000
-          ? "needs_improvement"
-          : "poor";
-    case "TTFB":
-      return value <= 800
-        ? "good"
-        : value <= 1800
-          ? "needs_improvement"
-          : "poor";
-  }
+  const [goodMax, poorMin] = WEB_VITAL_THRESHOLDS[name];
+  if (value <= goodMax) return "good";
+  if (value <= poorMin) return "needs_improvement";
+  return "poor";
 };
 
 /**
@@ -191,9 +176,7 @@ export const installGlobalActivityObservers = (
     if (isDownload) {
       const downloadAttr = anchor.getAttribute("download");
       const fileName =
-        (downloadAttr && downloadAttr.trim()) ||
-        parsed.pathname.split("/").pop() ||
-        "download";
+        downloadAttr?.trim() || parsed.pathname.split("/").pop() || "download";
       trackEvent("file_download", {
         file_extension: extension ?? "unknown",
         file_name: fileName,
@@ -338,7 +321,7 @@ export const installGlobalActivityObservers = (
     };
 
     observe("largest-contentful-paint", (entries) => {
-      const last = entries[entries.length - 1];
+      const last = entries.at(-1);
       if (last) lcpValue = last.startTime;
     });
 

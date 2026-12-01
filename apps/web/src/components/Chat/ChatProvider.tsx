@@ -34,9 +34,9 @@ interface ChatContextValue {
 const ChatContext = createContext<ChatContextValue | null>(null);
 
 export function ChatProvider({ children }: { readonly children: ReactNode }) {
-  const [isOpen, _setIsOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
   const setIsOpen = useCallback((open: boolean) => {
-    _setIsOpen((prev) => {
+    setOpenState((prev) => {
       if (prev !== open) {
         trackEvent("ai_chat_action", {
           action: open ? "open" : "close",
@@ -48,8 +48,8 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
   }, []);
   const chat = useAIChat();
   const contextValue = useMemo(
-    () => ({ isOpen, setIsOpen, ...chat }),
-    [isOpen, setIsOpen, chat],
+    () => ({ isOpen: openState, setIsOpen, ...chat }),
+    [openState, setIsOpen, chat],
   );
 
   return (
