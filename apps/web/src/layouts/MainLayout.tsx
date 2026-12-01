@@ -9,7 +9,6 @@ import { ChatProvider, useChatContext } from "@/components/Chat/ChatProvider";
 import { ChatFAB } from "@/components/Chat/ChatFAB";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
-import GoogleAnalytics from "@/components/GoogleAnalytics";
 import ConsoleLogger from "@/components/ConsoleLogger";
 import AppSidebar from "@/components/AppSidebar";
 import { useCookies } from "react-cookie";
@@ -84,7 +83,6 @@ const MainLayout = () => {
         <CalendarProvider>
           <SidebarProvider defaultOpen={defaultOpen}>
             <CourseDialogProvider>
-              <GoogleAnalytics />
               <ConsoleLogger />
               <AppSidebar
                 lang={lang === "en" ? "en" : lang === "zh-cn" ? "zh-cn" : "zh"}

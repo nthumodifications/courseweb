@@ -8,7 +8,7 @@ import {
   useMarkPlannerTemplateUsed,
   type PlannerTemplate,
 } from "@/lib/planner-templates";
-import { plannerTemplateEvents } from "@/lib/trackingEvents";
+import { trackEvent } from "@/lib/analytics";
 import {
   Button,
   Command,
@@ -597,12 +597,18 @@ export function PlannerSetupWizard({
         void markTemplateUsed
           .mutateAsync(selectedHostedTemplate.id)
           .catch(() => undefined);
-        plannerTemplateEvents.applied(
-          selectedHostedTemplate.id,
-          selectedHostedTemplate.department,
-          "replace",
-        );
+        trackEvent("planner_action", {
+          action: "template_apply",
+          template_id: selectedHostedTemplate.id,
+          department: selectedHostedTemplate.department,
+          mode: "replace",
+        });
       }
+      trackEvent("planner_action", {
+        action: "setup_complete",
+        view_mode: viewChoice,
+        detail: categoryChoice,
+      });
 
       try {
         window.localStorage.setItem("planner:view", viewChoice);

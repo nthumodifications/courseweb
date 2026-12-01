@@ -15,6 +15,7 @@ import {
   type ReviewPromptDismissals,
 } from "@/lib/review-prompt";
 import { useSemesters } from "@/hooks/useSemesters";
+import { trackEvent } from "@/lib/analytics";
 
 const REVIEW_PROMPT_STORAGE_KEY = "review_prompt_dismissals";
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
@@ -72,6 +73,11 @@ const ReviewPromptBar = () => {
     prompt.targetSemester,
   )}`;
   const updateDismissal = (update: ReviewPromptDismissals[string]) => {
+    trackEvent("banner_interaction", {
+      banner_type: "review_prompt",
+      action: "dismiss",
+      item_id: prompt.targetSemester,
+    });
     try {
       setDismissedFor((current) => ({
         ...current,
@@ -82,6 +88,11 @@ const ReviewPromptBar = () => {
     }
   };
   const signIn = () => {
+    trackEvent("banner_interaction", {
+      banner_type: "review_prompt",
+      action: "click",
+      item_id: prompt.targetSemester,
+    });
     try {
       rememberPostSigninRedirect(href);
     } catch {
@@ -109,7 +120,18 @@ const ReviewPromptBar = () => {
       </div>
       {isAuthenticated ? (
         <Button size="sm" asChild>
-          <Link to={href}>{dict.course.details.native_reviews.prompt.cta}</Link>
+          <Link
+            to={href}
+            onClick={() =>
+              trackEvent("banner_interaction", {
+                banner_type: "review_prompt",
+                action: "click",
+                item_id: prompt.targetSemester,
+              })
+            }
+          >
+            {dict.course.details.native_reviews.prompt.cta}
+          </Link>
         </Button>
       ) : (
         <Button size="sm" onClick={signIn}>

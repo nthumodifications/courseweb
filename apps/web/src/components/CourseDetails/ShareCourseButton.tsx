@@ -1,6 +1,7 @@
 import { Share2 } from "lucide-react";
 import { Button, toast } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
+import { trackEvent } from "@/lib/analytics";
 
 type ShareCourseButtonProps = {
   displayName: string;
@@ -16,17 +17,28 @@ const ShareCourseButton = ({ displayName, link }: ShareCourseButtonProps) => {
           text: dict.dialogs.ShareCourseButton.share_text_prefix + displayName,
           url: link,
         })
-        .then(() => console.log("Successful share"))
+        .then(() => {
+          trackEvent("share", {
+            method: "web_share",
+            content_type: "course",
+            item_id: displayName,
+          });
+        })
         .catch((error) => console.log("Error sharing", error));
     } else {
       // copy to clipboard
       navigator.clipboard
         .writeText(window.location.href)
-        .then(() =>
+        .then(() => {
+          trackEvent("share", {
+            method: "copy_link",
+            content_type: "course",
+            item_id: displayName,
+          });
           toast({
             title: dict.dialogs.ShareCourseButton.link_copied,
-          }),
-        )
+          });
+        })
         .catch((error) => console.log("Error copying", error));
     }
   };

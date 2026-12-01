@@ -45,7 +45,7 @@ import {
 } from "../../data/planner";
 import { useRxCollection } from "rxdb-hooks";
 import { v4 as uuidv4 } from "uuid";
-import { plannerTemplateEvents } from "@/lib/trackingEvents";
+import { trackEvent } from "@/lib/analytics";
 
 interface TemplateGalleryDialogProps {
   open: boolean;
@@ -307,7 +307,12 @@ export function TemplateGalleryDialog({
         } as PlannerDataDocType);
       }
       void markUsed.mutateAsync(selected.id).catch(() => undefined);
-      plannerTemplateEvents.applied(selected.id, selected.department, mode);
+      trackEvent("planner_action", {
+        action: "template_apply",
+        template_id: selected.id,
+        department: selected.department,
+        mode,
+      });
       toast({ title: t.applySuccess });
       onApplied();
       onOpenChange(false);
@@ -583,7 +588,18 @@ export function TemplateGalleryDialog({
                   onClick={() => {
                     setSelectedId(entry.id);
                     setPdfUrl(null);
-                    plannerTemplateEvents.opened(entry.id);
+                    trackEvent("planner_action", {
+                      action: "template_open",
+                      template_id: entry.id,
+                      department: entry.department,
+                    });
+                    trackEvent("view_item", {
+                      item_id: entry.id,
+                      item_name: entry.title,
+                      item_category: "planner_template",
+                      item_category2: entry.department,
+                      open_mode: "dialog",
+                    });
                   }}
                 >
                   <span className="block min-w-0">

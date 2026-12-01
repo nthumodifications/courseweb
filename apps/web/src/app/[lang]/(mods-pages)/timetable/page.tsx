@@ -14,7 +14,7 @@ import { useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { serializeJsonLd } from "@/lib/seo";
 import { useSettings } from "@/hooks/contexts/settings";
-import { timetableEvents } from "@/lib/trackingEvents";
+import { trackEvent } from "@/lib/analytics";
 import { filterHiddenCourses } from "@/helpers/timetableVisibility";
 import useDictionary from "@/dictionaries/useDictionary";
 import { intlLocale } from "@/helpers/contentLanguage";
@@ -36,6 +36,7 @@ const TimetablePage = () => {
   const dict = useDictionary();
   const { setPortalContent, clearPortalContent } = useHeaderPortal();
   const previousSemesterRef = useRef(semester);
+  const previousVerticalRef = useRef(vertical);
   const semesterCourses = getSemesterCourses(semester);
 
   useEffect(() => {
@@ -58,24 +59,26 @@ const TimetablePage = () => {
     colorMap,
   );
 
-  // Track page view and semester changes
-  useEffect(() => {
-    // Track initial page view
-    timetableEvents.viewPlanner?.();
-  }, []);
-
   // Track semester switches
   useEffect(() => {
     if (previousSemesterRef.current !== semester) {
-      timetableEvents.switchSemester(previousSemesterRef.current, semester);
+      trackEvent("timetable_semester_change", {
+        from_semester: previousSemesterRef.current,
+        to_semester: semester,
+        surface: "timetable",
+      });
       previousSemesterRef.current = semester;
     }
   }, [semester]);
 
-  // Track view changes
+  // Track view orientation changes (skip initial mount)
   useEffect(() => {
-    const viewType = vertical ? "vertical" : "horizontal";
-    timetableEvents.changeView(viewType);
+    if (previousVerticalRef.current !== vertical) {
+      previousVerticalRef.current = vertical;
+      trackEvent("timetable_view_change", {
+        view_type: vertical ? "vertical" : "horizontal",
+      });
+    }
   }, [vertical]);
 
   // Set the SemesterSwitcher in the header portal

@@ -421,6 +421,15 @@ export const useIssueReport = ({
       setAppliedFields(result.appliedFields);
       setDiagnosticsAttached(result.diagnosticsAttached);
       setSubmitted(true);
+      void import("@/lib/analytics")
+        .then(({ trackEvent }) => {
+          trackEvent("form_interaction", {
+            form_name: "issue_report",
+            action: "submit",
+            detail: `${reportType}:${reportArea}`,
+          });
+        })
+        .catch(() => {});
       toast({
         title: issue.success_title,
         description: result.diagnosticsAttached
@@ -747,13 +756,11 @@ export const IssueReportDialog = ({ children }: { children?: ReactNode }) => {
 
   useEffect(() => {
     if (!open) return;
-    // Keep the existing analytics event shared by both dialog entry points.
-    void import("@/lib/gtag")
-      .then(({ event }) => {
-        event({
-          action: "open_report_issue",
-          category: "report",
-          label: "open_report_issue",
+    void import("@/lib/analytics")
+      .then(({ trackEvent }) => {
+        trackEvent("form_interaction", {
+          form_name: "issue_report",
+          action: "open",
         });
       })
       .catch(() => {

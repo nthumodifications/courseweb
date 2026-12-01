@@ -1,10 +1,18 @@
-import { createContext, useContext, useMemo, useState, ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  ReactNode,
+} from "react";
 import {
   useAIChat,
   ChatMessage,
   ChatError,
   QuotaError,
 } from "@/hooks/useAIChat";
+import { trackEvent } from "@/lib/analytics";
 
 interface ChatContextValue {
   isOpen: boolean;
@@ -26,11 +34,22 @@ interface ChatContextValue {
 const ChatContext = createContext<ChatContextValue | null>(null);
 
 export function ChatProvider({ children }: { readonly children: ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const setIsOpen = useCallback((open: boolean) => {
+    setOpenState((prev) => {
+      if (prev !== open) {
+        trackEvent("ai_chat_action", {
+          action: open ? "open" : "close",
+          surface: "fab",
+        });
+      }
+      return open;
+    });
+  }, []);
   const chat = useAIChat();
   const contextValue = useMemo(
-    () => ({ isOpen, setIsOpen, ...chat }),
-    [isOpen, chat],
+    () => ({ isOpen: openState, setIsOpen, ...chat }),
+    [openState, setIsOpen, chat],
   );
 
   return (

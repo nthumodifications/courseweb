@@ -20,7 +20,7 @@ import {
   SelectValue,
   Switch,
 } from "@courseweb/ui";
-import { event } from "@/lib/gtag";
+import { trackEvent } from "@/lib/analytics";
 import { useQuery } from "@tanstack/react-query";
 import client from "@/config/api";
 import { SettingItem } from "./SettingItem";
@@ -125,10 +125,10 @@ export function AIPreferencesPanel() {
       apiKey: settings.apiKey,
     });
 
-    event({
-      action: "save_ai_settings",
-      category: "settings",
-      label: settings.useCustomKey ? "custom_key" : "default_key",
+    trackEvent("ai_chat_action", {
+      action: "settings_save",
+      surface: "settings",
+      key_mode: settings.useCustomKey ? "custom_key" : "default_key",
     });
 
     setIsSaved(true);
@@ -162,17 +162,17 @@ export function AIPreferencesPanel() {
       setTestResult(status || "error");
       setTestedModel(result?.model || null);
 
-      event({
-        action: "test_api_key",
-        category: "settings",
-        label: status || "error",
+      trackEvent("ai_chat_action", {
+        action: "api_key_test",
+        surface: "settings",
+        result: status || "error",
       });
     } catch {
       setTestResult("error");
-      event({
-        action: "test_api_key",
-        category: "settings",
-        label: "error",
+      trackEvent("ai_chat_action", {
+        action: "api_key_test",
+        surface: "settings",
+        result: "error",
       });
     } finally {
       setIsTesting(false);

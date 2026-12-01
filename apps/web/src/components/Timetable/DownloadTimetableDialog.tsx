@@ -22,6 +22,7 @@ import { useSettings } from "@/hooks/contexts/settings";
 import { filterHiddenCourses } from "@/helpers/timetableVisibility";
 import { setTimetableCourseCodeDisplay } from "./timetableExport";
 import { intlLocale } from "@/helpers/contentLanguage";
+import { trackEvent } from "@/lib/analytics";
 
 const DownloadTimetableComponent = () => {
   const dict = useDictionary();
@@ -83,6 +84,11 @@ const DownloadTimetableComponent = () => {
         // Try to trigger download
         try {
           link.click();
+          trackEvent("timetable_export", {
+            export_format: "png",
+            course_count: getSemesterCourses(semester).length,
+            semester,
+          });
           // Show success toast
           toast({
             title: dict.dialogs.DownloadTimetableDialog.success_toast_title,

@@ -512,4 +512,6 @@ export const INTERNAL_PARAMS: Readonly<Record<string, string>> = {
   code: "OAuth callback transport parameter.",
   state: "OAuth callback transport parameter.",
   error: "OAuth callback transport parameter.",
+  ga_debug: "Enables GA4 DebugView mode for analytics diagnostics.",
+  debug_mode: "Enables GA4 DebugView mode for analytics diagnostics.",
 };

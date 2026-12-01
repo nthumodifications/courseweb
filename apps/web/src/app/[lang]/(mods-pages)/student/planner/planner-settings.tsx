@@ -73,7 +73,7 @@ import {
   useUpdatePlannerTemplate,
 } from "@/lib/planner-templates";
 import { plannerToTemplatePayload } from "./lib/templates";
-import { plannerTemplateEvents } from "@/lib/trackingEvents";
+import { trackEvent } from "@/lib/analytics";
 
 interface PlannerSettingsProps {
   isOpen: boolean;
@@ -399,7 +399,16 @@ export function PlannerSettings({
     try {
       const values = await captureCurrentPlanner();
       const result = await createTemplate.mutateAsync(values);
-      plannerTemplateEvents.published(result.template.id);
+      trackEvent("planner_action", {
+        action: "template_publish",
+        template_id: result.template.id,
+        department: values.department,
+      });
+      trackEvent("share", {
+        method: "community_publish",
+        content_type: "planner_template",
+        item_id: result.template.id,
+      });
       toast({ title: templateText.publishSuccess });
     } catch {
       toast({

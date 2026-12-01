@@ -6,6 +6,7 @@ import { cn } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
 import { contentLanguage } from "@/helpers/contentLanguage";
 import supabase, { AlertDefinition } from "@/config/supabase";
+import { trackEvent } from "@/lib/analytics";
 
 type AlertSeverity = "info" | "warning" | "error";
 
@@ -92,7 +93,20 @@ const AnnouncementBar = () => {
   const Icon = style.Icon;
 
   const dismiss = () => {
+    trackEvent("banner_interaction", {
+      banner_type: "announcement",
+      action: "dismiss",
+      item_id: String(announcement.id),
+    });
     setDismissedAnnouncements((ids) => [...new Set([...ids, announcement.id])]);
+  };
+
+  const trackBannerClick = () => {
+    trackEvent("banner_interaction", {
+      banner_type: "announcement",
+      action: "click",
+      item_id: String(announcement.id),
+    });
   };
 
   return (
@@ -117,6 +131,7 @@ const AnnouncementBar = () => {
         (isInternalLink ? (
           <Link
             to={internalHref!}
+            onClick={trackBannerClick}
             className="shrink-0 underline underline-offset-2"
           >
             {linkLabel}
@@ -126,6 +141,7 @@ const AnnouncementBar = () => {
             href={rawLink}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={trackBannerClick}
             className="shrink-0 underline underline-offset-2"
           >
             {linkLabel}

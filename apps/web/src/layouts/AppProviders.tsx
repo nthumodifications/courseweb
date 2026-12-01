@@ -8,6 +8,7 @@ import { UserTimetableProvider } from "@/hooks/contexts/useUserTimetable";
 import { Toaster } from "@courseweb/ui";
 import { ClearAuthComponent } from "@/hooks/useClearAuth";
 import TitleUpdater from "@/layouts/TitleUpdater";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 import RootErrorFallback from "@/app/error";
 import { ThemeProvider } from "@/hooks/contexts/theme";
 import LiveTimetableSync from "@/components/Timetable/LiveTimetableSync";
@@ -28,6 +29,7 @@ const AppProviders = () => {
                 <UserTimetableProvider>
                   <LiveTimetableSync />
                   <TitleUpdater />
+                  <GoogleAnalytics />
                   <Outlet />
                   <Toaster />
                   <ClearAuthComponent />

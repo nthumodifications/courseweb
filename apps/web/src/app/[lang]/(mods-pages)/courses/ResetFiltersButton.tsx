@@ -5,6 +5,7 @@ import type { IndexUiState } from "instantsearch.js";
 import useDictionary from "@/dictionaries/useDictionary";
 import { useDefaultSemesterId } from "@/hooks/useSemesters";
 import { hasCourseSearchRefinements } from "./courseSearchView";
+import { trackEvent } from "@/lib/analytics";
 
 const ResetFiltersButton = ({
   resetToIndexUiState,
@@ -21,6 +22,11 @@ const ResetFiltersButton = ({
   const canReset = hasCourseSearchRefinements(indexUiState);
 
   const handleReset = () => {
+    trackEvent("course_filter_change", {
+      filter_type: "all",
+      action: "reset_all",
+      search_scope: resetToIndexUiState ? "modules" : "courses",
+    });
     setIndexUiState((prev) => {
       if (resetToIndexUiState) return resetToIndexUiState;
       return {

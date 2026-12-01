@@ -40,6 +40,7 @@ import { RxCollection, WithDeleted } from "rxdb";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { isCourseHidden } from "@/helpers/timetableVisibility";
+import { trackEvent } from "@/lib/analytics";
 
 export type CalendarReplicationStatus =
   | "idle"
@@ -461,6 +462,12 @@ export const useCalendarProvider = () => {
       courseId: event.courseId ?? null,
       actualEnd: getActualEndDate(event),
     });
+    if (!event.courseId) {
+      trackEvent("calendar_action", {
+        action: "event_create",
+        detail: event.repeat ? "recurring" : "single",
+      });
+    }
   };
 
   /**
@@ -482,6 +489,10 @@ export const useCalendarProvider = () => {
     event: DisplayCalendarEvent,
     type?: UpdateType,
   ) => {
+    trackEvent("calendar_action", {
+      action: "event_delete",
+      detail: type ?? "single",
+    });
     if (!event.repeat) {
       await eventsCol!.findOne(event.id).remove();
       return;
@@ -537,6 +548,10 @@ export const useCalendarProvider = () => {
   ) => {
     const oldEvent = events.find((e) => e.id === newEvent.id);
     if (!oldEvent) return;
+    trackEvent("calendar_action", {
+      action: "event_update",
+      detail: type ?? "single",
+    });
     if (!oldEvent.repeat && !newEvent.repeat) {
       await eventsCol!.findOne(newEvent.id).update({
         $set: {
