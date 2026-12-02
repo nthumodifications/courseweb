@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { RawCourseID, Semester } from "@/types/courses";
@@ -11,11 +12,15 @@ const SelectCourseButton = ({
   courseId,
   iconOnly = false,
   compact = false,
+  fullWidth = false,
+  betweenActions,
 }: {
   courseId: RawCourseID;
   iconOnly?: boolean;
   /** 32px icon buttons for dense table rows. */
   compact?: boolean;
+  fullWidth?: boolean;
+  betweenActions?: ReactNode;
 }) => {
   const {
     isCourseSelected,
@@ -49,13 +54,15 @@ const SelectCourseButton = ({
   };
 
   return (
-    <div className="flex flex-row gap-1">
+    <div className={fullWidth ? "flex w-full gap-2" : "flex flex-row gap-1"}>
       {isFavouritable && (
         <Button
           variant="ghost"
           onClick={handleToggleFavourite}
-          size={iconOnly ? "icon" : "sm"}
-          className={compact ? "h-8 w-8" : undefined}
+          size={iconOnly || fullWidth ? "icon" : "sm"}
+          className={
+            fullWidth ? "shrink-0 bg-muted" : compact ? "h-8 w-8" : undefined
+          }
           aria-label={
             isInFavourites ? dict.a11y.unfavorite : dict.a11y.favorite
           }
@@ -68,32 +75,37 @@ const SelectCourseButton = ({
           )}
         </Button>
       )}
+      {betweenActions}
       {isCourseSelected(courseId) ? (
         <Button
           variant={"destructive"}
           onClick={handleRemoveCourse}
-          size={iconOnly ? "icon" : "sm"}
-          className={compact ? "h-8 w-8" : undefined}
+          size={fullWidth ? "default" : iconOnly ? "icon" : "sm"}
+          className={
+            fullWidth ? "min-w-0 flex-1 gap-2" : compact ? "h-8 w-8" : undefined
+          }
           aria-label={dict.course.item.remove_from_semester}
         >
           <Minus className="w-4 h-4" />
           {!iconOnly && (
-            <span className="hidden sm:inline">
+            <span className={fullWidth ? undefined : "hidden sm:inline"}>
               {dict.course.item.remove_from_semester}
             </span>
           )}
         </Button>
       ) : (
         <Button
-          variant="outline"
+          variant={fullWidth ? "default" : "outline"}
           onClick={handleAddCourse}
-          size={iconOnly ? "icon" : "sm"}
-          className={compact ? "h-8 w-8" : undefined}
+          size={fullWidth ? "default" : iconOnly ? "icon" : "sm"}
+          className={
+            fullWidth ? "min-w-0 flex-1 gap-2" : compact ? "h-8 w-8" : undefined
+          }
           aria-label={dict.course.item.add_to_semester}
         >
           <Plus className="w-4 h-4" />
           {!iconOnly && (
-            <span className="hidden sm:inline">
+            <span className={fullWidth ? undefined : "hidden sm:inline"}>
               {dict.course.item.add_to_semester}
             </span>
           )}

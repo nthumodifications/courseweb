@@ -157,7 +157,7 @@ export const courseAudienceTagLabel = (
   return `${label}${separator}${labels.restriction_suffix}`;
 };
 
-const CourseAudienceTags = ({
+export const CourseAudienceTagBadges = ({
   tags,
 }: {
   tags: readonly CourseAudienceTag[];
@@ -169,23 +169,39 @@ const CourseAudienceTags = ({
   const labels = dict.course.details.audience_tags as AudienceLabels;
 
   return (
+    <>
+      {tags.map((tag) => {
+        const label = courseAudienceTagLabel(tag, labels, lang ?? "zh");
+        return (
+          <Badge
+            key={`${tag.relation}-${tag.value}-${tag.scope ?? ""}`}
+            variant="outline"
+            className="font-normal"
+            title={`${label}: ${tag.source}`}
+            aria-label={`${label}: ${tag.source}`}
+          >
+            {label}
+          </Badge>
+        );
+      })}
+    </>
+  );
+};
+
+const CourseAudienceTags = ({
+  tags,
+}: {
+  tags: readonly CourseAudienceTag[];
+}) => {
+  const dict = useDictionary();
+  if (!tags.length) return null;
+  return (
     <div className="flex flex-col gap-1">
-      <h3 className="font-bold text-base">{labels.title}</h3>
+      <h3 className="font-bold text-base">
+        {dict.course.details.audience_tags.title}
+      </h3>
       <div className="flex flex-wrap gap-1">
-        {tags.map((tag) => {
-          const label = courseAudienceTagLabel(tag, labels, lang ?? "zh");
-          return (
-            <Badge
-              key={`${tag.relation}-${tag.value}-${tag.scope ?? ""}`}
-              variant="outline"
-              className="font-normal"
-              title={`${label}: ${tag.source}`}
-              aria-label={`${label}: ${tag.source}`}
-            >
-              {label}
-            </Badge>
-          );
-        })}
+        <CourseAudienceTagBadges tags={tags} />
       </div>
     </div>
   );

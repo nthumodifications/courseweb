@@ -10,12 +10,14 @@ export const CourseOverrideChance = ({
   titleKeys,
   semester,
   noExtraSelection,
+  asFact = false,
 }: {
   moduleKey: string;
   /** Titles this course has used; codes get reused for unrelated courses. */
   titleKeys: readonly string[];
   semester: string;
   noExtraSelection: boolean;
+  asFact?: boolean;
 }) => {
   const dict = useDictionary();
   const labels = dict.course.details.override;
@@ -34,14 +36,19 @@ export const CourseOverrideChance = ({
   if (!estimate) return null;
 
   return (
-    <dl>
+    <dl className={asFact ? "flex gap-3 py-2" : undefined}>
+      {asFact && (
+        <dt className="w-[72px] shrink-0 text-xs text-muted-foreground">
+          {labels.title}
+        </dt>
+      )}
       <ModuleStat
         value={
           estimate.probability === null
             ? labels.closed_value
             : `${Math.round(estimate.probability * 100)}%`
         }
-        label={labels.title}
+        label={asFact ? undefined : labels.title}
         hint={
           estimate.probability === null
             ? undefined

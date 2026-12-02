@@ -27,9 +27,11 @@ const formatDay = (time: number) =>
 const EnrollmentHistoryChart = ({
   rawId,
   updatedAt,
+  compact = false,
 }: {
   rawId: string;
   updatedAt: string | null;
+  compact?: boolean;
 }) => {
   const dict = useDictionary();
   const { data } = useQuery({
@@ -53,10 +55,18 @@ const EnrollmentHistoryChart = ({
   const peak = Math.max(...series.map((point) => point.enrolled));
 
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="font-bold text-base">
-        {dict.course.details.enrollment_history}
-      </h3>
+    <div
+      className={compact ? "flex flex-col gap-1 py-2" : "flex flex-col gap-1"}
+    >
+      {compact ? (
+        <span className="text-xs text-muted-foreground">
+          {dict.course.details.enrollment_history}
+        </span>
+      ) : (
+        <h3 className="font-bold text-base">
+          {dict.course.details.enrollment_history}
+        </h3>
+      )}
       <div className="h-[120px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart

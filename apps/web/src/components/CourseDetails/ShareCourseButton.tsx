@@ -6,8 +6,13 @@ import { trackEvent } from "@/lib/analytics";
 type ShareCourseButtonProps = {
   displayName: string;
   link: string;
+  iconOnly?: boolean;
 };
-const ShareCourseButton = ({ displayName, link }: ShareCourseButtonProps) => {
+const ShareCourseButton = ({
+  displayName,
+  link,
+  iconOnly = false,
+}: ShareCourseButtonProps) => {
   const dict = useDictionary();
   const handleShare = () => {
     if (navigator.share) {
@@ -44,9 +49,15 @@ const ShareCourseButton = ({ displayName, link }: ShareCourseButtonProps) => {
   };
 
   return (
-    <Button variant="outline" onClick={handleShare}>
-      <Share2 className="w-4 h-4 mr-2" />
-      {dict.dialogs.ShareCourseButton.button}
+    <Button
+      variant={iconOnly ? "ghost" : "outline"}
+      size={iconOnly ? "icon" : "default"}
+      className={iconOnly ? "bg-muted" : undefined}
+      aria-label={iconOnly ? dict.dialogs.ShareCourseButton.button : undefined}
+      onClick={handleShare}
+    >
+      <Share2 className={iconOnly ? "w-4 h-4" : "w-4 h-4 mr-2"} />
+      {!iconOnly && dict.dialogs.ShareCourseButton.button}
     </Button>
   );
 };

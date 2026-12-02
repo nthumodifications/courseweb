@@ -1,27 +1,20 @@
-import { format } from "date-fns";
-import { ArrowRight, ChevronLeft } from "lucide-react";
+import { format, isValid } from "date-fns";
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
+} from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import DownloadSyllabus from "./DownloadSyllabus";
 import SyllabusSummary from "./SyllabusSummary";
 import PrerequisiteBlock from "./PrerequisiteBlock";
-import {
-  Fade,
-  Button,
-  ErrorState,
-  Separator,
-  Badge,
-  ScrollArea,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  cn,
-} from "@courseweb/ui";
+import { Fade, Button, ErrorState, Badge, cn } from "@courseweb/ui";
 import { toPrettySemester } from "@/helpers/semester";
-import CourseTagList from "@/components/Courses/CourseTagsList";
-import { getScoreType, getFormattedClassCode } from "@/helpers/courses";
+import { getGECType, getFormattedClassCode } from "@/helpers/courses";
 import { Fragment, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { Language } from "@/types/settings";
@@ -58,6 +51,7 @@ import CourseOverallGradeSummary, {
 import {
   courseCodeFromRawId,
   courseStatisticsKey,
+  formatCourseStatistics,
 } from "./courseGradeStatisticsLogic";
 import {
   normalizePttReview,
@@ -72,7 +66,21 @@ import {
 import ReviewsSection from "@/components/Reviews/ReviewsSection";
 import { normaliseInstructorName } from "@/lib/instructors";
 import { parseCourseAudienceTags } from "@courseweb/shared";
-import CourseAudienceTags from "./CourseAudienceTags";
+import { CourseAudienceTagBadges } from "./CourseAudienceTags";
+import ClampedSyllabusDescription from "./ClampedSyllabusDescription";
+import MiniTimetable from "@/components/Courses/MiniTimetable";
+import useUserTimetable from "@/hooks/contexts/useUserTimetable";
+import type { TimetabledCourse } from "@/helpers/timetable";
+import { getFavouriteCourseConflicts } from "@/app/[lang]/(mods-pages)/courses/favouriteCourseConflicts";
+import { decodeCourseText } from "@/lib/course-text";
+import { isEnglishCourseLanguage } from "@/lib/course-language";
+import { getCourseStaleDays } from "@/lib/course-staleness";
+import {
+  getOpenEnrollmentRestriction,
+  hasCourseWeekTag,
+  hasNoExtraSelectionTag,
+  hasPriorityRestriction,
+} from "@/lib/course-detail-text";
 import ShortNameContributeForm from "./ShortNameContributeForm";
 import { buildSyllabusPdfUrl } from "./syllabusPdfUrl";
 
@@ -113,6 +121,60 @@ export const buildCourseProviderJsonLd = (providerAlternateName: string) => ({
   url: "https://www.nthu.edu.tw",
 });
 
+const sectionClass = "min-w-0 border-t border-border py-5 @4xl:border-t-0";
+const pillClass =
+  "inline-flex h-[22px] items-center rounded-full px-2 text-xs font-medium";
+const tagClass = "inline-block rounded px-1.5 py-0.5 text-xs";
+
+const DetailRow = ({
+  label,
+  children,
+  id,
+  wideLabel = false,
+  stacked = false,
+}: {
+  label: string;
+  children: ReactNode;
+  id?: string;
+  wideLabel?: boolean;
+  stacked?: boolean;
+}) => (
+  <div
+    id={id}
+    className={cn(
+      "flex gap-3 py-2",
+      stacked && "flex-col gap-2 @4xl:flex-row @4xl:gap-3",
+    )}
+  >
+    <div
+      className={cn(
+        "shrink-0 text-xs text-muted-foreground",
+        wideLabel ? "w-[72px]" : "w-10",
+      )}
+    >
+      {label}
+    </div>
+    <div className="min-w-0 flex-1 text-sm">{children}</div>
+  </div>
+);
+
+const getTimeVenuePairs = ({
+  times,
+  venues,
+}: Pick<TimetabledCourse, "times" | "venues">) =>
+  Array.from(
+    { length: Math.max(1, times?.length ?? 0, venues?.length ?? 0) },
+    (_, index) => ({
+      time: times?.[index]?.trim(),
+      venue: venues?.[index]?.trim(),
+    }),
+  );
+
+const formatUpdatedAt = (value?: string | null) => {
+  const date = new Date(value ?? 0);
+  return isValid(date) ? format(date, "yyyy-MM-dd HH:mm") : "—";
+};
+
 type MembershipSectionId = Extract<
   CourseDetailSectionId,
   | "compulsory-membership"
@@ -136,11 +198,10 @@ const CourseMembershipSection = ({
   filterKey: string;
   lang: string;
   formatValue?: (value: string) => ReactNode;
-}) => (
-  <CourseDetailSection id={id}>
-    {values.length > 0 && (
-      <div className="flex flex-col gap-1">
-        <h3 className="font-bold text-base">{title}</h3>
+}) =>
+  values.length > 0 && (
+    <CourseDetailSection id={id} className="block">
+      <DetailRow wideLabel label={title}>
         <div className="flex flex-row gap-2 flex-wrap">
           {values.map((value, index) => (
             <CourseDialogLink
@@ -153,10 +214,9 @@ const CourseMembershipSection = ({
             </CourseDialogLink>
           ))}
         </div>
-      </div>
-    )}
-  </CourseDetailSection>
-);
+      </DetailRow>
+    </CourseDetailSection>
+  );
 
 const renderSyllabusDescription = (
   content: CleanSyllabusDescription,
@@ -209,7 +269,7 @@ const TOCNavItem = ({
   active?: boolean;
 }) => {
   return (
-    <li className="mt-0 pt-2">
+    <li className="pt-2">
       <a
         href={href}
         className={`inline-block no-underline transition-colors hover:text-foreground ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}
@@ -239,6 +299,12 @@ const CourseDetailContainer = ({
   const dict = useDictionary();
   const localizeData = useLocalizedZhData();
   const { openCourse } = useCourseLink();
+  const {
+    semester: timetableSemester,
+    getSemesterCourses,
+    isCourseSelected,
+    colorMap,
+  } = useUserTimetable();
   const courseStatisticsClient = client as unknown as CourseStatisticsApi;
 
   // Use React Query to fetch the course data
@@ -258,6 +324,7 @@ const CourseDetailContainer = ({
     },
   });
 
+  const detailsRootRef = useRef<HTMLDivElement>(null);
   const trackedCourseIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!course?.raw_id || trackedCourseIdRef.current === course.raw_id) return;
@@ -518,6 +585,88 @@ const CourseDetailContainer = ({
     );
   }
 
+  const { details, tags } = dict.course;
+  const restrictions = course.restrictions?.trim() ?? "";
+  const note = course.note?.trim();
+  const priority = hasPriorityRestriction(restrictions);
+  const openRestriction = getOpenEnrollmentRestriction(restrictions);
+  const hasEnrolmentNotes = Boolean(
+    restrictions || note || course.prerequisites || audienceTags.length,
+  );
+  const hasSyllabusFile = course.course_syllabus?.has_file ?? false;
+  const keywords = syllabus.keywords ?? [];
+  const hasOverallGrades = hasCourseOverallGradeSummary(
+    contributedGradeStatistics?.statistics,
+    contributedGradeStatisticsError,
+  );
+  const hasHistoricalGrades =
+    !contributedGradeStatisticsError &&
+    formatCourseStatistics(contributedGradeStatistics?.statistics ?? [])
+      .length > 0;
+  const hasGrades = Boolean(
+    course.course_scores || hasOverallGrades || hasHistoricalGrades,
+  );
+  const hasMembership = [
+    course.compulsory_for,
+    course.elective_for,
+    course.first_specialization,
+    course.second_specialization,
+    course.cross_discipline,
+  ].some((values) => values?.length);
+  const staleDays = getCourseStaleDays(
+    course.updated_at,
+    course.semester,
+    new Date(),
+  );
+  const currentCourses = getSemesterCourses(timetableSemester);
+  const getClashingCourse = (
+    offering: TimetabledCourse & { semester: string },
+  ) =>
+    offering.semester === timetableSemester
+      ? getFavouriteCourseConflicts(offering, currentCourses)[0]
+      : undefined;
+  const conflict = getClashingCourse(course);
+  const relatedGroups = new Map<string, typeof otherClasses>();
+  for (const offering of otherClasses) {
+    const group = relatedGroups.get(offering.semester);
+    if (group) group.push(offering);
+    else relatedGroups.set(offering.semester, [offering]);
+  }
+  const relatedBySemester = [...relatedGroups];
+  const remaining =
+    course.capacity != null && course.capacity > 0
+      ? course.capacity - course.enrolled
+      : null;
+  const english = isEnglishCourseLanguage(course.language);
+  const geCore = getGECType(course.ge_type ?? "");
+  const geTarget = course.ge_target?.trim();
+  const generalEducation = [
+    geCore && `${tags.general_education_core} ${geCore}`,
+    geTarget &&
+      `${localizeData(decodeCourseText(geTarget))} ${tags.general_education}`,
+  ].filter(Boolean);
+  const noExtraSelection = Boolean(
+    course.no_extra_selection || hasNoExtraSelectionTag(course.tags),
+  );
+  const courseTags = [
+    {
+      text:
+        course.closed_mark &&
+        localizeData(decodeCourseText(course.closed_mark)),
+      alert: true,
+    },
+    { text: course.tags.includes("X-Class") && tags.x_class, alert: true },
+    { text: noExtraSelection && details.no_extra_selection, alert: true },
+    {
+      text: hasCourseWeekTag(course.tags, 16) && tags.sixteen_weeks,
+      alert: false,
+    },
+    {
+      text: hasCourseWeekTag(course.tags, 18) && tags.eighteen_weeks,
+      alert: false,
+    },
+  ].filter(({ text }) => Boolean(text));
+
   return (
     <Fade>
       {!modal && course && (
@@ -575,562 +724,837 @@ const CourseDetailContainer = ({
           )}
         </Helmet>
       )}
-      <div className={cn("relative flex min-w-0 flex-col pb-6")}>
-        <div className={cn("flex min-w-0 flex-col gap-4 pb-20 md:pb-0")}>
-          <CourseDetailSection id="header">
-            <div className="flex flex-col md:flex-row md:items-end gap-4">
-              <div className="flex min-w-0 w-full flex-1 flex-col gap-2">
-                <div className="flex min-w-0 flex-col gap-2 md:w-[calc(100%-86px)] md:pr-6">
-                  <div className="font-medium text-base">
-                    {toPrettySemester(course.semester)}{" "}
-                    {dict.course.details.semester}
-                  </div>
-                  <div className="font-bold text-xl text-nthu-600">{`${course.department} ${course.course}-${course.class}`}</div>
-                  <h1 className="flex min-w-0 flex-row flex-wrap gap-1 font-bold text-xl">
-                    <span className="min-w-0 whitespace-normal">
-                      {localizeData(course.name_zh)}
-                    </span>
-                    <span>
-                      {course.teacher_zh?.map((displayName, index) => (
-                        <Fragment key={`${displayName}-${index}`}>
-                          {index > 0 ? "," : ""}
-                          <InstructorLink
-                            lang={contentLanguage(lang)}
-                            name={course.teacher_zh?.[index] ?? ""}
-                          >
-                            {localizeData(displayName)}
-                          </InstructorLink>
-                        </Fragment>
-                      ))}
-                    </span>
-                  </h1>
-                  <h2 className="flex min-w-0 flex-row flex-wrap gap-1 font-medium">
-                    <span className="min-w-0 whitespace-normal">
-                      {course.name_en}
-                    </span>
-                    <span>
-                      {course.teacher_en?.map((displayName, index) => (
-                        <Fragment key={`${displayName}-${index}`}>
-                          {index > 0 ? "," : ""}
-                          <InstructorLink
-                            lang={contentLanguage(lang)}
-                            name={
-                              bilingualNamesAreAligned
-                                ? (course.teacher_zh?.[index] ?? "")
-                                : ""
-                            }
-                          >
-                            {displayName}
-                          </InstructorLink>
-                        </Fragment>
-                      ))}
-                    </span>
-                  </h2>
-                  {(moduleKey || course) && (
-                    <ShortNameContributeForm
-                      {...(moduleKey
-                        ? { moduleKey }
-                        : { courseCode: courseCodeFromRawId(course!.raw_id) })}
-                      language={contentLanguage(lang) === "en" ? "en" : "zh"}
-                    />
-                  )}
-                </div>
-                <CourseTagList course={course} />
-                <div>
-                  {course.venues ? (
-                    course.venues.map((vn, i) => (
-                      <p key={vn} className="text-muted-foreground text-sm">
-                        {localizeData(vn)}{" "}
-                        <span className="text-foreground">
-                          {course.times![i]}
-                        </span>
-                      </p>
-                    ))
-                  ) : (
-                    <p>{dict.course.details.no_venues}</p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <CourseDetailSection id="actions">
-              <div className="hidden md:flex flex-col gap-2 absolute top-0 right-0 mt-4 mr-4">
-                <Suspense fallback={null}>
-                  <SelectCourseButtonDynamic courseId={course.raw_id} />
-                </Suspense>
-                <ShareCourseButton
-                  link={`https://nthumods.com/courses/${course.raw_id}`}
-                  displayName={`${course.name_zh} ${course.teacher_zh.join(",")}`}
-                />
-              </div>
-              <div
-                className={cn(
-                  "md:hidden fixed left-0 pt-2 px-4 w-full h-16 flex flex-row gap-2 bg-background z-50",
-                  bottomAware ? "bottom-20" : "bottom-0",
-                )}
-              >
-                <ShareCourseButton
-                  link={`https://nthumods.com/courses/${course.raw_id}`}
-                  displayName={`${course.name_zh} ${course.teacher_zh.join(",")}`}
-                />
-                <div className="flex-1 flex flex-col">
-                  <Suspense fallback={null}>
-                    <SelectCourseButtonDynamic courseId={course.raw_id} />
-                  </Suspense>
-                </div>
-              </div>
-            </CourseDetailSection>
-          </CourseDetailSection>
-          <Separator />
-          {hasCourseOverallGradeSummary(
-            contributedGradeStatistics?.statistics,
-            contributedGradeStatisticsError,
-          ) && (
-            <CourseDetailSection id="overall-grade-summary">
-              <CourseOverallGradeSummary
-                statistics={contributedGradeStatistics?.statistics}
-                error={contributedGradeStatisticsError}
-                copy={{
-                  title: dict.course.details.overall_grade_summary,
-                  average: dict.course.details.average,
-                  enrollmentSummary:
-                    dict.course.details.overall_grade_summary_enrollment,
-                  trendUp: dict.course.details.overall_grade_summary_trend_up,
-                  trendDown:
-                    dict.course.details.overall_grade_summary_trend_down,
-                  trendFlat:
-                    dict.course.details.overall_grade_summary_trend_flat,
-                  gpaScale: dict.course.details.past_grade_statistics_gpa,
-                  percentScale:
-                    dict.course.details.past_grade_statistics_percent,
-                  source: dict.course.details.overall_grade_summary_source,
-                }}
-              />
-            </CourseDetailSection>
-          )}
-          <div
-            className={"flex min-w-0 flex-col-reverse gap-4 lg:flex-row w-full"}
-          >
-            <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
-              <CourseDetailSection id="syllabus-summary">
-                {!missingSyllabus && (
-                  <SyllabusSummary courseId={course.raw_id} />
-                )}
-              </CourseDetailSection>
-              <CourseDetailSection id="syllabus-brief">
-                {!missingSyllabus && (
-                  <div className="flex flex-col gap-2">
-                    <h3 className="font-bold" id="brief">
-                      {dict.course.details.brief}
-                    </h3>
-                    <p className="whitespace-pre-line text-sm">
-                      {syllabus.brief}
-                    </p>
-                  </div>
-                )}
-              </CourseDetailSection>
-              <CourseDetailSection id="syllabus-description">
-                {!missingSyllabus && (
-                  <div className="flex flex-col gap-2">
-                    <h3 className="font-bold" id="description">
-                      {dict.course.details.description}
-                    </h3>
-                    <p className="whitespace-pre-line text-sm">
-                      {renderSyllabusDescription(
-                        syllabus.content,
-                        course.course_syllabus!.has_file,
-                        course.raw_id,
+
+      <div ref={detailsRootRef} className="@container min-w-0">
+        <div className="grid min-w-0 pb-20 @4xl:grid-cols-[minmax(0,1fr)_340px] @4xl:grid-rows-[auto_auto_auto_1fr] @4xl:gap-x-10 @4xl:gap-y-3 @4xl:pb-6">
+          <div className="contents @4xl:col-start-1 @4xl:row-span-4 @4xl:row-start-1 @4xl:flex @4xl:min-w-0 @4xl:flex-col">
+            <CourseDetailSection id="header">
+              <div className="order-1 flex min-w-0 flex-col gap-1 pb-3 @4xl:order-none">
+                <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground">
+                  <span>
+                    {toPrettySemester(course.semester)} {details.semester}・
+                    {`${course.department} ${course.course}-${course.class}`}
+                  </span>
+                  {staleDays !== null && (
+                    <span
+                      title={course.updated_at ?? undefined}
+                      className={cn(
+                        pillClass,
+                        "gap-1 bg-destructive/10 text-destructive",
                       )}
-                    </p>
-                  </div>
-                )}
-              </CourseDetailSection>
-              <CourseDetailSection id="prerequisites">
-                {course?.prerequisites && (
-                  <div className="flex flex-col gap-2">
-                    <h3 className="font-bold" id="prerequesites">
-                      {dict.course.details.prerequesites}
-                    </h3>
-                    {hasStructuredPrerequisites && parsedPrerequisite ? (
-                      <>
-                        <PrerequisiteBlock
-                          parsed={parsedPrerequisite}
-                          course={course}
-                          rows={prerequisiteRows}
+                    >
+                      <AlertTriangle aria-hidden="true" className="size-3" />
+                      {details.stale_data.replace("{days}", String(staleDays))}
+                    </span>
+                  )}
+                </div>
+                <h1 className="flex min-w-0 flex-row flex-wrap gap-1 font-bold text-xl">
+                  <span className="min-w-0 whitespace-normal">
+                    {localizeData(course.name_zh)}
+                  </span>
+                  <span className="text-base font-medium">
+                    {course.teacher_zh?.map((displayName, index) => (
+                      <Fragment key={`${displayName}-${index}`}>
+                        {index > 0 ? "," : ""}
+                        <InstructorLink
                           lang={contentLanguage(lang)}
-                          dict={dict}
-                        />
-                        <details>
-                          <summary className="cursor-pointer text-sm text-muted-foreground">
-                            {dict.course.details.prerequisite_original}
-                          </summary>
-                          <div
-                            className="mt-2 whitespace-pre-line text-sm"
-                            dangerouslySetInnerHTML={{
-                              __html: sanitizeCourseHtml(course.prerequisites),
+                          name={course.teacher_zh?.[index] ?? ""}
+                        >
+                          {localizeData(displayName)}
+                        </InstructorLink>
+                      </Fragment>
+                    ))}
+                  </span>
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  <span className="min-w-0 whitespace-normal">
+                    {course.name_en}
+                  </span>
+                  {course.name_en &&
+                    Boolean(course.teacher_en?.length) &&
+                    " - "}
+                  <span>
+                    {course.teacher_en?.map((displayName, index) => (
+                      <Fragment key={`${displayName}-${index}`}>
+                        {index > 0 ? "," : ""}
+                        <InstructorLink
+                          lang={contentLanguage(lang)}
+                          name={
+                            bilingualNamesAreAligned
+                              ? (course.teacher_zh?.[index] ?? "")
+                              : ""
+                          }
+                        >
+                          {displayName}
+                        </InstructorLink>
+                      </Fragment>
+                    ))}
+                  </span>
+                </p>
+                {(moduleKey || course) && (
+                  <ShortNameContributeForm
+                    {...(moduleKey
+                      ? { moduleKey }
+                      : { courseCode: courseCodeFromRawId(course!.raw_id) })}
+                    language={contentLanguage(lang) === "en" ? "en" : "zh"}
+                  />
+                )}
+              </div>
+            </CourseDetailSection>
+
+            <div className="contents @4xl:block @4xl:divide-y @4xl:divide-border @4xl:border-t @4xl:border-border">
+              {hasEnrolmentNotes && (
+                <section
+                  id="before-enrol"
+                  className={cn(sectionClass, "order-3")}
+                >
+                  <h3 className="mb-2 font-bold">{details.before_enrol}</h3>
+                  <div className="divide-y divide-border">
+                    {Boolean(restrictions || audienceTags.length) && (
+                      <CourseDetailSection id="restrictions" className="block">
+                        <DetailRow label={details.restriction_label}>
+                          {restrictions && <p>{localizeData(restrictions)}</p>}
+                          {(priority ||
+                            openRestriction ||
+                            audienceTags.length > 0) && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              {priority && (
+                                <span
+                                  className={cn(
+                                    pillClass,
+                                    "bg-primary/10 text-primary",
+                                  )}
+                                >
+                                  {details.priority}
+                                </span>
+                              )}
+                              {openRestriction && (
+                                <span className={cn(pillClass, "bg-muted")}>
+                                  {openRestriction}
+                                </span>
+                              )}
+                              <CourseAudienceTagBadges tags={audienceTags} />
+                            </div>
+                          )}
+                        </DetailRow>
+                      </CourseDetailSection>
+                    )}
+                    {note && (
+                      <CourseDetailSection id="remarks" className="block">
+                        <DetailRow label={details.remarks}>
+                          <p className="font-medium">{localizeData(note)}</p>
+                        </DetailRow>
+                      </CourseDetailSection>
+                    )}
+                    {course.prerequisites && (
+                      <CourseDetailSection id="prerequisites" className="block">
+                        <DetailRow
+                          id="prerequesites"
+                          label={details.prerequesites}
+                          stacked
+                        >
+                          {hasStructuredPrerequisites && parsedPrerequisite ? (
+                            <>
+                              <PrerequisiteBlock
+                                parsed={parsedPrerequisite}
+                                course={course}
+                                rows={prerequisiteRows}
+                                lang={contentLanguage(lang)}
+                                dict={dict}
+                              />
+                              <details>
+                                <summary className="cursor-pointer text-sm text-muted-foreground">
+                                  {dict.course.details.prerequisite_original}
+                                </summary>
+                                <div
+                                  className="mt-2 whitespace-pre-line text-sm"
+                                  dangerouslySetInnerHTML={{
+                                    __html: sanitizeCourseHtml(
+                                      course.prerequisites,
+                                    ),
+                                  }}
+                                />
+                              </details>
+                            </>
+                          ) : (
+                            <div
+                              className="whitespace-pre-line text-sm"
+                              dangerouslySetInnerHTML={{
+                                __html: sanitizeCourseHtml(
+                                  course.prerequisites,
+                                ),
+                              }}
+                            />
+                          )}
+                        </DetailRow>
+                      </CourseDetailSection>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {!missingSyllabus && (
+                <section id="syllabus" className={cn(sectionClass, "order-5")}>
+                  <div className="mb-2 grid grid-cols-[1fr_auto] items-center gap-2">
+                    <h3 className="font-bold">{details.syllabus_title}</h3>
+                    <CourseDetailSection id="syllabus-summary">
+                      <SyllabusSummary courseId={course.raw_id} inHeading />
+                    </CourseDetailSection>
+                  </div>
+                  <div className="divide-y divide-border">
+                    {syllabus.brief && (
+                      <CourseDetailSection
+                        id="syllabus-brief"
+                        className="block"
+                      >
+                        <DetailRow id="brief" label={details.brief}>
+                          <p className="whitespace-pre-line">
+                            {syllabus.brief}
+                          </p>
+                        </DetailRow>
+                      </CourseDetailSection>
+                    )}
+                    {(syllabus.content.text || hasSyllabusFile) && (
+                      <CourseDetailSection
+                        id="syllabus-description"
+                        className="block"
+                      >
+                        <DetailRow
+                          id="description"
+                          label={details.syllabus_content}
+                        >
+                          {syllabus.content.text ? (
+                            <ClampedSyllabusDescription key={course.raw_id}>
+                              {renderSyllabusDescription(
+                                syllabus.content,
+                                hasSyllabusFile,
+                                course.raw_id,
+                              )}
+                            </ClampedSyllabusDescription>
+                          ) : (
+                            renderSyllabusDescription(
+                              syllabus.content,
+                              hasSyllabusFile,
+                              course.raw_id,
+                            )
+                          )}
+                        </DetailRow>
+                      </CourseDetailSection>
+                    )}
+                    {keywords.length > 0 && (
+                      <DetailRow label={details.keywords}>
+                        <div className="flex flex-wrap gap-1">
+                          {keywords.map((keyword, index) => (
+                            <span
+                              className={cn(tagClass, "bg-muted")}
+                              key={index}
+                            >
+                              {keyword}
+                            </span>
+                          ))}
+                        </div>
+                      </DetailRow>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {moduleKey && (
+                <section className={cn(sectionClass, "order-6")}>
+                  <CourseDetailSection id="native-reviews">
+                    <ReviewsSection
+                      averagesVariant="bars"
+                      lang={lang}
+                      moduleKey={moduleKey}
+                      prioritizeInstructors
+                      instructors={(course.teacher_zh ?? []).map(
+                        normaliseInstructorName,
+                      )}
+                      semesterOptions={
+                        [course, ...otherClasses]
+                          .filter((offering) =>
+                            (offering.teacher_zh ?? []).some((teacher) =>
+                              course.teacher_zh?.some(
+                                (courseTeacher) =>
+                                  normaliseInstructorName(courseTeacher) ===
+                                  normaliseInstructorName(teacher),
+                              ),
+                            ),
+                          )
+                          .map((offering) => offering.semester) ?? []
+                      }
+                      livePttReviews={reviews}
+                    />
+                  </CourseDetailSection>
+                </section>
+              )}
+
+              {hasGrades && (
+                <section
+                  id="grades"
+                  className={cn(sectionClass, "order-7 flex flex-col gap-4")}
+                >
+                  <h3 className="font-bold">{details.grades_title}</h3>
+                  {(course.course_scores || hasOverallGrades) && (
+                    <div className="flex flex-wrap gap-6">
+                      <CourseDetailSection id="current-scores">
+                        {course.course_scores && (
+                          <div className="flex flex-col">
+                            <h3
+                              className="text-xs text-muted-foreground"
+                              id="scores"
+                            >
+                              {details.this_class_scores}
+                            </h3>
+                            <p className="text-sm">
+                              <span className="font-bold">
+                                {dict.course.details.average}
+                                {
+                                  dict.course.details.score_types[
+                                    course.course_scores.type as
+                                      | "gpa"
+                                      | "percent"
+                                  ]
+                                }
+                                :
+                              </span>{" "}
+                              {course.course_scores.average}
+                            </p>
+                            <p className="text-sm">
+                              <span className="font-bold">
+                                {dict.course.details.standard_deviation}:
+                              </span>{" "}
+                              {course.course_scores.std_dev}
+                            </p>
+                          </div>
+                        )}
+                      </CourseDetailSection>
+                      {hasOverallGrades && (
+                        <CourseDetailSection id="overall-grade-summary">
+                          <CourseOverallGradeSummary
+                            compact
+                            statistics={contributedGradeStatistics?.statistics}
+                            error={contributedGradeStatisticsError}
+                            copy={{
+                              title: dict.course.details.overall_grade_summary,
+                              average: dict.course.details.average,
+                              enrollmentSummary:
+                                dict.course.details
+                                  .overall_grade_summary_enrollment,
+                              trendUp:
+                                dict.course.details
+                                  .overall_grade_summary_trend_up,
+                              trendDown:
+                                dict.course.details
+                                  .overall_grade_summary_trend_down,
+                              trendFlat:
+                                dict.course.details
+                                  .overall_grade_summary_trend_flat,
+                              gpaScale:
+                                dict.course.details.past_grade_statistics_gpa,
+                              percentScale:
+                                dict.course.details
+                                  .past_grade_statistics_percent,
+                              source:
+                                dict.course.details
+                                  .overall_grade_summary_source,
                             }}
                           />
-                        </details>
-                      </>
-                    ) : (
-                      <div
-                        className="whitespace-pre-line text-sm"
-                        dangerouslySetInnerHTML={{
-                          __html: sanitizeCourseHtml(course.prerequisites),
-                        }}
-                      />
-                    )}
-                  </div>
-                )}
-              </CourseDetailSection>
-              {moduleKey && (
-                <CourseDetailSection id="native-reviews">
-                  <ReviewsSection
-                    lang={lang}
-                    moduleKey={moduleKey}
-                    prioritizeInstructors
-                    instructors={(course.teacher_zh ?? []).map(
-                      normaliseInstructorName,
-                    )}
-                    semesterOptions={
-                      [course, ...otherClasses]
-                        .filter((offering) =>
-                          (offering.teacher_zh ?? []).some((teacher) =>
-                            course.teacher_zh?.some(
-                              (courseTeacher) =>
-                                normaliseInstructorName(courseTeacher) ===
-                                normaliseInstructorName(teacher),
-                            ),
-                          ),
-                        )
-                        .map((offering) => offering.semester) ?? []
-                    }
-                    livePttReviews={reviews}
-                  />
-                </CourseDetailSection>
+                        </CourseDetailSection>
+                      )}
+                    </div>
+                  )}
+                  <CourseDetailSection id="historical-grade-statistics">
+                    <CourseGradeStatistics
+                      compact
+                      lang={lang}
+                      statistics={contributedGradeStatistics?.statistics}
+                      error={contributedGradeStatisticsError}
+                      teacherByCourse={teacherByCourse}
+                      copy={{
+                        title: dict.course.details.past_grade_statistics,
+                        semester: dict.course.details.semester,
+                        instructor: dict.course.details.instructor,
+                        enrollment: dict.course.details.enrollment,
+                        average: dict.course.details.average,
+                        standardDeviation:
+                          dict.course.details.standard_deviation,
+                        gpaScale: dict.course.details.past_grade_statistics_gpa,
+                        percentScale:
+                          dict.course.details.past_grade_statistics_percent,
+                        contributed:
+                          dict.course.details.past_grade_statistics_contributed,
+                      }}
+                    />
+                  </CourseDetailSection>
+                </section>
               )}
-              <CourseDetailSection id="current-scores">
-                {course.course_scores && (
-                  <div className="flex flex-col gap-2">
-                    <h3 className="font-bold" id="scores">
-                      {dict.course.details.scores}
-                    </h3>
-                    {/* TODO: make scores prettier with a graph */}
-                    <p className="text-sm">
-                      <span className="font-bold">
-                        {dict.course.details.average}
-                        {
-                          dict.course.details.score_types[
-                            course.course_scores.type as "gpa" | "percent"
-                          ]
-                        }
-                        :
-                      </span>{" "}
-                      {course.course_scores.average}
-                    </p>
-                    <p className="text-sm">
-                      <span className="font-bold">
-                        {dict.course.details.standard_deviation}:
-                      </span>{" "}
-                      {course.course_scores.std_dev}
-                    </p>
-                  </div>
-                )}
-              </CourseDetailSection>
-              <CourseDetailSection id="historical-grade-statistics">
-                <CourseGradeStatistics
-                  lang={lang}
-                  statistics={contributedGradeStatistics?.statistics}
-                  error={contributedGradeStatisticsError}
-                  teacherByCourse={teacherByCourse}
-                  copy={{
-                    title: dict.course.details.past_grade_statistics,
-                    semester: dict.course.details.semester,
-                    instructor: dict.course.details.instructor,
-                    enrollment: dict.course.details.enrollment,
-                    average: dict.course.details.average,
-                    standardDeviation: dict.course.details.standard_deviation,
-                    gpaScale: dict.course.details.past_grade_statistics_gpa,
-                    percentScale:
-                      dict.course.details.past_grade_statistics_percent,
-                    contributed:
-                      dict.course.details.past_grade_statistics_contributed,
-                  }}
-                />
-              </CourseDetailSection>
-              <CourseDetailSection id="same-code-courses">
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-row">
-                    <h3 className="flex-1 font-bold" id="other">
-                      {dict.course.details.related_courses}
-                    </h3>
-                    <Button variant="ghost" asChild>
+
+              <section id="other" className={cn(sectionClass, "order-8")}>
+                <CourseDetailSection id="same-code-courses">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="font-bold">{details.related_courses}</h3>
+                    <Button size="sm" variant="ghost" asChild>
                       <CourseDialogLink
                         to={`/${lang}/courses?nthu_courses%5BrefinementList%5D%5Bdepartment%5D%5B0%5D=${course.department}&nthu_courses%5Bquery%5D=${course.name_zh} ${course.teacher_zh.join(" ")}`}
                       >
                         {dict.course.details.view_more}{" "}
-                        <ArrowRight className="ml-2 w-4 h-4" />
+                        <ChevronRight className="ml-1 size-4" />
                       </CourseDialogLink>
                     </Button>
                   </div>
-                  <Table className="table-fixed">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-[110px] px-2">
-                          {dict.course.details.semester_time_venue}
-                        </TableHead>
-                        <TableHead className="w-[80px] px-2">
-                          {dict.course.details.instructor}
-                        </TableHead>
-                        <TableHead className="w-28 px-2">
-                          {dict.course.details.historical_average}
-                        </TableHead>
-                        <TableHead className="w-14 p-0"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {otherClasses.map((m, index) => (
-                        <TableRow key={index}>
-                          <TableCell className="px-2">
-                            <div className="flex flex-col gap-1">
-                              <p>{toPrettySemester(m.semester)}</p>
-                              <div className="flex flex-col">
-                                {m.times.map((t, i) => (
-                                  <p
-                                    key={i}
-                                    className="text-xs text-muted-foreground"
-                                  >
-                                    {m.venues[i]} {t}
-                                  </p>
-                                ))}
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell className="px-2">
-                            {m.teacher_zh?.map((teacher, teacherIndex) => (
-                              <Fragment key={`${teacher}-${teacherIndex}`}>
-                                {teacherIndex > 0 ? "," : ""}
-                                <InstructorLink lang={lang} name={teacher}>
-                                  {teacher}
-                                </InstructorLink>
-                              </Fragment>
-                            ))}
-                          </TableCell>
-                          <TableCell>
-                            {m.course_scores && (
-                              <div className="flex flex-col gap-1 text-xs">
-                                <p>
-                                  {getScoreType(m.course_scores.type)}{" "}
-                                  {m.course_scores.average}
-                                </p>
-                                <p>
-                                  {dict.course.details.standard_deviation}{" "}
-                                  {m.course_scores.std_dev}
-                                </p>
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className="p-0">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={dict.a11y.view_course_details}
-                              onClick={() => openCourse(m.raw_id)}
-                            >
-                              <ArrowRight size={16} />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CourseDetailSection>
-              {courseChanges}
-            </div>
-            <div className="w-full lg:w-[284px] flex flex-col gap-4">
-              <CourseDetailSection id="toc">
-                <ScrollArea className="hidden lg:flex">
-                  <div className="space-y-2">
-                    <ul className="m-0 list-none">
-                      {!missingSyllabus && (
-                        <TOCNavItem
-                          href="#brief"
-                          label={dict.course.details.brief}
-                        />
-                      )}
-                      {!missingSyllabus && (
-                        <TOCNavItem
-                          href="#description"
-                          label={dict.course.details.description}
-                        />
-                      )}
-                      {course?.prerequisites && (
-                        <TOCNavItem
-                          href="#prerequesites"
-                          label={dict.course.details.prerequesites}
-                        />
-                      )}
-                      {course.course_scores && (
-                        <TOCNavItem
-                          href="#scores"
-                          label={dict.course.details.scores}
-                        />
-                      )}
-                      {contributedGradeStatistics?.statistics.length ? (
-                        <TOCNavItem
-                          href="#past-grade-statistics"
-                          label={dict.course.details.past_grade_statistics}
-                        />
-                      ) : null}
-                      <TOCNavItem
-                        href="#other"
-                        label={dict.course.details.related_courses}
-                      />
-                      {hasCourseChanges && (
-                        <TOCNavItem
-                          href="#changes"
-                          label={dict.course.details.changes.title}
-                        />
-                      )}
-                    </ul>
-                  </div>
-                </ScrollArea>
-              </CourseDetailSection>
-              {relatedError ? (
-                <ErrorState
-                  title={dict.common.load_error}
-                  action={
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void refetchRelated()}
-                    >
-                      {dict.common.try_again}
-                    </Button>
-                  }
-                />
-              ) : (
-                <>
-                  <CourseDetailSection id="offering-history">
-                    {moduleVariant && (
-                      <div className="flex flex-col gap-1">
-                        <h3 className="font-bold text-base">
-                          {dict.course.module.offering_history}
-                        </h3>
-                        <ModuleTermAvailability
-                          semesters={moduleVariant.semesters}
+                  {relatedError ? (
+                    <ErrorState
+                      title={dict.common.load_error}
+                      action={
+                        <Button
+                          variant="outline"
                           size="sm"
-                        />
-                        <CourseOverrideChance
-                          moduleKey={moduleKey}
-                          titleKeys={moduleVariant.titleKeys}
-                          semester={course.semester}
-                          noExtraSelection={Boolean(course.no_extra_selection)}
-                        />
-                        <CourseDialogLink
-                          to={`/${lang}/courses/module/${encodeURIComponent(moduleKey)}?title=${encodeURIComponent(course.name_zh)}`}
-                          className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+                          onClick={() => void refetchRelated()}
                         >
-                          {dict.course.module.view_all_semesters}
-                        </CourseDialogLink>
-                      </div>
-                    )}
-                  </CourseDetailSection>
-                  <CourseDetailSection id="enrollment-history">
-                    <EnrollmentHistoryChart
-                      rawId={course.raw_id}
-                      updatedAt={course.updated_at}
+                          {dict.common.try_again}
+                        </Button>
+                      }
                     />
-                  </CourseDetailSection>
-                  <CourseDetailSection id="remarks">
-                    {(course.note ?? "").trim().length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <h3 className="font-bold text-base">
-                          {dict.course.details.remarks}
-                        </h3>
-                        <p className="text-sm">{course.note}</p>
-                      </div>
-                    )}
-                  </CourseDetailSection>
-                  <CourseDetailSection id="restrictions">
-                    {(course.restrictions ?? "").trim().length > 0 && (
-                      <div className="flex flex-col gap-1">
-                        <h3 className="font-bold text-base">
-                          {dict.course.details.restrictions}
-                        </h3>
-                        <p className="text-sm">{course.restrictions}</p>
-                      </div>
-                    )}
-                  </CourseDetailSection>
-                  {audienceTags.length > 0 && (
-                    <CourseAudienceTags tags={audienceTags} />
-                  )}
-                  <CourseMembershipSection
-                    id="compulsory-membership"
-                    title={dict.course.details.compulsory}
-                    values={course.compulsory_for ?? []}
-                    filterKey="compulsory_for"
-                    lang={lang}
-                    formatValue={(value) =>
-                      getFormattedClassCode(value, course.semester, lang)
-                    }
-                  />
-                  <CourseMembershipSection
-                    id="elective-membership"
-                    title={dict.course.details.elective}
-                    values={course.elective_for ?? []}
-                    filterKey="elective_for"
-                    lang={lang}
-                    formatValue={(value) =>
-                      getFormattedClassCode(value, course.semester, lang)
-                    }
-                  />
-                  <CourseMembershipSection
-                    id="first-specialization-membership"
-                    title={dict.course.details.first_specialization}
-                    values={course.first_specialization ?? []}
-                    filterKey="first_specialization"
-                    lang={lang}
-                  />
-                  <CourseMembershipSection
-                    id="second-specialization-membership"
-                    title={dict.course.details.second_specialization}
-                    values={course.second_specialization ?? []}
-                    filterKey="second_specialization"
-                    lang={lang}
-                  />
-                  <CourseMembershipSection
-                    id="cross-discipline-membership"
-                    title={dict.course.details.cross_discipline}
-                    values={course.cross_discipline ?? []}
-                    filterKey="cross_discipline"
-                    lang={lang}
-                  />
-
-                  <CourseDetailSection id="updated-at">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex flex-row gap-2 flex-wrap">
-                        <p className="text-xs text-muted-foreground">
-                          {dict.course.details.details_updated}{" "}
-                          {format(
-                            new Date(course.updated_at),
-                            "yyyy-MM-dd HH:mm",
-                          )}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {dict.course.details.syllabus_updated}{" "}
-                          {format(
-                            new Date(course.course_syllabus?.updated_at ?? 0),
-                            "yyyy-MM-dd HH:mm",
-                          )}
-                        </p>
-                      </div>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {relatedBySemester.map(([semester, offerings]) =>
+                        offerings.map((offering, index) => {
+                          const clash = getClashingCourse(offering);
+                          const full =
+                            offering.capacity != null &&
+                            offering.capacity > 0 &&
+                            offering.enrolled >= offering.capacity;
+                          return (
+                            <div
+                              key={offering.raw_id}
+                              className="relative grid grid-cols-[3rem_minmax(0,1fr)_auto_auto] items-start py-2 text-sm hover:bg-muted @4xl:grid-cols-[3rem_7rem_minmax(0,1fr)_12rem_5rem_1.5rem]"
+                            >
+                              <div className="col-start-1 row-start-1 pr-2 font-medium">
+                                {index === 0 && toPrettySemester(semester)}
+                              </div>
+                              <div className="col-start-2 row-start-1 break-words pr-2">
+                                {offering.teacher_zh?.map(
+                                  (teacher, teacherIndex) => (
+                                    <Fragment
+                                      key={`${teacher}-${teacherIndex}`}
+                                    >
+                                      {teacherIndex > 0 ? ", " : ""}
+                                      <span className="pointer-events-none relative z-10 [&_a]:pointer-events-auto">
+                                        <InstructorLink
+                                          lang={lang}
+                                          name={teacher}
+                                        >
+                                          {localizeData(teacher)}
+                                        </InstructorLink>
+                                      </span>
+                                    </Fragment>
+                                  ),
+                                )}
+                              </div>
+                              <div
+                                className={cn(
+                                  "col-span-3 col-start-2 row-start-2 break-words pr-2 @4xl:col-span-1 @4xl:col-start-3 @4xl:row-start-1",
+                                  clash
+                                    ? "text-destructive"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {getTimeVenuePairs(offering).map(
+                                  ({ time, venue }, pairIndex) => (
+                                    <div key={pairIndex}>
+                                      {[venue && localizeData(venue), time]
+                                        .filter(Boolean)
+                                        .join(" ")}
+                                    </div>
+                                  ),
+                                )}
+                              </div>
+                              <div className="col-span-3 col-start-2 row-start-3 flex flex-wrap gap-1 pr-2 @4xl:col-span-1 @4xl:col-start-4 @4xl:row-start-1">
+                                {offering.course_scores && (
+                                  <>
+                                    <span>
+                                      {offering.course_scores.type === "percent"
+                                        ? details.percent_score
+                                        : "GPA"}{" "}
+                                      <b>{offering.course_scores.average}</b>
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                      {details.standard_deviation}{" "}
+                                      {offering.course_scores.std_dev}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                              <div
+                                className={cn(
+                                  "col-start-3 row-start-1 pr-2 text-right @4xl:col-start-5",
+                                  full && "text-destructive",
+                                )}
+                              >
+                                {offering.capacity != null &&
+                                offering.capacity > 0
+                                  ? `${offering.enrolled}/${offering.capacity}`
+                                  : `${offering.enrolled} ${tags.enrolled_suffix}`}
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={`${dict.a11y.view_course_details} ${offering.raw_id}`}
+                                onClick={() => openCourse(offering.raw_id)}
+                                className="col-start-4 row-start-1 after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary @4xl:col-start-6"
+                              >
+                                <ChevronRight
+                                  aria-hidden="true"
+                                  className="size-4"
+                                />
+                              </button>
+                            </div>
+                          );
+                        }),
+                      )}
                     </div>
-                  </CourseDetailSection>
-                </>
+                  )}
+                </CourseDetailSection>
+              </section>
+              {courseChanges && (
+                <div className={cn(sectionClass, "order-9")}>
+                  {courseChanges}
+                </div>
               )}
             </div>
           </div>
+
+          <aside className="order-2 flex min-w-0 flex-col gap-3 pb-3 @4xl:col-start-2 @4xl:row-start-1 @4xl:w-[340px] @4xl:shrink-0 @4xl:pb-0">
+            <CourseDetailSection id="actions">
+              <div
+                className={cn(
+                  "fixed left-0 z-50 flex h-16 w-full gap-2 bg-background px-4 pt-2 @4xl:static @4xl:h-auto @4xl:p-0",
+                  bottomAware ? "bottom-20" : "bottom-0",
+                )}
+              >
+                <Suspense fallback={null}>
+                  <SelectCourseButtonDynamic
+                    fullWidth
+                    courseId={course.raw_id}
+                    betweenActions={
+                      <ShareCourseButton
+                        iconOnly
+                        link={`https://nthumods.com/courses/${course.raw_id}`}
+                        displayName={`${course.name_zh} ${course.teacher_zh.join(",")}`}
+                      />
+                    }
+                  />
+                </Suspense>
+              </div>
+            </CourseDetailSection>
+
+            {course.semester === timetableSemester &&
+              !isCourseSelected(course.raw_id) && (
+                <details className="group">
+                  <summary
+                    className={cn(
+                      "flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden",
+                      conflict
+                        ? "bg-destructive/10 text-destructive"
+                        : "bg-primary/10 text-primary",
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      {conflict ? (
+                        <span
+                          className="size-2 shrink-0 rounded-full bg-destructive"
+                          style={{ backgroundColor: colorMap[conflict.raw_id] }}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Check aria-hidden="true" className="size-4 shrink-0" />
+                      )}
+                      {conflict
+                        ? details.timetable_clash.replace(
+                            "{name}",
+                            localizeData(conflict.name_zh),
+                          )
+                        : details.timetable_fit}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1">
+                      {details.show_timetable}
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 group-open:rotate-180"
+                      />
+                    </span>
+                  </summary>
+                  <MiniTimetable semester={course.semester} />
+                </details>
+              )}
+
+            <div className="divide-y divide-border">
+              <DetailRow wideLabel label={details.time_venue}>
+                <div className="flex flex-col gap-1">
+                  {getTimeVenuePairs(course).map(({ time, venue }, index) => (
+                    <div key={index} className="flex flex-wrap gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 font-medium",
+                          !time
+                            ? "text-muted-foreground"
+                            : getClashingCourse({ ...course, times: [time] }) &&
+                                "text-destructive",
+                        )}
+                      >
+                        <Clock
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                        {time || details.no_time}
+                      </span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5",
+                          !venue && "text-muted-foreground",
+                        )}
+                      >
+                        <MapPin
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                        {venue ? localizeData(venue) : details.no_venue}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </DetailRow>
+              <DetailRow wideLabel label={dict.course.credits}>
+                {course.credits}
+              </DetailRow>
+              <DetailRow wideLabel label={details.seats}>
+                {remaining !== null && (
+                  <>
+                    <span
+                      className={cn(
+                        "font-medium",
+                        remaining <= 5 && "text-destructive",
+                      )}
+                    >
+                      {remaining <= 0
+                        ? details.seats_full
+                        : details.seats_remaining.replace(
+                            "{count}",
+                            String(remaining),
+                          )}
+                    </span>
+                    {"・"}
+                  </>
+                )}
+                {details.seats_enrolled.replace(
+                  "{count}",
+                  remaining === null
+                    ? String(course.enrolled)
+                    : `${course.enrolled}/${course.capacity}`,
+                )}
+                {course.reserve != null && course.reserve > 0 && (
+                  <span className="ml-2 text-muted-foreground">
+                    {tags.reserve_prefix} {course.reserve}
+                  </span>
+                )}
+              </DetailRow>
+              <CourseDetailSection
+                id="enrollment-history"
+                className="empty:hidden"
+              >
+                <EnrollmentHistoryChart
+                  rawId={course.raw_id}
+                  updatedAt={course.updated_at}
+                  compact
+                />
+              </CourseDetailSection>
+              {moduleVariant && (
+                <CourseOverrideChance
+                  moduleKey={moduleKey}
+                  titleKeys={moduleVariant.titleKeys}
+                  semester={course.semester}
+                  noExtraSelection={noExtraSelection}
+                  asFact
+                />
+              )}
+              <DetailRow wideLabel label={details.teaching_language}>
+                <span
+                  className={cn(
+                    tagClass,
+                    english ? "bg-primary/10 text-primary" : "bg-muted",
+                  )}
+                >
+                  {english ? tags.english : tags.chinese}
+                </span>
+              </DetailRow>
+              {generalEducation.length > 0 && (
+                <DetailRow wideLabel label={details.general_education}>
+                  <Badge variant="outline" className="font-normal">
+                    {generalEducation.join("・")}
+                  </Badge>
+                </DetailRow>
+              )}
+              {courseTags.length > 0 && (
+                <DetailRow wideLabel label={details.tags_label}>
+                  <div className="flex flex-wrap gap-1">
+                    {courseTags.map(({ text, alert }, index) => (
+                      <span
+                        key={index}
+                        className={cn(
+                          tagClass,
+                          alert
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-muted",
+                        )}
+                      >
+                        {text}
+                      </span>
+                    ))}
+                  </div>
+                </DetailRow>
+              )}
+              <CourseDetailSection
+                id="offering-history"
+                className="empty:hidden"
+              >
+                {moduleVariant && (
+                  <DetailRow
+                    wideLabel
+                    label={dict.course.module.offering_history}
+                  >
+                    <div className="flex flex-col gap-1">
+                      <ModuleTermAvailability
+                        semesters={moduleVariant.semesters}
+                        size="sm"
+                      />
+                      <CourseDialogLink
+                        to={`/${lang}/courses/module/${encodeURIComponent(moduleKey)}?title=${encodeURIComponent(course.name_zh)}`}
+                        className="w-fit text-xs text-muted-foreground underline-offset-4 hover:underline"
+                      >
+                        {dict.course.module.view_all_semesters}
+                      </CourseDialogLink>
+                    </div>
+                  </DetailRow>
+                )}
+              </CourseDetailSection>
+            </div>
+          </aside>
+
+          {hasMembership && (
+            <section className="order-4 border-t border-border py-4 @4xl:col-start-2 @4xl:row-start-2 @4xl:py-0">
+              <h3 className="mb-2 font-bold @4xl:hidden">
+                {details.counts_toward}
+              </h3>
+              <div className="divide-y divide-border">
+                <CourseMembershipSection
+                  id="compulsory-membership"
+                  title={dict.course.details.compulsory}
+                  values={course.compulsory_for ?? []}
+                  filterKey="compulsory_for"
+                  lang={lang}
+                  formatValue={(value) =>
+                    getFormattedClassCode(value, course.semester, lang)
+                  }
+                />
+                <CourseMembershipSection
+                  id="elective-membership"
+                  title={dict.course.details.elective}
+                  values={course.elective_for ?? []}
+                  filterKey="elective_for"
+                  lang={lang}
+                  formatValue={(value) =>
+                    getFormattedClassCode(value, course.semester, lang)
+                  }
+                />
+                <CourseMembershipSection
+                  id="first-specialization-membership"
+                  title={dict.course.details.first_specialization}
+                  values={course.first_specialization ?? []}
+                  filterKey="first_specialization"
+                  lang={lang}
+                />
+                <CourseMembershipSection
+                  id="second-specialization-membership"
+                  title={dict.course.details.second_specialization}
+                  values={course.second_specialization ?? []}
+                  filterKey="second_specialization"
+                  lang={lang}
+                />
+                <CourseMembershipSection
+                  id="cross-discipline-membership"
+                  title={dict.course.details.cross_discipline}
+                  values={course.cross_discipline ?? []}
+                  filterKey="cross_discipline"
+                  lang={lang}
+                />
+              </div>
+            </section>
+          )}
+
+          <CourseDetailSection id="updated-at">
+            <div className="order-10 flex flex-col gap-1 pt-3 text-xs text-muted-foreground @4xl:col-start-2 @4xl:row-start-3 @4xl:pt-0">
+              <p>
+                {details.details_updated} {formatUpdatedAt(course.updated_at)}
+              </p>
+              <p>
+                {details.syllabus_updated}{" "}
+                {formatUpdatedAt(course.course_syllabus?.updated_at)}
+              </p>
+            </div>
+          </CourseDetailSection>
+
+          <CourseDetailSection id="toc">
+            <nav
+              className="hidden border-t border-border text-sm @4xl:col-start-2 @4xl:row-start-4 @4xl:block"
+              onClick={
+                modal
+                  ? (event) => {
+                      if (!(event.target instanceof Element)) return;
+                      const href = event.target
+                        .closest("a")
+                        ?.getAttribute("href");
+                      if (!href?.startsWith("#")) return;
+                      const target =
+                        detailsRootRef.current?.querySelector(href);
+                      if (!target) return;
+                      event.preventDefault();
+                      target.scrollIntoView({ block: "start" });
+                    }
+                  : undefined
+              }
+            >
+              <ul className="sticky top-4 list-none">
+                {hasEnrolmentNotes && (
+                  <TOCNavItem
+                    href="#before-enrol"
+                    label={details.before_enrol}
+                  />
+                )}
+                {course.prerequisites && (
+                  <TOCNavItem
+                    href="#prerequesites"
+                    label={details.prerequesites}
+                  />
+                )}
+                {!missingSyllabus && (
+                  <TOCNavItem href="#syllabus" label={details.syllabus_title} />
+                )}
+                {moduleKey && (
+                  <TOCNavItem
+                    href="#native-reviews"
+                    label={details.native_reviews.title}
+                  />
+                )}
+                {hasGrades && (
+                  <TOCNavItem href="#grades" label={details.grades_title} />
+                )}
+                <TOCNavItem href="#other" label={details.related_courses} />
+                {hasCourseChanges && (
+                  <TOCNavItem href="#changes" label={details.changes.title} />
+                )}
+              </ul>
+            </nav>
+          </CourseDetailSection>
         </div>
       </div>
     </Fade>

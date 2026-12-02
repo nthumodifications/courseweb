@@ -2,27 +2,27 @@ import type { ReactNode } from "react";
 
 export const COURSE_DETAIL_SECTION_REGISTRY = [
   { id: "header" },
-  { id: "actions" },
-  { id: "overall-grade-summary" },
+  { id: "restrictions" },
+  { id: "remarks" },
+  { id: "prerequisites" },
   { id: "syllabus-summary" },
   { id: "syllabus-brief" },
   { id: "syllabus-description" },
-  { id: "prerequisites" },
   { id: "native-reviews" },
   { id: "current-scores" },
+  { id: "overall-grade-summary" },
   { id: "historical-grade-statistics" },
   { id: "same-code-courses" },
-  { id: "toc" },
-  { id: "offering-history" },
+  { id: "actions" },
   { id: "enrollment-history" },
-  { id: "remarks" },
-  { id: "restrictions" },
+  { id: "offering-history" },
   { id: "compulsory-membership" },
   { id: "elective-membership" },
   { id: "first-specialization-membership" },
   { id: "second-specialization-membership" },
   { id: "cross-discipline-membership" },
   { id: "updated-at" },
+  { id: "toc" },
 ] as const;
 
 export type CourseDetailSectionId =
@@ -49,11 +49,13 @@ export const isRegisteredCourseDetailSection = (
 export const CourseDetailSection = ({
   id,
   children,
+  className = "contents",
 }: {
   id: CourseDetailSectionId;
   children: ReactNode;
+  className?: string;
 }) => (
-  <div data-course-detail-section={id} className="contents">
+  <div data-course-detail-section={id} className={className}>
     {children}
   </div>
 );
