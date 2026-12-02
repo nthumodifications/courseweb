@@ -542,4 +542,26 @@ describe("module search filters and sorting", () => {
     });
     expect(moduleSearchStateMapping.routeToState(routeState)).toEqual(uiState);
   });
+
+  test("demotes ghost departments (XA, XZ) below regular modules unless explicitly queried", () => {
+    const ghostAndRegular = aggregateModuleSearchRows([
+      searchRow("11510XA  101000", "11510", "XA", "1010", "微積分"),
+      searchRow("11510XZ  101000", "11510", "XZ", "1010", "微積分"),
+      searchRow("11420MATH101000", "11420", "MATH", "1010", "微積分"),
+    ]);
+
+    expect(
+      rankModuleSearchResults(ghostAndRegular, "微積分").map(
+        (item) => item.department,
+      ),
+    ).toEqual(["MATH", "XA", "XZ"]);
+    expect(
+      filterAndSortModuleSearchResults(ghostAndRegular, "", {}, "recent").map(
+        (item) => item.department,
+      ),
+    ).toEqual(["MATH", "XA", "XZ"]);
+    expect(
+      rankModuleSearchResults(ghostAndRegular, "XA 1010")[0]?.department,
+    ).toBe("XA");
+  });
 });

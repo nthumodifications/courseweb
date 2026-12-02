@@ -4,6 +4,8 @@
  * build packages/shared/dist.
  */
 
+import { cleanCourseText, cleanCourseTextArray } from "./utils/course-text";
+
 export type ModuleLanguage = "english" | "chinese" | "bilingual" | "other";
 
 export interface ModuleSearchRow {
@@ -118,6 +120,8 @@ const normalizeHistoryRow = (row: ModuleHistoryRow): ModuleHistoryRow => ({
   semester: String(row.semester),
   department: normalizePart(row.department),
   course: normalizePart(row.course),
+  name_zh: cleanCourseText(row.name_zh),
+  name_en: cleanCourseText(row.name_en),
 });
 
 const distinctHistoryTitles = (rows: ModuleHistoryRow[]) => {
@@ -298,6 +302,10 @@ const normalizeSearchRow = (row: ModuleSearchRow): ModuleSearchRow => ({
   semester: String(row.semester),
   department: normalizePart(row.department),
   course: normalizePart(row.course),
+  name_zh: cleanCourseText(row.name_zh),
+  name_en: cleanCourseText(row.name_en),
+  teacher_zh: cleanCourseTextArray(row.teacher_zh),
+  teacher_en: cleanCourseTextArray(row.teacher_en),
   capacity: row.capacity ?? null,
   enrolled: row.enrolled ?? null,
 });

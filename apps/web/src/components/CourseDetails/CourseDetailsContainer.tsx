@@ -71,6 +71,7 @@ import {
 } from "./courseDetailSections";
 import ReviewsSection from "@/components/Reviews/ReviewsSection";
 import { normaliseInstructorName } from "@/lib/instructors";
+import { decodeCourseText } from "@/lib/course-text";
 import { parseCourseAudienceTags } from "@courseweb/shared";
 import CourseAudienceTags from "./CourseAudienceTags";
 import ShortNameContributeForm from "./ShortNameContributeForm";
@@ -588,7 +589,7 @@ const CourseDetailContainer = ({
                   <div className="font-bold text-xl text-nthu-600">{`${course.department} ${course.course}-${course.class}`}</div>
                   <h1 className="flex min-w-0 flex-row flex-wrap gap-1 font-bold text-xl">
                     <span className="min-w-0 whitespace-normal">
-                      {localizeData(course.name_zh)}
+                      {localizeData(decodeCourseText(course.name_zh))}
                     </span>
                     <span>
                       {course.teacher_zh?.map((displayName, index) => (
@@ -598,7 +599,7 @@ const CourseDetailContainer = ({
                             lang={contentLanguage(lang)}
                             name={course.teacher_zh?.[index] ?? ""}
                           >
-                            {localizeData(displayName)}
+                            {localizeData(decodeCourseText(displayName))}
                           </InstructorLink>
                         </Fragment>
                       ))}
@@ -606,7 +607,7 @@ const CourseDetailContainer = ({
                   </h1>
                   <h2 className="flex min-w-0 flex-row flex-wrap gap-1 font-medium">
                     <span className="min-w-0 whitespace-normal">
-                      {course.name_en}
+                      {decodeCourseText(course.name_en)}
                     </span>
                     <span>
                       {course.teacher_en?.map((displayName, index) => (
@@ -620,7 +621,7 @@ const CourseDetailContainer = ({
                                 : ""
                             }
                           >
-                            {displayName}
+                            {decodeCourseText(displayName)}
                           </InstructorLink>
                         </Fragment>
                       ))}
@@ -640,7 +641,7 @@ const CourseDetailContainer = ({
                   {course.venues ? (
                     course.venues.map((vn, i) => (
                       <p key={vn} className="text-muted-foreground text-sm">
-                        {localizeData(vn)}{" "}
+                        {localizeData(decodeCourseText(vn))}{" "}
                         <span className="text-foreground">
                           {course.times![i]}
                         </span>
@@ -1048,7 +1049,9 @@ const CourseDetailContainer = ({
                         <h3 className="font-bold text-base">
                           {dict.course.details.remarks}
                         </h3>
-                        <p className="text-sm">{course.note}</p>
+                        <p className="text-sm">
+                          {localizeData(decodeCourseText(course.note ?? ""))}
+                        </p>
                       </div>
                     )}
                   </CourseDetailSection>
@@ -1058,7 +1061,11 @@ const CourseDetailContainer = ({
                         <h3 className="font-bold text-base">
                           {dict.course.details.restrictions}
                         </h3>
-                        <p className="text-sm">{course.restrictions}</p>
+                        <p className="text-sm">
+                          {localizeData(
+                            decodeCourseText(course.restrictions ?? ""),
+                          )}
+                        </p>
                       </div>
                     )}
                   </CourseDetailSection>

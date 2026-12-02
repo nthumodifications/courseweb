@@ -4,7 +4,7 @@ import {
   HTMLTableElement,
   parseHTML,
 } from "linkedom/worker";
-import { fullWidthToHalfWidth } from "../utils/characters";
+import { parseArchivedCourseRow } from "@courseweb/shared/course-text";
 import { supabaseWithEnv } from "../config/supabase_server";
 import { fetchUpstream, UpstreamHttpError } from "../utils/upstream";
 
@@ -305,184 +305,13 @@ export const scrapeArchivedCourses = async (env: Env, semester: string) => {
             continue;
           }
 
-          const course_name = cells[1].innerHTML
-            .split("<br>")
-            .map((text) => text.trim());
-          const course_name_zh = course_name[0];
-          const course_name_en = course_name[1];
-          const course_ge_type = course_name[2];
-
-          const credit = cells[2].textContent?.trim() ?? "0";
-
-          const time: string[] = [];
-          if (cells[3].textContent?.trim()) {
-            time.push(cells[3].textContent?.trim());
-          }
-
-          const venues: string[] = [];
-          if (cells[4].textContent?.split("／")[0].trim()) {
-            venues.push(cells[4].textContent?.split("／")[0].trim());
-          }
-
-          const teacher_en: string[] = [];
-          const teacher_zh: string[] = [];
-          const teacher_names = cells[5].innerHTML.split("<br>").map((text) =>
-            text
-              .replace(/<[^>]*>/g, "")
-              .replace(/&nbsp;/gi, " ")
-              .trim(),
-          );
-
-          teacher_names.forEach((name, index) => {
-            if (index % 2 === 0) {
-              teacher_zh.push(name);
-            } else {
-              teacher_en.push(name);
-            }
-          });
-
-          let reserve = 0;
-          const size_limit = cells[6].textContent?.trim() ?? "";
-          if (size_limit.includes("新生保留")) {
-            reserve = Number.parseInt(
-              size_limit.split("新生保留")[1].replace("人", ""),
-            );
-          }
-
-          const note = cells[7].textContent?.trim() ?? "";
-          const normalizedNote = fullWidthToHalfWidth(note);
-
-          let course_restriction = "";
-          const cross_discipline: string[] = [];
-          const first_specialty: string[] = [];
-          const second_specialty: string[] = [];
-          let remark = "";
-
-          const note_html = cells[7].innerHTML.split("<br>");
-
-          note_html.forEach((text) => {
-            if (text.includes('<font color="black">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .trim();
-
-              course_restriction = cleanedText;
-            } else if (text.includes('<font color="blue">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .trim();
-
-              cleanedText.split("/").forEach((text) => {
-                cross_discipline.push(text.replace("(跨領域)", ""));
-              });
-            } else if (text.includes('<font color="#5F04B4">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .trim();
-
-              cleanedText.split("/").forEach((text) => {
-                if (text.includes("(第一專長)")) {
-                  first_specialty.push(text.replace("(第一專長)", ""));
-                } else if (text.includes("(第二專長)")) {
-                  second_specialty.push(text.replace("(第二專長)", ""));
-                }
-              });
-            } else if (text.includes('<font color="#0404B4">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .trim();
-              // replace empty string case to be ' ' so that it will be exactly
-              // the same as sync-courses function
-              if (cleanedText !== "") remark = cleanedText;
-              else remark = " ";
-            }
-          });
-
-          const tags = [];
-          let weeks = 0;
-          if (normalizedNote.includes("16")) {
-            weeks = 16;
-          } else if (normalizedNote.includes("18")) {
-            weeks = 18;
-          }
-          if (weeks !== 0) tags.push(weeks + "週");
-
-          const hasXClass = normalizedNote.includes("X-Class");
-          if (hasXClass) tags.push("X-Class");
-          const no_extra_selection = normalizedNote.includes(
-            "《不接受加簽 No extra selection》",
-          );
-          if (no_extra_selection) tags.push("不可加簽");
-
-          const enrollment = cells[8].textContent?.trim() ?? "";
-
-          // replace empty string case to be ' ' so that it will be exactly
-          // the same as sync-courses function
-          let object = cells[9].textContent?.trim();
-          if (object === "") {
-            object = " ";
-          }
-
-          const comp: string[] = [];
-          const elect: string[] = [];
-
-          const required_optional_note_cell = (
-            rows[rowIndex + 1].querySelectorAll("td")[0] as HTMLTableCellElement
-          ).textContent
-            ?.trim()
-            .replace("/", "");
-          const required_optional_note = required_optional_note_cell
-            ?.split(",")
-            .filter((text) => text.trim() !== "");
-
-          required_optional_note?.forEach((note) => {
-            if (note.includes("必修")) {
-              comp.push(note.replace("必修", "").trim());
-            } else {
-              elect.push(note.replace("選修", "").trim());
-            }
-          });
-
-          const prerequisites = cells[10].textContent?.trim() ?? "";
-
-          const normalizedCourse = {
-            capacity: Number.parseInt(size_limit),
-            course: course_id.slice(9, 13),
-            department: course_id.slice(5, 9).trim(),
-            semester: course_id.slice(0, 5),
-            class: Number.parseInt(course_id.slice(13, 15)).toString(),
-            name_en: course_name_en,
-            name_zh: course_name_zh,
-            teacher_en: teacher_en,
-            teacher_zh: teacher_zh,
-            credits: Number.parseInt(credit),
-            reserve: reserve,
-            ge_type: course_ge_type,
-            ge_target: object,
-            language: note.includes("/Offered in English") ? "英" : "中",
-            compulsory_for: comp,
-            elective_for: elect,
-            venues: venues,
-            times: time,
-            first_specialization: first_specialty,
-            second_specialization: second_specialty,
-            cross_discipline: cross_discipline,
-            tags: tags,
-            no_extra_selection: note.includes(
-              "《不接受加簽 No extra selection》",
-            ),
-            note: remark,
-            closed_mark: "",
-            prerequisites: prerequisites,
-            restrictions: course_restriction,
-            raw_id: course_id,
-            enrolled: Number.parseInt(enrollment) ?? 0,
-            updated_at: new Date().toISOString(),
-          } satisfies Course;
+          const normalizedCourse = parseArchivedCourseRow(
+            course_id,
+            cells,
+            rows[rowIndex + 1].querySelectorAll(
+              "td",
+            )[0] as HTMLTableCellElement,
+          ) satisfies Course;
           departmentCourses.push(normalizedCourse);
         }
 

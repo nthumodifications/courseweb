@@ -2,6 +2,7 @@ import { GripVertical } from "lucide-react";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import useDictionary from "@/dictionaries/useDictionary";
 import { useMemo } from "react";
+import { useCourseHoverPreview } from "@/hooks/useCourseHoverPreview";
 import { Button, EmptyState, ErrorState } from "@courseweb/ui";
 import CourseListItem from "@/components/Courses/CourseListItem";
 import CourseListItemSkeleton from "@/components/Courses/CourseListItemSkeleton";
@@ -40,12 +41,20 @@ import type { MinimalCourse } from "@/types/courses";
 
 const FavouriteCourseActionsContainer = ({
   courseId,
+  course,
 }: {
   courseId: string;
+  course: CourseDefinition | null;
 }) => {
-  const { addCourse, deleteCourse, isCourseSelected, setFavourites } =
-    useUserTimetable();
+  const {
+    addCourse,
+    deleteCourse,
+    isCourseSelected,
+    setFavourites,
+    setHoverCourse,
+  } = useUserTimetable();
   const dict = useDictionary();
+  const handleAddHoverChange = useCourseHoverPreview(course, setHoverCourse);
 
   const unfavourite = () => {
     setFavourites((previous) => removeFavourite(previous, courseId));
@@ -63,6 +72,7 @@ const FavouriteCourseActionsContainer = ({
       onAdd={addCourse}
       onRemove={deleteCourse}
       onUnfavorite={unfavourite}
+      onAddHoverChange={handleAddHoverChange}
     />
   );
 };
@@ -131,7 +141,12 @@ const FavouriteCourseListItem = ({
             {...listeners}
           />
         }
-        actions={<FavouriteCourseActionsContainer courseId={courseId} />}
+        actions={
+          <FavouriteCourseActionsContainer
+            courseId={courseId}
+            course={course}
+          />
+        }
       />
     </div>
   );

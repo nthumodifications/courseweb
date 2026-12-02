@@ -47,6 +47,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { getCampusMapHref } from "@/features/campusMap/navigation";
 import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
+import { decodeCourseText } from "@/lib/course-text";
 import { isEnglishCourseLanguage } from "@/lib/course-language";
 import { safeCreateModuleKey } from "@/lib/modules";
 import { useMyReviews } from "@/lib/reviews";
@@ -236,14 +237,17 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
         </div>
         <div className="flex flex-wrap items-baseline gap-1">
           <span className="text-base font-bold">
-            {localizeData(course.name_zh)}
+            {localizeData(decodeCourseText(course.name_zh))}
           </span>
           <span className="font-medium">
-            {course.teacher_zh.map(localizeData).join(", ")}
+            {course.teacher_zh
+              .map((name) => localizeData(decodeCourseText(name)))
+              .join(", ")}
           </span>
         </div>
         <div className="text-sm text-muted-foreground">
-          {course.name_en} - {course.teacher_en.join(", ")}
+          {decodeCourseText(course.name_en)} -{" "}
+          {course.teacher_en.map((text) => decodeCourseText(text)).join(", ")}
         </div>
         <div className="mt-1 flex flex-col gap-1">
           {meetingGroups.length > 0 ? (

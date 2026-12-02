@@ -12,7 +12,8 @@
     "docker:build": "docker build -t courseweb-data-sync .",
     "docker:run": "docker run --env-file .env courseweb-data-sync",
     "lint": "eslint src --ext .ts,.tsx",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "bun test src"
   },
   "keywords": [
     "courseweb",
@@ -26,7 +27,8 @@
     "@supabase/supabase-js": "^2.45.4",
     "bun": "^1.3.4",
     "linkedom": "^0.18.4",
-    "node-schedule": "^2.1.1"
+    "node-schedule": "^2.1.1",
+    "@courseweb/shared": "*"
   },
   "devDependencies": {
     "@courseweb/eslint-config": "*",

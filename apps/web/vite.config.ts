@@ -161,6 +161,15 @@ export default defineConfig(({ mode }) => ({
         "../../packages/api-types/src",
       ),
       "@courseweb/ui": path.resolve(__dirname, "../../packages/ui/src"),
+      // Subpath exports first: a plain prefix alias would map them to src/<name>.
+      "@courseweb/shared/course-text": path.resolve(
+        __dirname,
+        "../../packages/shared/src/utils/course-text",
+      ),
+      "@courseweb/shared/departments": path.resolve(
+        __dirname,
+        "../../packages/shared/src/constants/departments",
+      ),
       "@courseweb/shared": path.resolve(__dirname, "../../packages/shared/src"),
       "@courseweb/database": path.resolve(
         __dirname,
