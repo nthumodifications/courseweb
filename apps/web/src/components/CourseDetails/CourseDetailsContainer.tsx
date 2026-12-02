@@ -68,10 +68,10 @@ import { normaliseInstructorName } from "@/lib/instructors";
 import { parseCourseAudienceTags } from "@courseweb/shared";
 import { CourseAudienceTagBadges } from "./CourseAudienceTags";
 import ClampedSyllabusDescription from "./ClampedSyllabusDescription";
-import MiniTimetable from "@/components/Courses/MiniTimetable";
+import TimetableWithSemester from "@/app/[lang]/(mods-pages)/courses/TimetableWithSemester";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import type { TimetabledCourse } from "@/helpers/timetable";
-import type { Semester } from "@/types/courses";
+import type { MinimalCourse, Semester } from "@/types/courses";
 import { getFavouriteCourseConflicts } from "@/app/[lang]/(mods-pages)/courses/favouriteCourseConflicts";
 import { decodeCourseText } from "@/lib/course-text";
 import { isEnglishCourseLanguage } from "@/lib/course-language";
@@ -1304,7 +1304,12 @@ const CourseDetailContainer = ({
                   />
                 </span>
               </summary>
-              <MiniTimetable semester={course.semester} />
+              <div className="pt-2">
+                <TimetableWithSemester
+                  semester={course.semester}
+                  previewCourse={course as unknown as MinimalCourse}
+                />
+              </div>
             </details>
 
             <div className="divide-y divide-border">

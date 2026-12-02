@@ -10,9 +10,22 @@ import {
   isCourseHidden,
 } from "@/helpers/timetableVisibility";
 
-const TimetableWithSemester = ({ semester }: { semester: string }) => {
-  const { courses, getSemesterCourses, colorMap, hoverCourse, preferences } =
-    useUserTimetable();
+const TimetableWithSemester = ({
+  semester,
+  previewCourse,
+}: {
+  semester: string;
+  /** Always drawn as the preview, e.g. the course on its details page. */
+  previewCourse?: MinimalCourse;
+}) => {
+  const {
+    courses,
+    getSemesterCourses,
+    colorMap,
+    hoverCourse: hoveredCourse,
+    preferences,
+  } = useUserTimetable();
+  const hoverCourse = previewCourse ?? hoveredCourse;
   const { darkMode } = useSettings();
 
   const semesterCourses = useMemo<MinimalCourse[]>(() => {
@@ -57,7 +70,13 @@ const TimetableWithSemester = ({ semester }: { semester: string }) => {
         ? "rgb(255 255 255 / 0.65)"
         : "rgb(38 38 38 / 0.25)",
     };
-  }, [colorMap, hoverCourse, preferences.hiddenCourses, semesterCourses]);
+  }, [
+    colorMap,
+    darkMode,
+    hoverCourse,
+    preferences.hiddenCourses,
+    semesterCourses,
+  ]);
 
   return (
     <Timetable
