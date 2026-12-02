@@ -20,6 +20,7 @@ type CourseOverallGradeSummaryProps = {
   statistics?: readonly CourseStatistic[];
   error?: unknown;
   copy: CourseOverallGradeSummaryCopy;
+  compact?: boolean;
 };
 
 export const hasCourseOverallGradeSummary = (
@@ -60,6 +61,7 @@ const CourseOverallGradeSummary = ({
   statistics,
   error,
   copy,
+  compact = false,
 }: CourseOverallGradeSummaryProps) => {
   if (error || !statistics) return null;
 
@@ -68,7 +70,9 @@ const CourseOverallGradeSummary = ({
 
   return (
     <div className="flex flex-col gap-2" id="overall-grade-summary">
-      <h3 className="font-bold">{copy.title}</h3>
+      <h3 className={compact ? "text-xs text-muted-foreground" : "font-bold"}>
+        {copy.title}
+      </h3>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {summaries.map((summary) => {
           const scaleLabel =

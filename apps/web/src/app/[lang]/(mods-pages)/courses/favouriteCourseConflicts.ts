@@ -1,10 +1,14 @@
-import { createTimetableFromCourses } from "@/helpers/timetable";
-import type { MinimalCourse } from "@/types/courses";
+import {
+  createTimetableFromCourses,
+  type TimetabledCourse,
+} from "@/helpers/timetable";
+
+type SemesterCourse = TimetabledCourse & { semester: string };
 
 /** Return selected courses that overlap this favourite in the same semester. */
-export const getFavouriteCourseConflicts = (
-  favourite: MinimalCourse,
-  selectedCourses: MinimalCourse[],
+export const getFavouriteCourseConflicts = <Course extends SemesterCourse>(
+  favourite: SemesterCourse,
+  selectedCourses: readonly Course[],
 ) => {
   const favouriteSlots = createTimetableFromCourses([favourite]);
   const otherCourses = selectedCourses.filter(

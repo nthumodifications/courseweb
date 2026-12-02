@@ -828,6 +828,7 @@ type ReviewsSectionProps = {
   allowInstructorFilter?: boolean;
   prioritizeInstructors?: boolean;
   livePttReviews?: readonly LivePttReview[];
+  averagesVariant?: "grid" | "bars";
 };
 
 export const ReviewsSection = ({
@@ -841,6 +842,7 @@ export const ReviewsSection = ({
   allowInstructorFilter = false,
   prioritizeInstructors = false,
   livePttReviews = [],
+  averagesVariant = "grid",
 }: ReviewsSectionProps) => {
   const dict = useDictionary();
   const auth = useAuth();
@@ -1082,20 +1084,59 @@ export const ReviewsSection = ({
           </div>
         )}
       {summary && getReviewSummaryState(summary) === "averages" ? (
-        <dl className="grid grid-cols-3 gap-4 py-2">
-          <ModuleStat
-            value={(summary.coolness ?? summary.workload)?.toFixed(1) ?? "—"}
-            label={dict.course.details.native_reviews.average_coolness}
-          />
-          <ModuleStat
-            value={(summary.sweetness ?? summary.grading)?.toFixed(1) ?? "—"}
-            label={dict.course.details.native_reviews.average_sweetness}
-          />
-          <ModuleStat
-            value={summary.learning?.toFixed(1) ?? "—"}
-            label={dict.course.details.native_reviews.average_learning}
-          />
-        </dl>
+        averagesVariant === "bars" ? (
+          <dl className="flex max-w-[420px] flex-col gap-2 py-2 text-sm">
+            {(
+              [
+                [
+                  dict.course.details.native_reviews.average_coolness,
+                  summary.coolness ?? summary.workload,
+                ],
+                [
+                  dict.course.details.native_reviews.average_sweetness,
+                  summary.sweetness ?? summary.grading,
+                ],
+                [
+                  dict.course.details.native_reviews.average_learning,
+                  summary.learning,
+                ],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex items-center gap-3">
+                <dt className="w-14 shrink-0 text-muted-foreground">{label}</dt>
+                <dd
+                  className="h-1.5 flex-1 rounded-full bg-muted"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{
+                      width: `${Math.min(5, Math.max(0, value ?? 0)) * 20}%`,
+                    }}
+                  />
+                </dd>
+                <dd className="w-12 shrink-0 font-bold">
+                  {value == null ? "—" : `${value.toFixed(1)}／5`}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <dl className="grid grid-cols-3 gap-4 py-2">
+            <ModuleStat
+              value={(summary.coolness ?? summary.workload)?.toFixed(1) ?? "—"}
+              label={dict.course.details.native_reviews.average_coolness}
+            />
+            <ModuleStat
+              value={(summary.sweetness ?? summary.grading)?.toFixed(1) ?? "—"}
+              label={dict.course.details.native_reviews.average_sweetness}
+            />
+            <ModuleStat
+              value={summary.learning?.toFixed(1) ?? "—"}
+              label={dict.course.details.native_reviews.average_learning}
+            />
+          </dl>
+        )
       ) : summary && getReviewSummaryState(summary) === "insufficient" ? (
         <p className="text-sm text-muted-foreground">
           {dict.course.details.native_reviews.not_enough_for_average}

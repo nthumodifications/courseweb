@@ -41,3 +41,19 @@ export const getEnrollmentSeries = (
   const end = Math.floor((Date.parse(until ?? "") + TAIPEI_OFFSET) / DAY) * DAY;
   return end > last.time ? [...points, { ...last, time: end }] : points;
 };
+
+const RECENT_CHANGE_DAYS = 60;
+
+/** True when enrollment last changed within the past two months, so the chart is still news. */
+export const hasRecentEnrollmentChange = (
+  rows: readonly EnrollmentRow[],
+  now: Date,
+) => {
+  const latest = Math.max(
+    ...rows.map((row) => Date.parse(row.recorded_on)).filter(Number.isFinite),
+  );
+  return (
+    Number.isFinite(latest) &&
+    now.getTime() - latest <= RECENT_CHANGE_DAYS * DAY
+  );
+};

@@ -378,14 +378,31 @@ const timetableDayCodes = "MTWRFSU";
 const getScheduleTimeIndex = ({ time }: { time: string }) =>
   scheduleTimeSlots.findIndex((period) => period.time === time);
 
-export const createTimetableFromCourses = (
+export type TimetabledCourse = Pick<
+  MinimalCourse,
+  "raw_id" | "times" | "venues"
+>;
+
+type TimetableCourseSlot<Course> = Omit<CourseTimeslotData, "course"> & {
+  course: Course;
+};
+
+export function createTimetableFromCourses(
   data: MinimalCourse[],
-  colorMap: { [courseId: string]: string } = colorMapFromCourses(
+  colorMap?: Record<string, string>,
+): CourseTimeslotData[];
+export function createTimetableFromCourses<Course extends TimetabledCourse>(
+  data: Course[],
+  colorMap?: Record<string, string>,
+): TimetableCourseSlot<Course>[];
+export function createTimetableFromCourses<Course extends TimetabledCourse>(
+  data: Course[],
+  colorMap: Record<string, string> = colorMapFromCourses(
     data.map((i) => i.raw_id),
     timetableColors[Object.keys(timetableColors)[0]],
   ),
-) => {
-  const newTimetableData: CourseTimeslotData[] = [];
+): TimetableCourseSlot<Course>[] {
+  const newTimetableData: TimetableCourseSlot<Course>[] = [];
 
   data!.forEach((course) => {
     if (!hasTimes(course)) return;
@@ -454,7 +471,7 @@ export const createTimetableFromCourses = (
     });
   });
   return newTimetableData;
-};
+}
 
 export const colorMapFromCourses = (courseIds: string[], colors?: string[]) => {
   const colorMap: { [id: string]: string } = {};

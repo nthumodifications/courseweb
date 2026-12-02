@@ -34,8 +34,10 @@ function DifficultyDots({ rating }: { readonly rating: number }) {
 
 export default function SyllabusSummary({
   courseId,
+  inHeading = false,
 }: {
   readonly courseId: RawCourseID;
+  readonly inHeading?: boolean;
 }) {
   const dict = useDictionary();
   const localizeData = useLocalizedZhData();
@@ -96,7 +98,7 @@ export default function SyllabusSummary({
         variant="outline"
         size="sm"
         onClick={fetchSummary}
-        className="gap-2"
+        className={inHeading ? "gap-2 justify-self-end" : "gap-2"}
       >
         <Sparkles className="h-4 w-4" />
         {dict.course.details.ai_summary.generate}
@@ -106,7 +108,9 @@ export default function SyllabusSummary({
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
+      <div
+        className={`flex items-center gap-2 py-1 text-sm text-muted-foreground ${inHeading ? "col-span-full" : ""}`}
+      >
         <Loader2 className="h-4 w-4 animate-spin" />
         {dict.course.details.ai_summary.loading}
       </div>
@@ -115,7 +119,9 @@ export default function SyllabusSummary({
 
   if (error) {
     return (
-      <div className="flex items-center gap-2 py-1 text-sm text-destructive">
+      <div
+        className={`flex items-center gap-2 py-1 text-sm text-destructive ${inHeading ? "col-span-full" : ""}`}
+      >
         <AlertCircle className="h-4 w-4 shrink-0" />
         <span>{error}</span>
         <button
@@ -146,7 +152,9 @@ export default function SyllabusSummary({
     : 0;
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4">
+    <div
+      className={`flex flex-col gap-4 rounded-lg border border-border bg-card p-4 ${inHeading ? "col-span-full" : ""}`}
+    >
       <div className="flex items-center gap-2 text-sm font-medium text-foreground">
         <Sparkles className="h-4 w-4" />
         {dict.course.details.ai_summary.title}

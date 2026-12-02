@@ -37,6 +37,7 @@ type CourseGradeStatisticsProps = {
   error?: unknown;
   teacherByCourse: ReadonlyMap<string, readonly string[]>;
   copy: CourseGradeStatisticsCopy;
+  compact?: boolean;
 };
 
 const CourseGradeStatistics = ({
@@ -45,25 +46,33 @@ const CourseGradeStatistics = ({
   error,
   teacherByCourse,
   copy,
+  compact = false,
 }: CourseGradeStatisticsProps) => {
   if (error || !statistics) return null;
 
   const rows = formatCourseStatistics(statistics);
   if (rows.length === 0) return null;
 
+  const cellClassName = compact ? "px-2 py-2" : "px-2";
+
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-bold" id="past-grade-statistics">
+      <h3
+        className={compact ? "text-xs text-muted-foreground" : "font-bold"}
+        id="past-grade-statistics"
+      >
         {copy.title}
       </h3>
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[76px] px-2">{copy.semester}</TableHead>
-            <TableHead className="w-[100px] px-2">{copy.instructor}</TableHead>
-            <TableHead className="w-[72px] px-2">{copy.enrollment}</TableHead>
-            <TableHead className="w-[88px] px-2">{copy.average}</TableHead>
-            <TableHead className="w-[88px] px-2">
+            <TableHead className={"w-[76px] px-2"}>{copy.semester}</TableHead>
+            <TableHead className={"w-[100px] px-2"}>
+              {copy.instructor}
+            </TableHead>
+            <TableHead className={"w-[72px] px-2"}>{copy.enrollment}</TableHead>
+            <TableHead className={"w-[88px] px-2"}>{copy.average}</TableHead>
+            <TableHead className={"w-[88px] px-2"}>
               {copy.standardDeviation}
             </TableHead>
           </TableRow>
@@ -83,8 +92,10 @@ const CourseGradeStatistics = ({
 
             return (
               <TableRow key={`${row.semester}-${row.rawId}`}>
-                <TableCell className="px-2">{row.semesterLabel}</TableCell>
-                <TableCell className="px-2">
+                <TableCell className={cellClassName}>
+                  {row.semesterLabel}
+                </TableCell>
+                <TableCell className={cellClassName}>
                   {teachers.map((teacher, index) => (
                     <Fragment key={`${teacher}-${index}`}>
                       {index > 0 ? "," : ""}
@@ -94,9 +105,11 @@ const CourseGradeStatistics = ({
                     </Fragment>
                   ))}
                 </TableCell>
-                <TableCell className="px-2">{row.enrollment}</TableCell>
+                <TableCell className={cellClassName}>
+                  {row.enrollment}
+                </TableCell>
                 {formattedValues.map(({ key, value }) => (
-                  <TableCell key={key} className="px-2">
+                  <TableCell key={key} className={cellClassName}>
                     <div className="flex flex-col gap-1 text-xs">
                       <p>{value}</p>
                       <p className="text-muted-foreground">{scaleLabel}</p>
