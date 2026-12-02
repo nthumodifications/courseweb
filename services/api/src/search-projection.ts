@@ -1,5 +1,6 @@
 import type { Database } from "./types/supabase";
 import { courseAudienceFacetValues } from "./utils/course-audience-tags";
+import { cleanCourseRow } from "./utils/course-text";
 
 export type CourseRow = Database["public"]["Tables"]["courses"]["Row"];
 
@@ -144,13 +145,14 @@ export const deriveSearchFields = (
 export const toSearchProjection = (
   course: SearchSourceCourse,
 ): SearchProjection => {
-  const derivedFields = deriveSearchFields(course);
+  const cleaned = cleanCourseRow(course);
+  const derivedFields = deriveSearchFields(cleaned);
   return Object.fromEntries(
     SEARCH_PROJECTION_FIELDS.map((field) => [
       field,
       field in derivedFields
         ? derivedFields[field as keyof SearchDerivedFields]
-        : course[field as keyof CourseRow],
+        : cleaned[field as keyof CourseRow],
     ]),
   ) as SearchProjection;
 };

@@ -9,6 +9,7 @@ import {
   shouldSkipUpcomingSemesterScrape,
   syncCourseRows,
 } from "./scrapers";
+import { cleanScrapedHtmlText, cleanScrapedText } from "./utils";
 import type { Course } from "./types";
 
 const course: Course = {
@@ -392,4 +393,16 @@ test("skips only when a valid listing confirms that the term is empty", () => {
   expect(
     shouldSkipUpcomingSemesterScrape("<html><body>error</body></html>"),
   ).toBe(false);
+});
+
+test("cleans &#160;, &nbsp;, HTML tags, and entities from scraped course text", () => {
+  expect(
+    cleanScrapedHtmlText(
+      '<font color="black">Introduction&#160;to&#160;Sociology &amp; Law</font>',
+    ),
+  ).toBe("Introduction to Sociology & Law");
+  expect(cleanScrapedHtmlText("Wang,&nbsp;Po-Chiun&#xA0;")).toBe(
+    "Wang, Po-Chiun",
+  );
+  expect(cleanScrapedText("人社院\u00a0C310")).toBe("人社院 C310");
 });

@@ -589,8 +589,10 @@ const CourseDetailContainer = ({
   }
 
   const { details, tags } = dict.course;
-  const restrictions = course.restrictions?.trim() ?? "";
-  const note = course.note?.trim();
+  const restrictions = localizeData(
+    decodeCourseText(course.restrictions ?? ""),
+  ).trim();
+  const note = localizeData(decodeCourseText(course.note ?? "")).trim();
   const priority = hasPriorityRestriction(restrictions);
   const openRestriction = getOpenEnrollmentRestriction(restrictions);
   const hasEnrolmentNotes = Boolean(
@@ -765,7 +767,7 @@ const CourseDetailContainer = ({
                 </div>
                 <h1 className="flex min-w-0 flex-row flex-wrap gap-1 font-bold text-xl">
                   <span className="min-w-0 whitespace-normal">
-                    {localizeData(course.name_zh)}
+                    {localizeData(decodeCourseText(course.name_zh))}
                   </span>
                   <span className="text-base font-medium">
                     {course.teacher_zh?.map((displayName, index) => (
@@ -775,7 +777,7 @@ const CourseDetailContainer = ({
                           lang={contentLanguage(lang)}
                           name={course.teacher_zh?.[index] ?? ""}
                         >
-                          {localizeData(displayName)}
+                          {localizeData(decodeCourseText(displayName))}
                         </InstructorLink>
                       </Fragment>
                     ))}
@@ -783,7 +785,7 @@ const CourseDetailContainer = ({
                 </h1>
                 <p className="text-sm text-muted-foreground">
                   <span className="min-w-0 whitespace-normal">
-                    {course.name_en}
+                    {decodeCourseText(course.name_en)}
                   </span>
                   {course.name_en &&
                     Boolean(course.teacher_en?.length) &&
@@ -800,7 +802,7 @@ const CourseDetailContainer = ({
                               : ""
                           }
                         >
-                          {displayName}
+                          {decodeCourseText(displayName)}
                         </InstructorLink>
                       </Fragment>
                     ))}
@@ -828,7 +830,7 @@ const CourseDetailContainer = ({
                     {Boolean(restrictions || audienceTags.length) && (
                       <CourseDetailSection id="restrictions" className="block">
                         <DetailRow label={details.restriction_label}>
-                          {restrictions && <p>{localizeData(restrictions)}</p>}
+                          {restrictions && <p>{restrictions}</p>}
                           {(priority ||
                             openRestriction ||
                             audienceTags.length > 0) && (
@@ -857,7 +859,7 @@ const CourseDetailContainer = ({
                     {note && (
                       <CourseDetailSection id="remarks" className="block">
                         <DetailRow label={details.remarks}>
-                          <p className="font-medium">{localizeData(note)}</p>
+                          <p className="font-medium">{note}</p>
                         </DetailRow>
                       </CourseDetailSection>
                     )}
@@ -1178,7 +1180,11 @@ const CourseDetailContainer = ({
                                 {getTimeVenuePairs(offering).map(
                                   ({ time, venue }, pairIndex) => (
                                     <div key={pairIndex}>
-                                      {[venue && localizeData(venue), time]
+                                      {[
+                                        venue &&
+                                          localizeData(decodeCourseText(venue)),
+                                        time,
+                                      ]
                                         .filter(Boolean)
                                         .join(" ")}
                                     </div>
@@ -1333,7 +1339,9 @@ const CourseDetailContainer = ({
                           aria-hidden="true"
                           className="size-3.5 shrink-0 text-muted-foreground"
                         />
-                        {venue ? localizeData(venue) : details.no_venue}
+                        {venue
+                          ? localizeData(decodeCourseText(venue))
+                          : details.no_venue}
                       </span>
                     </div>
                   ))}

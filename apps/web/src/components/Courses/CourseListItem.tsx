@@ -198,7 +198,8 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
   );
 
   const actionButtons =
-    actions ?? (course && <SelectCourseButton courseId={course.raw_id} />);
+    actions ??
+    (course && <SelectCourseButton courseId={course.raw_id} course={course} />);
   const courseTags = course && (
     <CourseTagList
       course={course}

@@ -14,6 +14,7 @@ import { MinimalCourse } from "@/types/courses";
 import { useCourseLink } from "@/components/Courses/CourseDialog";
 import { sanitizeCourseHtml } from "@/lib/sanitizeHtml";
 import { cleanSyllabusFields } from "@/lib/syllabus-text";
+import { decodeCourseText } from "@/lib/course-text";
 import { contentLanguage } from "@/helpers/contentLanguage";
 
 type PlannerCourseListItemProps = {
@@ -32,8 +33,8 @@ const PlannerCourseListItem: FC<PlannerCourseListItemProps> = memo(
 
     const courseTitle =
       contentLanguage(language) === "zh"
-        ? `${course.name_zh} - ${course.teacher_zh.join(",")}`
-        : `${course.name_en} - ${course.teacher_en?.join(",")}`;
+        ? `${decodeCourseText(course.name_zh)} - ${course.teacher_zh.map(decodeCourseText).join(",")}`
+        : `${decodeCourseText(course.name_en)} - ${(course.teacher_en ?? []).map(decodeCourseText).join(",")}`;
 
     return (
       <div className="px-4 border-b border-border pb-4 relative @container">

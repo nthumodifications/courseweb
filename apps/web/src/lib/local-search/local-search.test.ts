@@ -1552,3 +1552,66 @@ describe("local-first resilient client", () => {
     expect(notifications).toBeGreaterThan(0);
   });
 });
+
+describe("course text entity cleanup and ghost-department ranking", () => {
+  test("decodes &#160; and HTML entities in prepareSearchRecord and indexes clean tokens", () => {
+    const record = prepareSearchRecord({
+      raw_id: "11510SOC 101000",
+      semester: "11510",
+      department: "SOC",
+      course: "1010",
+      class: "00",
+      name_zh: "社會學&#160;導論",
+      name_en: "Introduction&#160;to&#160;Sociology &amp; Society",
+      teacher_zh: ["林&#160;老師"],
+      teacher_en: ["Lin,&nbsp;Teacher"],
+      venues: ["人社院&#160;C310"],
+      times: ["M3M4"],
+      credits: 3,
+      language: "中",
+      restrictions: "限大學部&#160;2年級",
+      note: "R&amp;D&#160;note",
+    });
+
+    expect(record.name_zh).toBe("社會學 導論");
+    expect(record.name_en).toBe("Introduction to Sociology & Society");
+    expect(record.teacher_zh).toEqual(["林 老師"]);
+    expect(record.teacher_en).toEqual(["Lin, Teacher"]);
+    expect(record.venues).toEqual(["人社院 C310"]);
+    expect(record.restrictions).toBe("限大學部 2年級");
+    expect(record.note).toBe("R&D note");
+    expect(matchesLocalQuery(record, "Introduction to Sociology")).toBe(true);
+  });
+
+  test("demotes ghost departments (XA, XZ, X, YZ) below regular courses unless explicitly queried", () => {
+    const course = (department: string, name_zh: string, name_en: string) =>
+      prepareSearchRecord({
+        raw_id: `11510${department.padEnd(4)}101000`,
+        semester: "11510",
+        department,
+        course: "1010",
+        class: "00",
+        name_zh,
+        name_en,
+      });
+    const records = [
+      course("XA", "微積分", "Calculus"),
+      course("XZ", "微積分", "Calculus"),
+      course("MATH", "微積分一", "Calculus I"),
+      course("ZY", "微積分服務學習", "Calculus Service Learning"),
+    ];
+    const ids = [0, 1, 2, 3];
+
+    expect(
+      rankLocalIds(records, ids, "微積分").map((id) => records[id]!.department),
+    ).toEqual(["MATH", "ZY", "XA", "XZ"]);
+    expect(
+      rankLocalIds(records, ids, "").map((id) => records[id]!.department),
+    ).toEqual(["MATH", "ZY", "XA", "XZ"]);
+    expect(
+      rankLocalIds(records, ids, "XA 1010").map(
+        (id) => records[id]!.department,
+      ),
+    ).toEqual(["XA", "MATH", "XZ", "ZY"]);
+  });
+});

@@ -1,3 +1,7 @@
+import {
+  isGhostCourseDepartment,
+  queryTargetsGhostDepartment,
+} from "@courseweb/shared/departments";
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -9,6 +13,7 @@ import {
   toSearchProjection,
 } from "./search-projection";
 import { loadSearchManifest } from "./search-chunk";
+import { cleanCourseRow } from "./utils/course-text";
 
 type CourseRow = Database["public"]["Tables"]["courses"]["Row"];
 type CourseHit = CourseRow & {
@@ -324,10 +329,13 @@ const getDatabaseEqualityFilters = (
     : {};
 };
 
-export const getCourseHit = (course: CourseRow): CourseHit => ({
-  ...course,
-  ...deriveSearchFields(course),
-});
+export const getCourseHit = (course: CourseRow): CourseHit => {
+  const cleaned = cleanCourseRow(course);
+  return {
+    ...cleaned,
+    ...deriveSearchFields(cleaned),
+  };
+};
 
 const getFacetValues = (course: CourseHit, attribute: string): string[] => {
   const value = course[attribute as keyof CourseHit];
@@ -829,11 +837,30 @@ export const searchSupabase = async (
     };
   }
 
-  const sortedCourses = [...filteredCourses].sort(
-    (a, b) =>
+  const demoteGhosts = !queryTargetsGhostDepartment(query);
+  const ghostDepartmentStatus = new Map<string, boolean>();
+  const isGhostDepartment = (department: string | null | undefined) => {
+    if (typeof department !== "string") return false;
+    if (!ghostDepartmentStatus.has(department)) {
+      ghostDepartmentStatus.set(
+        department,
+        isGhostCourseDepartment(department),
+      );
+    }
+    return ghostDepartmentStatus.get(department)!;
+  };
+  const sortedCourses = [...filteredCourses].sort((a, b) => {
+    if (demoteGhosts) {
+      const ghostDifference =
+        Number(isGhostDepartment(a.department)) -
+        Number(isGhostDepartment(b.department));
+      if (ghostDifference !== 0) return ghostDifference;
+    }
+    return (
       rankCourse(b, query) - rankCourse(a, query) ||
-      b.raw_id.localeCompare(a.raw_id),
-  );
+      b.raw_id.localeCompare(a.raw_id)
+    );
+  });
   const start = page * hitsPerPage;
   const pageCourses = sortedCourses.slice(start, start + hitsPerPage);
   const texts = await loadSyllabusText(

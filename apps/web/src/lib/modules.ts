@@ -1,4 +1,8 @@
 import { cleanSyllabusFields } from "@/lib/syllabus-text";
+import {
+  isGhostCourseDepartment,
+  queryTargetsGhostDepartment,
+} from "@courseweb/shared";
 import type { CourseDefinition } from "@/config/supabase";
 import {
   aggregateModuleHistoryRows,
@@ -634,7 +638,15 @@ export const rankModuleSearchResults = (
   const exactCode = parsedQuery
     ? createModuleKey(parsedQuery.department, parsedQuery.course)
     : null;
+  const demoteGhosts = !queryTargetsGhostDepartment(keyword);
   return [...results].sort((left, right) => {
+    if (demoteGhosts) {
+      const ghostDifference =
+        Number(isGhostCourseDepartment(left.department)) -
+        Number(isGhostCourseDepartment(right.department));
+      if (ghostDifference !== 0) return ghostDifference;
+    }
+
     const tierDifference =
       getSearchMatchTier(left, keyword, exactCode) -
       getSearchMatchTier(right, keyword, exactCode);
@@ -740,7 +752,14 @@ export const filterAndSortModuleSearchResults = (
     return rankModuleSearchResults(matched, keyword);
   }
 
+  const demoteGhosts = !queryTargetsGhostDepartment(keyword);
   return [...matched].sort((left, right) => {
+    if (demoteGhosts) {
+      const ghostDifference =
+        Number(isGhostCourseDepartment(left.department)) -
+        Number(isGhostCourseDepartment(right.department));
+      if (ghostDifference !== 0) return ghostDifference;
+    }
     if (sort === "recent") {
       const recentDifference =
         semesterSortValue(right.latestSemester) -

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useCourseHoverPreview } from "@/hooks/useCourseHoverPreview";
+import type { CourseDefinition } from "@/config/supabase";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { RawCourseID, Semester } from "@/types/courses";
@@ -10,12 +12,15 @@ import { toggleFavourite } from "@/helpers/favourites";
 
 const SelectCourseButton = ({
   courseId,
+  course,
   iconOnly = false,
   compact = false,
   fullWidth = false,
   betweenActions,
 }: {
   courseId: RawCourseID;
+  /** When provided, hovering the add button previews this course on the timetable. */
+  course?: CourseDefinition | null;
   iconOnly?: boolean;
   /** 32px icon buttons for dense table rows. */
   compact?: boolean;
@@ -28,7 +33,9 @@ const SelectCourseButton = ({
     deleteCourse,
     favourites,
     setFavourites,
+    setHoverCourse,
   } = useUserTimetable();
+  const handleAddHover = useCourseHoverPreview(course, setHoverCourse);
 
   const dict = useDictionary();
   const courseSemester = courseId.slice(0, 5) as Semester;
@@ -46,6 +53,7 @@ const SelectCourseButton = ({
   };
 
   const handleAddCourse = () => {
+    handleAddHover(false);
     addCourse(courseId);
   };
 
@@ -97,6 +105,8 @@ const SelectCourseButton = ({
         <Button
           variant={fullWidth ? "default" : "outline"}
           onClick={handleAddCourse}
+          onMouseEnter={() => handleAddHover(true)}
+          onMouseLeave={() => handleAddHover(false)}
           size={fullWidth ? "default" : iconOnly ? "icon" : "sm"}
           className={
             fullWidth ? "min-w-0 flex-1 gap-2" : compact ? "h-8 w-8" : undefined

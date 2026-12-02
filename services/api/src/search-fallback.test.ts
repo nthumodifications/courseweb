@@ -753,4 +753,92 @@ describe("search fallback database semester filters", () => {
       "Course search reached the 10,000-row scan limit; counts may be incomplete.",
     );
   });
+
+  test("demotes ghost departments (XA, XZ, X, YZ) below regular courses unless explicitly searched", async () => {
+    courseRows = [
+      {
+        ...course,
+        raw_id: "11420XZ  101000",
+        department: "XZ",
+        course: "1010",
+        name_zh: "微積分",
+        name_en: "Calculus",
+      },
+      {
+        ...course,
+        raw_id: "11420XA  101000",
+        department: "XA",
+        course: "1010",
+        name_zh: "微積分",
+        name_en: "Calculus",
+      },
+      {
+        ...course,
+        raw_id: "11420MATH 101000",
+        department: "MATH",
+        course: "1010",
+        name_zh: "微積分",
+        name_en: "Calculus",
+      },
+    ];
+
+    const generalResponse = await fallbackSearch.fetch(
+      new Request("http://localhost/?q=%E5%BE%AE%E7%A9%8D%E5%88%86"),
+      {
+        SUPABASE_URL: "https://supabase.example",
+        SUPABASE_SERVICE_ROLE_KEY: "test",
+      },
+    );
+    const generalPayload = (await generalResponse.json()) as {
+      data: { hits: Array<{ raw_id: string }> };
+    };
+    expect(generalPayload.data.hits.map((hit) => hit.raw_id)).toEqual([
+      "11420MATH 101000",
+      "11420XZ  101000",
+      "11420XA  101000",
+    ]);
+
+    const explicitResponse = await fallbackSearch.fetch(
+      new Request("http://localhost/?q=XA"),
+      {
+        SUPABASE_URL: "https://supabase.example",
+        SUPABASE_SERVICE_ROLE_KEY: "test",
+      },
+    );
+    const explicitPayload = (await explicitResponse.json()) as {
+      data: { hits: Array<{ raw_id: string }> };
+    };
+    expect(explicitPayload.data.hits.map((hit) => hit.raw_id)).toEqual([
+      "11420XA  101000",
+    ]);
+  });
+
+  test("cleans &#160; entities from fallback search hits", async () => {
+    courseRows = [
+      {
+        ...course,
+        raw_id: "11420SOC 101000",
+        department: "SOC",
+        course: "1010",
+        name_zh: "社會學",
+        name_en: "Introduction&#160;to&#160;Sociology",
+        teacher_en: ["Lin,&#160;Wei"],
+      },
+    ];
+
+    const response = await fallbackSearch.fetch(
+      new Request("http://localhost/?q=Sociology"),
+      {
+        SUPABASE_URL: "https://supabase.example",
+        SUPABASE_SERVICE_ROLE_KEY: "test",
+      },
+    );
+    const payload = (await response.json()) as {
+      data: { hits: Array<{ name_en: string; teacher_en: string[] }> };
+    };
+    expect(payload.data.hits[0]).toMatchObject({
+      name_en: "Introduction to Sociology",
+      teacher_en: ["Lin, Wei"],
+    });
+  });
 });

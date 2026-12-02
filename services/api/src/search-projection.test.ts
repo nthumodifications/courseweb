@@ -55,4 +55,20 @@ describe("search projection contract", () => {
       },
     });
   });
+
+  test("cleans &#160; and HTML entities in projected course text fields", () => {
+    const projected = toSearchProjection(
+      sourceCourse({
+        name_en: "Introduction&#160;to&#160;Sociology &amp; Law",
+        teacher_en: ["Chen,&nbsp;Wei&#160;Ming"],
+        teacher_zh: ["陳&#160;偉明"],
+        venues: ["人社院&#160;C310"],
+      }),
+    );
+
+    expect(projected.name_en).toBe("Introduction to Sociology & Law");
+    expect(projected.teacher_en).toEqual(["Chen, Wei Ming"]);
+    expect(projected.teacher_zh).toEqual(["陳 偉明"]);
+    expect(projected.venues).toEqual(["人社院 C310"]);
+  });
 });

@@ -12,6 +12,7 @@ interface FavouriteCourseActionsProps {
   onAdd: (courseId: string) => void;
   onRemove: (courseId: string) => void;
   onUnfavorite: () => void;
+  onAddHoverChange?: (hovering: boolean) => void;
 }
 
 export const FavouriteCourseActions = ({
@@ -21,6 +22,7 @@ export const FavouriteCourseActions = ({
   onAdd,
   onRemove,
   onUnfavorite,
+  onAddHoverChange,
 }: FavouriteCourseActionsProps) => {
   return (
     <div className="flex flex-row items-center gap-1">
@@ -52,7 +54,12 @@ export const FavouriteCourseActions = ({
           size="icon"
           aria-label={labels.addToTimetable}
           title={labels.addToTimetable}
-          onClick={() => onAdd(courseId)}
+          onClick={() => {
+            onAddHoverChange?.(false);
+            onAdd(courseId);
+          }}
+          onMouseEnter={() => onAddHoverChange?.(true)}
+          onMouseLeave={() => onAddHoverChange?.(false)}
         >
           <Plus className="w-4 h-4" />
         </Button>

@@ -3,6 +3,7 @@ import {
   cleanSyllabusFields,
   normalizeSyllabusKeywords,
 } from "@/lib/syllabus-text";
+import { decodeCourseText } from "@/lib/course-text";
 import { courseAudienceFacetValues } from "@courseweb/shared";
 
 export const LOCAL_FACETS = [
@@ -99,6 +100,15 @@ export const asStringArray = (value: unknown): string[] =>
 export const separateTimes = (times: readonly string[] | null | undefined) =>
   asStringArray(times).flatMap((time) => String(time).match(/.{1,2}/g) ?? []);
 
+const asDecodedString = (value: unknown) =>
+  value == null ? "" : decodeCourseText(String(value));
+
+const asNullableDecodedString = (value: unknown): string | null =>
+  value == null ? null : decodeCourseText(String(value));
+
+const asDecodedStringArray = (value: unknown): string[] =>
+  asStringArray(value).map((text) => decodeCourseText(text));
+
 /**
  * Convert both the raw Supabase stand-in and the server's derived projection
  * into one stable hit shape. Empty/null optional arrays are normalized because
@@ -110,8 +120,10 @@ export const prepareSearchRecord = (
   const rawId = asString(input.objectID ?? input.raw_id);
   const times = asStringArray(input.times);
   const separate = asStringArray(input.separate_times);
-  const compulsory = asStringArray(input.compulsory_for);
-  const elective = asStringArray(input.elective_for);
+  const compulsory = asDecodedStringArray(input.compulsory_for);
+  const elective = asDecodedStringArray(input.elective_for);
+  const restrictions = asNullableDecodedString(input.restrictions);
+  const note = asNullableDecodedString(input.note);
   const syllabus = cleanSyllabusFields({
     brief: asNullableString(input.brief),
     keywords: normalizeSyllabusKeywords(input.keywords),
@@ -125,39 +137,39 @@ export const prepareSearchRecord = (
     department: asString(input.department),
     course: asString(input.course),
     class: asString(input.class),
-    name_zh: asString(input.name_zh),
-    name_en: asString(input.name_en),
+    name_zh: asDecodedString(input.name_zh),
+    name_en: asDecodedString(input.name_en),
     short_names: asStringArray(input.short_names),
-    teacher_zh: asStringArray(input.teacher_zh),
-    teacher_en: asStringArray(input.teacher_en),
+    teacher_zh: asDecodedStringArray(input.teacher_zh),
+    teacher_en: asDecodedStringArray(input.teacher_en),
     credits: asNullableNumber(input.credits),
-    venues: asStringArray(input.venues),
+    venues: asDecodedStringArray(input.venues),
     times,
     language: asString(input.language),
-    closed_mark: asNullableString(input.closed_mark),
+    closed_mark: asNullableDecodedString(input.closed_mark),
     capacity: asNullableNumber(input.capacity),
     reserve: asNullableNumber(input.reserve),
     enrolled: asNullableNumber(input.enrolled) ?? 0,
     tags: asStringArray(input.tags),
     audience: courseAudienceFacetValues({
-      note: asNullableString(input.note),
-      restrictions: asNullableString(input.restrictions),
+      note,
+      restrictions,
     }),
-    ge_target: asNullableString(input.ge_target),
-    ge_type: asNullableString(input.ge_type),
+    ge_target: asNullableDecodedString(input.ge_target),
+    ge_type: asNullableDecodedString(input.ge_type),
     brief: syllabus.brief,
-    restrictions: asNullableString(input.restrictions),
-    note: asNullableString(input.note),
+    restrictions,
+    note,
     prerequisites: asNullableString(input.prerequisites),
     keywords: syllabus.keywords,
-    cross_discipline: asStringArray(input.cross_discipline),
-    first_specialization: asStringArray(input.first_specialization),
-    second_specialization: asStringArray(input.second_specialization),
+    cross_discipline: asDecodedStringArray(input.cross_discipline),
+    first_specialization: asDecodedStringArray(input.first_specialization),
+    second_specialization: asDecodedStringArray(input.second_specialization),
     compulsory_for: compulsory,
     elective_for: elective,
     separate_times: separate.length ? separate : separateTimes(times),
     for_class: asStringArray(input.for_class).length
-      ? asStringArray(input.for_class)
+      ? asDecodedStringArray(input.for_class)
       : [...elective, ...compulsory],
     courseLevel:
       asString(input.courseLevel) || `${asString(input.course)[0] ?? ""}000`,
