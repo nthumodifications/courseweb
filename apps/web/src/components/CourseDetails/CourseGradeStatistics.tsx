@@ -53,7 +53,7 @@ const CourseGradeStatistics = ({
   const rows = formatCourseStatistics(statistics);
   if (rows.length === 0) return null;
 
-  const cellClassName = compact ? "break-words px-2 py-2" : "px-2";
+  const cellClassName = compact ? "px-2 py-2" : "px-2";
 
   return (
     <div className="flex flex-col gap-2">
@@ -66,31 +66,13 @@ const CourseGradeStatistics = ({
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead
-              className={compact ? "w-[16%] break-words px-2" : "w-[76px] px-2"}
-            >
-              {copy.semester}
-            </TableHead>
-            <TableHead
-              className={
-                compact ? "w-[26%] break-words px-2" : "w-[100px] px-2"
-              }
-            >
+            <TableHead className={"w-[76px] px-2"}>{copy.semester}</TableHead>
+            <TableHead className={"w-[100px] px-2"}>
               {copy.instructor}
             </TableHead>
-            <TableHead
-              className={compact ? "w-[20%] break-words px-2" : "w-[72px] px-2"}
-            >
-              {copy.enrollment}
-            </TableHead>
-            <TableHead
-              className={compact ? "w-[17%] break-words px-2" : "w-[88px] px-2"}
-            >
-              {copy.average}
-            </TableHead>
-            <TableHead
-              className={compact ? "w-[21%] break-words px-2" : "w-[88px] px-2"}
-            >
+            <TableHead className={"w-[72px] px-2"}>{copy.enrollment}</TableHead>
+            <TableHead className={"w-[88px] px-2"}>{copy.average}</TableHead>
+            <TableHead className={"w-[88px] px-2"}>
               {copy.standardDeviation}
             </TableHead>
           </TableRow>

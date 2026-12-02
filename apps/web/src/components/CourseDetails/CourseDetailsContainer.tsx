@@ -262,16 +262,19 @@ const TOCNavItem = ({
   children,
   label,
   active,
+  onNavigate,
 }: {
   href: string;
   children?: React.ReactNode;
   label: string;
   active?: boolean;
+  onNavigate?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) => {
   return (
     <li className="pt-2">
       <a
         href={href}
+        onClick={onNavigate}
         className={`inline-block no-underline transition-colors hover:text-foreground ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}
       >
         {label}
@@ -666,6 +669,18 @@ const CourseDetailContainer = ({
       alert: false,
     },
   ].filter(({ text }) => Boolean(text));
+
+  // In the dialog the page doesn't scroll, so scroll the target inside the dialog instead of jumping the URL hash.
+  const handleTocNavigate = modal
+    ? (event: React.MouseEvent<HTMLAnchorElement>) => {
+        const href = event.currentTarget.getAttribute("href");
+        if (!href?.startsWith("#")) return;
+        const target = detailsRootRef.current?.querySelector(href);
+        if (!target) return;
+        event.preventDefault();
+        target.scrollIntoView({ block: "start" });
+      }
+    : undefined;
 
   return (
     <Fade>
@@ -1504,53 +1519,54 @@ const CourseDetailContainer = ({
           </CourseDetailSection>
 
           <CourseDetailSection id="toc">
-            <nav
-              className="hidden border-t border-border text-sm @4xl:col-start-2 @4xl:row-start-4 @4xl:block"
-              onClick={
-                modal
-                  ? (event) => {
-                      if (!(event.target instanceof Element)) return;
-                      const href = event.target
-                        .closest("a")
-                        ?.getAttribute("href");
-                      if (!href?.startsWith("#")) return;
-                      const target =
-                        detailsRootRef.current?.querySelector(href);
-                      if (!target) return;
-                      event.preventDefault();
-                      target.scrollIntoView({ block: "start" });
-                    }
-                  : undefined
-              }
-            >
+            <nav className="hidden border-t border-border text-sm @4xl:col-start-2 @4xl:row-start-4 @4xl:block">
               <ul className="sticky top-4 list-none">
                 {hasEnrolmentNotes && (
                   <TOCNavItem
+                    onNavigate={handleTocNavigate}
                     href="#before-enrol"
                     label={details.before_enrol}
                   />
                 )}
                 {course.prerequisites && (
                   <TOCNavItem
+                    onNavigate={handleTocNavigate}
                     href="#prerequesites"
                     label={details.prerequesites}
                   />
                 )}
                 {!missingSyllabus && (
-                  <TOCNavItem href="#syllabus" label={details.syllabus_title} />
+                  <TOCNavItem
+                    onNavigate={handleTocNavigate}
+                    href="#syllabus"
+                    label={details.syllabus_title}
+                  />
                 )}
                 {moduleKey && (
                   <TOCNavItem
+                    onNavigate={handleTocNavigate}
                     href="#native-reviews"
                     label={details.native_reviews.title}
                   />
                 )}
                 {hasGrades && (
-                  <TOCNavItem href="#grades" label={details.grades_title} />
+                  <TOCNavItem
+                    onNavigate={handleTocNavigate}
+                    href="#grades"
+                    label={details.grades_title}
+                  />
                 )}
-                <TOCNavItem href="#other" label={details.related_courses} />
+                <TOCNavItem
+                  onNavigate={handleTocNavigate}
+                  href="#other"
+                  label={details.related_courses}
+                />
                 {hasCourseChanges && (
-                  <TOCNavItem href="#changes" label={details.changes.title} />
+                  <TOCNavItem
+                    onNavigate={handleTocNavigate}
+                    href="#changes"
+                    label={details.changes.title}
+                  />
                 )}
               </ul>
             </nav>
