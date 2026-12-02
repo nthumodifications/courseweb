@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { getEnrollmentSeries } from "./enrollment-history";
+import {
+  getEnrollmentSeries,
+  hasRecentEnrollmentChange,
+} from "./enrollment-history";
 
 const row = (recorded_on: string, enrolled: number, capacity = 60) => ({
   recorded_on,
@@ -35,5 +38,28 @@ describe("getEnrollmentSeries", () => {
         "2026-12-09",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("hasRecentEnrollmentChange", () => {
+  const now = new Date("2026-12-02T00:00:00Z");
+  test("is true when enrollment changed within the past two months", () => {
+    expect(
+      hasRecentEnrollmentChange(
+        [row("2026-06-01", 0), row("2026-11-20", 30)],
+        now,
+      ),
+    ).toBe(true);
+  });
+  test("is false when the last change is older than two months", () => {
+    expect(
+      hasRecentEnrollmentChange(
+        [row("2026-06-01", 0), row("2026-09-14", 30)],
+        now,
+      ),
+    ).toBe(false);
+  });
+  test("is false without rows", () => {
+    expect(hasRecentEnrollmentChange([], now)).toBe(false);
   });
 });

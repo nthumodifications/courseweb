@@ -48,7 +48,7 @@ const useScoreLabel = () => {
 
 export type ModuleStatProps = {
   value: string;
-  label?: string;
+  label: string;
   hint?: string;
   compact?: boolean;
 };
@@ -65,7 +65,7 @@ export const ModuleStat = ({
     >
       {value}
     </dd>
-    {label && <dt className="text-sm text-muted-foreground">{label}</dt>}
+    <dt className="text-sm text-muted-foreground">{label}</dt>
     {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
   </div>
 );

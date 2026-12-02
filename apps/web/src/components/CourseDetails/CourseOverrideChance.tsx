@@ -35,28 +35,36 @@ export const CourseOverrideChance = ({
   const estimate = estimateOverride(rows, semester, noExtraSelection);
   if (!estimate) return null;
 
-  return (
-    <dl className={asFact ? "flex gap-3 py-2" : undefined}>
-      {asFact && (
+  const value =
+    estimate.probability === null
+      ? labels.closed_value
+      : `${Math.round(estimate.probability * 100)}%`;
+  const basis =
+    estimate.probability === null
+      ? undefined
+      : labels.basis
+          .replace("{over}", String(estimate.overSemesters))
+          .replace("{total}", String(estimate.semesters));
+
+  // In the facts column the chance reads like the other rows: plain small text.
+  if (asFact)
+    return (
+      <dl className="flex gap-3 py-2">
         <dt className="w-[72px] shrink-0 text-xs text-muted-foreground">
           {labels.title}
         </dt>
-      )}
-      <ModuleStat
-        value={
-          estimate.probability === null
-            ? labels.closed_value
-            : `${Math.round(estimate.probability * 100)}%`
-        }
-        label={asFact ? undefined : labels.title}
-        hint={
-          estimate.probability === null
-            ? undefined
-            : labels.basis
-                .replace("{over}", String(estimate.overSemesters))
-                .replace("{total}", String(estimate.semesters))
-        }
-      />
+        <dd className="text-sm">
+          {value}
+          {basis && (
+            <span className="block text-xs text-muted-foreground">{basis}</span>
+          )}
+        </dd>
+      </dl>
+    );
+
+  return (
+    <dl>
+      <ModuleStat value={value} label={labels.title} hint={basis} />
     </dl>
   );
 };

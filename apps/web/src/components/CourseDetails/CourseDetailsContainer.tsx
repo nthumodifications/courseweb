@@ -1393,39 +1393,25 @@ const CourseDetailContainer = ({
                 />
               )}
               <DetailRow wideLabel label={details.teaching_language}>
-                <span
-                  className={cn(
-                    tagClass,
-                    english ? "bg-primary/10 text-primary" : "bg-muted",
-                  )}
-                >
-                  {english ? tags.english : tags.chinese}
-                </span>
+                {english ? tags.english : tags.chinese}
               </DetailRow>
               {generalEducation.length > 0 && (
                 <DetailRow wideLabel label={details.general_education}>
-                  <Badge variant="outline" className="font-normal">
-                    {generalEducation.join("・")}
-                  </Badge>
+                  {generalEducation.join("・")}
                 </DetailRow>
               )}
               {courseTags.length > 0 && (
                 <DetailRow wideLabel label={details.tags_label}>
-                  <div className="flex flex-wrap gap-1">
+                  <span>
                     {courseTags.map(({ text, alert }, index) => (
-                      <span
-                        key={index}
-                        className={cn(
-                          tagClass,
-                          alert
-                            ? "bg-destructive/10 text-destructive"
-                            : "bg-muted",
-                        )}
-                      >
-                        {text}
-                      </span>
+                      <Fragment key={index}>
+                        {index > 0 && "・"}
+                        <span className={cn(alert && "text-destructive")}>
+                          {text}
+                        </span>
+                      </Fragment>
                     ))}
-                  </div>
+                  </span>
                 </DetailRow>
               )}
               <CourseDetailSection

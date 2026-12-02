@@ -13,6 +13,7 @@ import supabase from "@/config/supabase";
 import useDictionary from "@/dictionaries/useDictionary";
 import {
   getEnrollmentSeries,
+  hasRecentEnrollmentChange,
   type EnrollmentPoint,
 } from "@/lib/enrollment-history";
 
@@ -51,6 +52,7 @@ const EnrollmentHistoryChart = ({
 
   const series = getEnrollmentSeries(data ?? [], updatedAt);
   if (series.length < 2) return null;
+  if (!hasRecentEnrollmentChange(data ?? [], new Date())) return null;
   const capacity = series.at(-1)?.capacity ?? 0;
   const peak = Math.max(...series.map((point) => point.enrolled));
 
