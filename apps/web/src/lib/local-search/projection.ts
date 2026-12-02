@@ -107,7 +107,7 @@ const asNullableDecodedString = (value: unknown): string | null =>
   value == null ? null : decodeCourseText(String(value));
 
 const asDecodedStringArray = (value: unknown): string[] =>
-  asStringArray(value).map(decodeCourseText);
+  asStringArray(value).map((text) => decodeCourseText(text));
 
 /**
  * Convert both the raw Supabase stand-in and the server's derived projection

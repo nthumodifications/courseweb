@@ -1,6 +1,7 @@
 export {
   cleanScrapedText,
   cleanScrapedHtmlText,
+  parseArchivedCourseRow,
 } from "@courseweb/shared/course-text";
 import { createClient } from "@supabase/supabase-js";
 import type { SyncEnvironment } from "./types";

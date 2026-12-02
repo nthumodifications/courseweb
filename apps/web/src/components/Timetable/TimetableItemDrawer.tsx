@@ -247,7 +247,7 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
         </div>
         <div className="text-sm text-muted-foreground">
           {decodeCourseText(course.name_en)} -{" "}
-          {course.teacher_en.map(decodeCourseText).join(", ")}
+          {course.teacher_en.map((text) => decodeCourseText(text)).join(", ")}
         </div>
         <div className="mt-1 flex flex-col gap-1">
           {meetingGroups.length > 0 ? (

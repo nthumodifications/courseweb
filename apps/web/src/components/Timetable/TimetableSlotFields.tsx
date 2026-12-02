@@ -97,7 +97,9 @@ export const useTimetableSlotFields = ({
       ? course.course.teacher_zh
           ?.map((name) => localizeData(decodeCourseText(name)))
           .join(", ")
-      : course.course.teacher_en?.map(decodeCourseText).join(", ");
+      : course.course.teacher_en
+          ?.map((text) => decodeCourseText(text))
+          .join(", ");
 
   const {
     containerRef: fitTextRef,
