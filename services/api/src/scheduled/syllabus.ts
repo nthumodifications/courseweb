@@ -5,13 +5,12 @@ import {
   parseHTML,
 } from "linkedom/worker";
 import { fullWidthToHalfWidth } from "../utils/characters";
-import { cleanCourseText } from "../utils/course-text";
+import {
+  cleanScrapedText,
+  cleanScrapedHtmlText,
+} from "@courseweb/shared/course-text";
 import { supabaseWithEnv } from "../config/supabase_server";
 import { fetchUpstream, UpstreamHttpError } from "../utils/upstream";
-
-const cleanScrapedHtmlText = (value: string) =>
-  cleanCourseText(value.replace(/<[^>]*>/g, "")).trim();
-const cleanScrapedText = (value: string) => cleanCourseText(value).trim();
 
 export const SCRAPER_USER_AGENT =
   "Mozilla/5.0 (compatible; NTHUModsBot/1.0; +https://nthumods.com)";

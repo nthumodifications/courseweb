@@ -1584,43 +1584,21 @@ describe("course text entity cleanup and ghost-department ranking", () => {
   });
 
   test("demotes ghost departments (XA, XZ, X, YZ) below regular courses unless explicitly queried", () => {
+    const course = (department: string, name_zh: string, name_en: string) =>
+      prepareSearchRecord({
+        raw_id: `11510${department.padEnd(4)}101000`,
+        semester: "11510",
+        department,
+        course: "1010",
+        class: "00",
+        name_zh,
+        name_en,
+      });
     const records = [
-      prepareSearchRecord({
-        raw_id: "11510XA  101000",
-        semester: "11510",
-        department: "XA",
-        course: "1010",
-        class: "00",
-        name_zh: "微積分",
-        name_en: "Calculus",
-      }),
-      prepareSearchRecord({
-        raw_id: "11510XZ  101000",
-        semester: "11510",
-        department: "XZ",
-        course: "1010",
-        class: "00",
-        name_zh: "微積分",
-        name_en: "Calculus",
-      }),
-      prepareSearchRecord({
-        raw_id: "11510MATH101000",
-        semester: "11510",
-        department: "MATH",
-        course: "1010",
-        class: "00",
-        name_zh: "微積分一",
-        name_en: "Calculus I",
-      }),
-      prepareSearchRecord({
-        raw_id: "11510ZY  101000",
-        semester: "11510",
-        department: "ZY",
-        course: "1010",
-        class: "00",
-        name_zh: "微積分服務學習",
-        name_en: "Calculus Service Learning",
-      }),
+      course("XA", "微積分", "Calculus"),
+      course("XZ", "微積分", "Calculus"),
+      course("MATH", "微積分一", "Calculus I"),
+      course("ZY", "微積分服務學習", "Calculus Service Learning"),
     ];
     const ids = [0, 1, 2, 3];
 

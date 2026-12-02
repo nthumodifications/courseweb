@@ -1,3 +1,7 @@
+import {
+  isGhostCourseDepartment,
+  queryTargetsGhostDepartment,
+} from "@courseweb/shared/departments";
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -28,25 +32,6 @@ const SCAN_LIMIT_WARNING =
 const INSTRUCTOR_MATCH_WARNING = "Instructor matching unavailable";
 const CACHE_CONTROL =
   "public, max-age=30, s-maxage=300, stale-while-revalidate=60";
-
-const GHOST_COURSE_DEPARTMENTS = new Set(["X", "XA", "XZ", "YZ"]);
-
-const isGhostCourseDepartment = (department: string | null | undefined) =>
-  typeof department === "string" &&
-  GHOST_COURSE_DEPARTMENTS.has(
-    department.normalize("NFKC").trim().toLocaleUpperCase("en-US"),
-  );
-
-const queryTargetsGhostDepartment = (query: string) => {
-  const normalized = query.normalize("NFKC").trim().toLocaleUpperCase("en-US");
-  if (!normalized) return false;
-  const compact = normalized.replace(/[\s:]+/g, "");
-  const codeMatch = /^(?:\d{5})?([A-Z]+)\d{2,}$/.exec(compact);
-  if (codeMatch && GHOST_COURSE_DEPARTMENTS.has(codeMatch[1]!)) return true;
-  return normalized
-    .split(/\s+/)
-    .some((token) => GHOST_COURSE_DEPARTMENTS.has(token));
-};
 
 type CourseCodeQuery = {
   department: string;
@@ -853,11 +838,22 @@ export const searchSupabase = async (
   }
 
   const demoteGhosts = !queryTargetsGhostDepartment(query);
+  const ghostDepartmentStatus = new Map<string, boolean>();
+  const isGhostDepartment = (department: string | null | undefined) => {
+    if (typeof department !== "string") return false;
+    if (!ghostDepartmentStatus.has(department)) {
+      ghostDepartmentStatus.set(
+        department,
+        isGhostCourseDepartment(department),
+      );
+    }
+    return ghostDepartmentStatus.get(department)!;
+  };
   const sortedCourses = [...filteredCourses].sort((a, b) => {
     if (demoteGhosts) {
       const ghostDifference =
-        Number(isGhostCourseDepartment(a.department)) -
-        Number(isGhostCourseDepartment(b.department));
+        Number(isGhostDepartment(a.department)) -
+        Number(isGhostDepartment(b.department));
       if (ghostDifference !== 0) return ghostDifference;
     }
     return (

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCourseHoverPreview } from "@/hooks/useCourseHoverPreview";
 import type { CourseDefinition } from "@/config/supabase";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
@@ -30,16 +30,7 @@ const SelectCourseButton = ({
     setFavourites,
     setHoverCourse,
   } = useUserTimetable();
-  const isHoveringAddRef = useRef(false);
-
-  useEffect(() => {
-    return () => {
-      if (isHoveringAddRef.current) {
-        isHoveringAddRef.current = false;
-        setHoverCourse(null);
-      }
-    };
-  }, [setHoverCourse]);
+  const handleAddHover = useCourseHoverPreview(course, setHoverCourse);
 
   const dict = useDictionary();
   const courseSemester = courseId.slice(0, 5) as Semester;
@@ -49,17 +40,6 @@ const SelectCourseButton = ({
   const isInFavourites = favourites.includes(courseId);
   const handleToggleFavourite = () => {
     setFavourites((previous) => toggleFavourite(previous, courseId));
-  };
-
-  const handleAddHover = (hovering: boolean) => {
-    if (!course) return;
-    if (hovering) {
-      isHoveringAddRef.current = true;
-      setHoverCourse(course);
-    } else if (isHoveringAddRef.current) {
-      isHoveringAddRef.current = false;
-      setHoverCourse(null);
-    }
   };
 
   const handleAddCourse = () => {

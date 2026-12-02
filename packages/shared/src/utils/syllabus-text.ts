@@ -1,3 +1,5 @@
+import { cleanCourseText } from "./course-text";
+
 export type SyllabusSectionKey =
   | "description"
   | "textbooks"
@@ -20,55 +22,9 @@ export type CleanSyllabusContent = {
   sections: SyllabusSection[];
 };
 
-const ENTITY_NAMES: Record<string, string> = {
-  amp: "&",
-  apos: "'",
-  gt: ">",
-  lt: "<",
-  nbsp: " ",
-  quot: '"',
-};
-
 const CONTROL_CHARACTERS =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 const SECTION_SEPARATOR = /[:：]/u;
-
-const decodeEntitiesOnce = (value: string) =>
-  value.replace(
-    /&(?:#(\d+)|#x([\da-f]+)|([a-z][\da-z]+));/gi,
-    (entity, decimal, hexadecimal, name) => {
-      if (decimal) {
-        const codePoint = Number(decimal);
-        if (codePoint === 0xa0) return " ";
-        return Number.isInteger(codePoint) &&
-          codePoint >= 0 &&
-          codePoint <= 0x10ffff
-          ? String.fromCodePoint(codePoint)
-          : entity;
-      }
-      if (hexadecimal) {
-        const codePoint = Number.parseInt(hexadecimal, 16);
-        if (codePoint === 0xa0) return " ";
-        return Number.isInteger(codePoint) &&
-          codePoint >= 0 &&
-          codePoint <= 0x10ffff
-          ? String.fromCodePoint(codePoint)
-          : entity;
-      }
-      return ENTITY_NAMES[name.toLowerCase()] ?? entity;
-    },
-  );
-
-/** Decode the entities emitted by the registrar, including double-encoded ones. */
-const decodeEntities = (value: string) => {
-  let decoded = value;
-  for (let pass = 0; pass < 3; pass++) {
-    const next = decodeEntitiesOnce(decoded);
-    if (next === decoded) break;
-    decoded = next;
-  }
-  return decoded;
-};
 
 const normalizeLineEndings = (value: string) => value.replace(/\r\n?/g, "\n");
 
@@ -96,7 +52,7 @@ const trimTrailingWhitespace = (value: string) =>
 
 const prepareText = (value: string, keepTabs = false, trimTrailing = true) => {
   const prepared = stripControls(
-    decodeEntities(normalizeLineEndings(value)),
+    cleanCourseText(normalizeLineEndings(value)),
     keepTabs,
   );
   return trimTrailing ? trimTrailingWhitespace(prepared) : prepared;
@@ -642,6 +598,8 @@ const stripOneLeadingKeywordLabel = (value: string) => {
 };
 
 const stripMarkupTags = (value: string) => {
+  if (!value.includes("<")) return value;
+
   let output = "";
   let textStart = 0;
   let tagStart = -1;
@@ -672,12 +630,18 @@ export const cleanKeywords = (
 ): string[] => {
   if (raw == null) return [];
   const joined = Array.isArray(raw) ? raw.join(",") : raw;
-  const value = stripControls(normalizeLineEndings(decodeEntities(joined)));
+  const value = stripControls(normalizeLineEndings(cleanCourseText(joined)));
+  if (!value.trim()) return [];
   const withoutLabel = stripLeadingKeywordLabels(stripMarkupTags(value));
   const seen = new Set<string>();
+  const rawSeen = new Set<string>();
   const keywords: string[] = [];
   for (const keyword of withoutLabel.split(/[,，、;；\n]+/u)) {
-    let cleaned = stripOneLeadingKeywordLabel(keyword).trim();
+    const trimmed = keyword.trim();
+    if (rawSeen.has(trimmed)) continue;
+    rawSeen.add(trimmed);
+
+    let cleaned = stripOneLeadingKeywordLabel(trimmed).trim();
     cleaned = stripTrailingPeriods(cleaned).trim();
     if (!cleaned) continue;
     const identity = cleaned.toLocaleLowerCase("zh-TW");

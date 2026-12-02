@@ -552,7 +552,7 @@ export const scrapeArchivedCourses = async (
 
           const note_html = cells[7].innerHTML.split(/<br\s*\/?>/i);
 
-          note_html.forEach((text) => {
+          note_html.forEach((text: string) => {
             if (text.includes('<font color="black">')) {
               const cleanedText = cleanScrapedHtmlText(text);
 
@@ -560,13 +560,13 @@ export const scrapeArchivedCourses = async (
             } else if (text.includes('<font color="blue">')) {
               const cleanedText = cleanScrapedHtmlText(text);
 
-              cleanedText.split("/").forEach((text) => {
+              cleanedText.split("/").forEach((text: string) => {
                 cross_discipline.push(text.replace("(跨領域)", "").trim());
               });
             } else if (text.includes('<font color="#5F04B4">')) {
               const cleanedText = cleanScrapedHtmlText(text);
 
-              cleanedText.split("/").forEach((text) => {
+              cleanedText.split("/").forEach((text: string) => {
                 if (text.includes("(第一專長)")) {
                   first_specialty.push(text.replace("(第一專長)", "").trim());
                 } else if (text.includes("(第二專長)")) {
@@ -619,9 +619,9 @@ export const scrapeArchivedCourses = async (
           ).replace("/", "");
           const required_optional_note = required_optional_note_cell
             ?.split(",")
-            .filter((text) => text.trim() !== "");
+            .filter((text: string) => text.trim() !== "");
 
-          required_optional_note?.forEach((note) => {
+          required_optional_note?.forEach((note: string) => {
             if (note.includes("必修")) {
               comp.push(note.replace("必修", "").trim());
             } else {

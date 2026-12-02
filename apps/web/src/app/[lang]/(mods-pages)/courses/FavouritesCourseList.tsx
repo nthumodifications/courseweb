@@ -1,7 +1,8 @@
 import { GripVertical } from "lucide-react";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import useDictionary from "@/dictionaries/useDictionary";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
+import { useCourseHoverPreview } from "@/hooks/useCourseHoverPreview";
 import { Button, EmptyState, ErrorState } from "@courseweb/ui";
 import CourseListItem from "@/components/Courses/CourseListItem";
 import CourseListItemSkeleton from "@/components/Courses/CourseListItemSkeleton";
@@ -53,30 +54,10 @@ const FavouriteCourseActionsContainer = ({
     setHoverCourse,
   } = useUserTimetable();
   const dict = useDictionary();
-  const isHoveringAddRef = useRef(false);
-
-  useEffect(() => {
-    return () => {
-      if (isHoveringAddRef.current) {
-        isHoveringAddRef.current = false;
-        setHoverCourse(null);
-      }
-    };
-  }, [setHoverCourse]);
+  const handleAddHoverChange = useCourseHoverPreview(course, setHoverCourse);
 
   const unfavourite = () => {
     setFavourites((previous) => removeFavourite(previous, courseId));
-  };
-
-  const handleAddHoverChange = (hovering: boolean) => {
-    if (!course) return;
-    if (hovering) {
-      isHoveringAddRef.current = true;
-      setHoverCourse(course);
-    } else if (isHoveringAddRef.current) {
-      isHoveringAddRef.current = false;
-      setHoverCourse(null);
-    }
   };
 
   return (

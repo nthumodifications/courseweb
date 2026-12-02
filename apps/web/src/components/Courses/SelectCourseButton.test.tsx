@@ -1,9 +1,23 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
 import { installTestDom } from "@/testDom";
 import type { CourseDefinition } from "@/config/supabase";
 import zh from "@/dictionaries/zh.json";
+
+process.env.VITE_COURSEWEB_API_URL ??= "https://api.example.test";
+process.env.VITE_NTHUMODS_AUTH_URL ??= "https://auth.example.test";
+
+// Snapshot exports before mocking: Bun module mocks affect later test files too.
+const actualTimetable = {
+  ...(await import("@/hooks/contexts/useUserTimetable")),
+};
+const actualDictionary = { ...(await import("@/dictionaries/useDictionary")) };
+
+afterAll(() => {
+  mock.module("@/hooks/contexts/useUserTimetable", () => actualTimetable);
+  mock.module("@/dictionaries/useDictionary", () => actualDictionary);
+});
 
 const addCourse = mock(() => undefined);
 const deleteCourse = mock(() => undefined);
@@ -16,6 +30,7 @@ mock.module("@/dictionaries/useDictionary", () => ({
 }));
 
 mock.module("@/hooks/contexts/useUserTimetable", () => ({
+  ...actualTimetable,
   default: () => ({
     isCourseSelected: () => selected,
     addCourse,
