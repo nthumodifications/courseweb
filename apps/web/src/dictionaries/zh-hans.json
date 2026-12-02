@@ -471,6 +471,7 @@
       "stale_data": "数据 {days} 天前更新",
       "timetable_fit": "放得进你的课表，没有冲堂",
       "timetable_clash": "与「{name}」冲堂",
+      "timetable_added": "已在你的课表中",
       "show_timetable": "看课表",
       "time_venue": "时间 / 地点",
       "no_time": "未排时间",

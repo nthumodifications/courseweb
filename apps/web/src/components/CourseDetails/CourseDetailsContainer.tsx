@@ -71,6 +71,7 @@ import ClampedSyllabusDescription from "./ClampedSyllabusDescription";
 import MiniTimetable from "@/components/Courses/MiniTimetable";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import type { TimetabledCourse } from "@/helpers/timetable";
+import type { Semester } from "@/types/courses";
 import { getFavouriteCourseConflicts } from "@/app/[lang]/(mods-pages)/courses/favouriteCourseConflicts";
 import { decodeCourseText } from "@/lib/course-text";
 import { isEnglishCourseLanguage } from "@/lib/course-language";
@@ -302,12 +303,7 @@ const CourseDetailContainer = ({
   const dict = useDictionary();
   const localizeData = useLocalizedZhData();
   const { openCourse } = useCourseLink();
-  const {
-    semester: timetableSemester,
-    getSemesterCourses,
-    isCourseSelected,
-    colorMap,
-  } = useUserTimetable();
+  const { getSemesterCourses, isCourseSelected, colorMap } = useUserTimetable();
   const courseStatisticsClient = client as unknown as CourseStatisticsApi;
 
   // Use React Query to fetch the course data
@@ -623,13 +619,14 @@ const CourseDetailContainer = ({
     course.semester,
     new Date(),
   );
-  const currentCourses = getSemesterCourses(timetableSemester);
   const getClashingCourse = (
     offering: TimetabledCourse & { semester: string },
   ) =>
-    offering.semester === timetableSemester
-      ? getFavouriteCourseConflicts(offering, currentCourses)[0]
-      : undefined;
+    getFavouriteCourseConflicts(
+      offering,
+      getSemesterCourses(offering.semester as Semester),
+    )[0];
+  const courseInTimetable = isCourseSelected(course.raw_id);
   const conflict = getClashingCourse(course);
   const relatedGroups = new Map<string, typeof otherClasses>();
   for (const offering of otherClasses) {
@@ -769,7 +766,7 @@ const CourseDetailContainer = ({
                   <span className="min-w-0 whitespace-normal">
                     {localizeData(decodeCourseText(course.name_zh))}
                   </span>
-                  <span className="text-base font-medium">
+                  <span>
                     {course.teacher_zh?.map((displayName, index) => (
                       <Fragment key={`${displayName}-${index}`}>
                         {index > 0 ? "," : ""}
@@ -1269,45 +1266,46 @@ const CourseDetailContainer = ({
               </div>
             </CourseDetailSection>
 
-            {course.semester === timetableSemester &&
-              !isCourseSelected(course.raw_id) && (
-                <details className="group">
-                  <summary
-                    className={cn(
-                      "flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden",
-                      conflict
-                        ? "bg-destructive/10 text-destructive"
-                        : "bg-primary/10 text-primary",
-                    )}
-                  >
-                    <span className="flex items-center gap-2">
-                      {conflict ? (
-                        <span
-                          className="size-2 shrink-0 rounded-full bg-destructive"
-                          style={{ backgroundColor: colorMap[conflict.raw_id] }}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Check aria-hidden="true" className="size-4 shrink-0" />
-                      )}
-                      {conflict
-                        ? details.timetable_clash.replace(
-                            "{name}",
-                            localizeData(conflict.name_zh),
-                          )
-                        : details.timetable_fit}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      {details.show_timetable}
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 group-open:rotate-180"
-                      />
-                    </span>
-                  </summary>
-                  <MiniTimetable semester={course.semester} />
-                </details>
-              )}
+            <details className="group">
+              <summary
+                className={cn(
+                  "flex cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden",
+                  conflict
+                    ? "bg-destructive/10 text-destructive"
+                    : courseInTimetable
+                      ? "bg-muted text-foreground"
+                      : "bg-primary/10 text-primary",
+                )}
+              >
+                <span className="flex items-center gap-2">
+                  {conflict ? (
+                    <span
+                      className="size-2 shrink-0 rounded-full bg-destructive"
+                      style={{ backgroundColor: colorMap[conflict.raw_id] }}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Check aria-hidden="true" className="size-4 shrink-0" />
+                  )}
+                  {conflict
+                    ? details.timetable_clash.replace(
+                        "{name}",
+                        localizeData(conflict.name_zh),
+                      )
+                    : courseInTimetable
+                      ? details.timetable_added
+                      : details.timetable_fit}
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  {details.show_timetable}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 group-open:rotate-180"
+                  />
+                </span>
+              </summary>
+              <MiniTimetable semester={course.semester} />
+            </details>
 
             <div className="divide-y divide-border">
               <DetailRow wideLabel label={details.time_venue}>

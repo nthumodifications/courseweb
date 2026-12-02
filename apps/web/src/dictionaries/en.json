@@ -471,6 +471,7 @@
       "stale_data": "Data {days} days old",
       "timetable_fit": "Fits your timetable with no clashes",
       "timetable_clash": "Clashes with “{name}”",
+      "timetable_added": "Already in your timetable",
       "show_timetable": "View timetable",
       "time_venue": "Time / Venue",
       "no_time": "Time not scheduled",
