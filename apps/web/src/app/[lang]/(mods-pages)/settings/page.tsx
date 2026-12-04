@@ -3,8 +3,6 @@
 import useDictionary from "@/dictionaries/useDictionary";
 import { useSettings } from "@/hooks/contexts/settings";
 import { useTheme } from "@/hooks/contexts/theme";
-import { TimetableThemeList } from "./TimetableThemeList";
-import TimetablePreview from "./TimetablePreview";
 import {
   Switch,
   Select,
@@ -15,12 +13,9 @@ import {
 } from "@courseweb/ui";
 import { Language } from "@/types/settings";
 import Footer from "@/components/Footer";
-import TimetablePreferences from "./TimetablePreferences";
-import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { useLocalStorage } from "usehooks-ts";
 import { AIPreferencesPanel } from "./AIPreferences";
 import { ThemeSection } from "./ThemeSection";
-import { WidgetSection } from "./WidgetSection";
 import { BottomNavSection } from "./BottomNavSection";
 import { SidebarNavSection } from "./SidebarNavSection";
 import { SettingsSidebar } from "./SettingsSidebar";
@@ -37,16 +32,7 @@ import {
   SettingsSearchableBlock,
   SettingsSearchProvider,
 } from "./settingsSearch";
-import {
-  Monitor,
-  Calendar,
-  LayoutGrid,
-  Sparkles,
-  Shield,
-  Palette,
-  UserRound,
-  Bell,
-} from "lucide-react";
+import { Monitor, Sparkles, Palette, UserRound, Bell } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const SettingsPage = () => {
@@ -55,18 +41,15 @@ const SettingsPage = () => {
     setDarkMode,
     language,
     setLanguage,
+    homeCampus,
+    setHomeCampus,
     showAcademicCalendar,
     setShowAcademicCalendar,
     analytics,
     setAnalytics,
   } = useSettings();
   const { compactHeader, toggleCompactHeader } = useTheme();
-  const { preferences, setPreferences } = useUserTimetable();
   const [customCSS, setCustomCSS] = useLocalStorage("custom_css", "");
-  const [timetableVertical, setTimetableVertical] = useLocalStorage(
-    "timetable_vertical",
-    true,
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const dict = useDictionary();
   const pendingSectionRef = useRef<string | null>(null);
@@ -103,29 +86,14 @@ const SettingsPage = () => {
   const sections = useMemo(
     () => [
       {
-        id: "appearance",
-        title: dict.settings.appearance.title,
-        icon: <Palette className="h-5 w-5" />,
-      },
-      {
-        id: "display",
-        title: dict.settings.display.title,
+        id: "general",
+        title: dict.settings.general.title,
         icon: <Monitor className="h-5 w-5" />,
       },
       {
-        id: "calendar",
-        title: dict.settings.calendar.title,
-        icon: <Calendar className="h-5 w-5" />,
-      },
-      {
-        id: "timetable",
-        title: dict.settings.timetable.title,
-        icon: <LayoutGrid className="h-5 w-5" />,
-      },
-      {
-        id: "ai",
-        title: dict.settings.ai.title,
-        icon: <Sparkles className="h-5 w-5" />,
+        id: "appearance",
+        title: dict.settings.appearance.title,
+        icon: <Palette className="h-5 w-5" />,
       },
       {
         id: "account",
@@ -138,14 +106,9 @@ const SettingsPage = () => {
         icon: <Bell className="h-5 w-5" />,
       },
       {
-        id: "privacy",
-        title: dict.settings.privacy.title,
-        icon: <Shield className="h-5 w-5" />,
-      },
-      {
-        id: "advanced",
-        title: dict.settings.advanced.title,
-        icon: <LayoutGrid className="h-5 w-5" />,
+        id: "ai",
+        title: dict.settings.ai.title,
+        icon: <Sparkles className="h-5 w-5" />,
       },
     ],
     [dict],
@@ -187,6 +150,7 @@ const SettingsPage = () => {
     dict.settings.appearance.reset,
   ];
   const navigationSearchKeywords = [
+    dict.settings.display.title,
     dict.settings.display.bottom_nav.title,
     dict.settings.display.sidebar_nav.title,
     dict.navigation.today,
@@ -194,34 +158,6 @@ const SettingsPage = () => {
     dict.navigation.bus,
     dict.navigation.apps,
     dict.navigation.settings,
-  ];
-  const widgetSearchKeywords = [
-    dict.settings.calendar.widget_dashboard.columns,
-    dict.settings.calendar.widget_dashboard.widgets,
-    ...Object.values(
-      dict.settings.calendar.widget_dashboard.widget_options,
-    ).map((widget) => widget.title),
-  ];
-  const timetablePreferencesSearchKeywords = [
-    dict.settings.timetable.home_campus,
-    ...Object.values(dict.settings.timetable.home_campus_options),
-    dict.settings.timetable.language,
-    ...Object.values(dict.settings.timetable.language_options),
-    dict.settings.timetable.font_size,
-    ...Object.values(dict.settings.timetable.font_size_options),
-    dict.settings.timetable.font_family,
-    ...Object.values(dict.settings.timetable.font_family_options),
-    dict.settings.timetable.alignment,
-    ...Object.values(dict.settings.timetable.align),
-    dict.settings.timetable.fields_order,
-    dict.settings.timetable.slot_title,
-    dict.settings.timetable.slot_code,
-    dict.settings.timetable.slot_time,
-    dict.settings.timetable.slot_venue,
-    dict.settings.timetable.slot_teacher,
-    dict.settings.timetable.slot_credits,
-    dict.settings.timetable.move_up,
-    dict.settings.timetable.move_down,
   ];
   const aiSearchKeywords = [
     dict.settings.ai.profile.title,
@@ -272,36 +208,15 @@ const SettingsPage = () => {
               onQueryChange={setSearchQuery}
             />
             <div className="settings-search-results flex min-w-0 flex-col gap-4">
-              {/* Appearance Settings */}
-              <SettingsSection
-                id="appearance"
-                title={dict.settings.appearance.title}
-              >
-                <SettingsSearchableBlock keywords={appearanceSearchKeywords}>
-                  <ThemeSection />
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* Display Settings */}
-              <SettingsSection id="display" title={dict.settings.display.title}>
-                <SettingItem
-                  id="setting-dark-mode"
-                  title={dict.settings.display.dark_mode.title}
-                  searchKeywords={[
-                    dict.settings.appearance.title,
-                    dict.settings.appearance.preset.title,
-                  ]}
-                  control={
-                    <Switch checked={darkMode} onCheckedChange={setDarkMode} />
-                  }
-                />
-
+              {/* General Settings */}
+              <SettingsSection id="general" title={dict.settings.general.title}>
                 <SettingItem
                   id="setting-language"
                   title={dict.settings.display.language.title}
-                  searchKeywords={Object.values(
-                    dict.settings.display.language_options,
-                  )}
+                  searchKeywords={[
+                    dict.settings.display.title,
+                    ...Object.values(dict.settings.display.language_options),
+                  ]}
                   control={
                     <Select
                       value={language}
@@ -328,12 +243,47 @@ const SettingsPage = () => {
                 />
 
                 <SettingItem
-                  id="setting-compact-header"
-                  title={dict.settings.display.compact_header.title}
+                  id="setting-home-campus"
+                  title={dict.settings.timetable.home_campus}
+                  searchKeywords={[
+                    dict.settings.timetable.home_campus,
+                    ...Object.values(
+                      dict.settings.timetable.home_campus_options,
+                    ),
+                  ]}
+                  control={
+                    <Select
+                      value={homeCampus}
+                      onValueChange={(value) =>
+                        setHomeCampus(value as "none" | "main" | "nanda")
+                      }
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">
+                          {dict.settings.timetable.home_campus_options.none}
+                        </SelectItem>
+                        <SelectItem value="main">
+                          {dict.settings.timetable.home_campus_options.main}
+                        </SelectItem>
+                        <SelectItem value="nanda">
+                          {dict.settings.timetable.home_campus_options.nanda}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  }
+                />
+
+                <SettingItem
+                  id="setting-academic-calendar"
+                  title={dict.settings.calendar.academic_calendar.title}
+                  searchKeywords={[dict.settings.calendar.title]}
                   control={
                     <Switch
-                      checked={compactHeader}
-                      onCheckedChange={toggleCompactHeader}
+                      checked={showAcademicCalendar}
+                      onCheckedChange={setShowAcademicCalendar}
                     />
                   }
                 />
@@ -345,9 +295,6 @@ const SettingsPage = () => {
                     </h3>
                     <BottomNavSection />
                   </div>
-                </SettingsSearchableBlock>
-
-                <SettingsSearchableBlock keywords={navigationSearchKeywords}>
                   <div className="py-4">
                     <h3 className="mb-2 text-sm font-bold">
                       {dict.settings.display.sidebar_nav.title}
@@ -357,102 +304,45 @@ const SettingsPage = () => {
                 </SettingsSearchableBlock>
               </SettingsSection>
 
-              {/* Calendar Settings */}
+              {/* Appearance Settings */}
               <SettingsSection
-                id="calendar"
-                title={dict.settings.calendar.title}
+                id="appearance"
+                title={dict.settings.appearance.title}
               >
                 <SettingItem
-                  id="setting-academic-calendar"
-                  title={dict.settings.calendar.academic_calendar.title}
+                  id="setting-dark-mode"
+                  title={dict.settings.display.dark_mode.title}
+                  searchKeywords={[
+                    dict.settings.display.title,
+                    dict.settings.appearance.title,
+                    dict.settings.appearance.preset.title,
+                  ]}
+                  control={
+                    <Switch checked={darkMode} onCheckedChange={setDarkMode} />
+                  }
+                />
+
+                <SettingItem
+                  id="setting-compact-header"
+                  title={dict.settings.display.compact_header.title}
+                  searchKeywords={[dict.settings.display.title]}
                   control={
                     <Switch
-                      checked={showAcademicCalendar}
-                      onCheckedChange={setShowAcademicCalendar}
+                      checked={compactHeader}
+                      onCheckedChange={toggleCompactHeader}
                     />
                   }
                 />
 
-                <SettingsSearchableBlock keywords={widgetSearchKeywords}>
-                  <WidgetSection />
+                <SettingsSearchableBlock keywords={appearanceSearchKeywords}>
+                  <ThemeSection />
                 </SettingsSearchableBlock>
-              </SettingsSection>
 
-              {/* Timetable Settings */}
-              <SettingsSection
-                id="timetable"
-                title={dict.settings.timetable.title}
-              >
-                <SettingsSearchableBlock
-                  keywords={[dict.settings.timetable.vertical_preview]}
-                >
-                  <TimetablePreview />
-                </SettingsSearchableBlock>
-                <SettingItem
-                  id="setting-default-view"
-                  title={dict.settings.timetable.default_view.title}
-                  description={dict.settings.timetable.default_view.description}
-                  control={
-                    <Switch
-                      checked={timetableVertical}
-                      onCheckedChange={setTimetableVertical}
-                    />
-                  }
-                />
-                <SettingsSearchableBlock
-                  keywords={Object.values(dict.settings.timetable.theme.options)
-                    .concat(dict.settings.timetable.theme.title)
-                    .concat(Object.values(dict.settings.timetable.auto_color))}
-                >
-                  <TimetableThemeList />
-                </SettingsSearchableBlock>
-                <SettingsSearchableBlock
-                  keywords={timetablePreferencesSearchKeywords}
-                >
-                  <TimetablePreferences
-                    settings={preferences}
-                    onSettingsChange={setPreferences}
-                  />
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* AI Settings */}
-              <SettingsSection id="ai" title={dict.settings.ai.title}>
-                <SettingsSearchableBlock keywords={aiSearchKeywords}>
-                  <AIPreferencesPanel />
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* Account Settings */}
-              <AccountSection />
-
-              {/* Notification Settings */}
-              <NotificationsSection />
-
-              {/* Privacy Settings */}
-              <SettingsSection id="privacy" title={dict.settings.privacy.title}>
-                <SettingItem
-                  id="setting-analytics"
-                  title={dict.settings.privacy.analytics.title}
-                  description={dict.settings.privacy.analytics.description}
-                  control={
-                    <Switch
-                      checked={analytics}
-                      onCheckedChange={setAnalytics}
-                    />
-                  }
-                />
-              </SettingsSection>
-
-              {/* Advanced Settings */}
-              <SettingsSection
-                id="advanced"
-                title={dict.settings.advanced.title}
-              >
                 <SettingItem
                   id="setting-custom-css"
                   title={dict.settings.advanced.custom_css.title}
                   description={dict.settings.advanced.custom_css.description}
+                  searchKeywords={[dict.settings.advanced.title]}
                   control={
                     <textarea
                       value={customCSS}
@@ -465,6 +355,32 @@ const SettingsPage = () => {
                     />
                   }
                 />
+              </SettingsSection>
+
+              {/* Account & Data Settings */}
+              <AccountSection>
+                <SettingItem
+                  id="setting-analytics"
+                  title={dict.settings.privacy.analytics.title}
+                  description={dict.settings.privacy.analytics.description}
+                  searchKeywords={[dict.settings.privacy.title]}
+                  control={
+                    <Switch
+                      checked={analytics}
+                      onCheckedChange={setAnalytics}
+                    />
+                  }
+                />
+              </AccountSection>
+
+              {/* Notification Settings */}
+              <NotificationsSection />
+
+              {/* AI Settings */}
+              <SettingsSection id="ai" title={dict.settings.ai.title}>
+                <SettingsSearchableBlock keywords={aiSearchKeywords}>
+                  <AIPreferencesPanel />
+                </SettingsSearchableBlock>
               </SettingsSection>
 
               <SettingsSearchEmptyState />

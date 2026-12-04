@@ -199,6 +199,7 @@
       "subscribe_calendar": "Subscribe to calendar",
       "share_timetable": "Share timetable",
       "customizations": "Customizations",
+      "customize_appearance": "Customize appearance",
       "community": "Community"
     },
     "custom_items": {
@@ -1311,6 +1312,9 @@
       "no_results": "No settings match “{query}”"
     },
     "move_item": "Move item",
+    "general": {
+      "title": "General"
+    },
     "appearance": {
       "title": "Appearance",
       "preset": {
@@ -1400,7 +1404,7 @@
     "account": {
       "signin": "Sign In",
       "signout": "Sign Out",
-      "title": "Account",
+      "title": "Account & data",
       "description": "NTHU AIS Login",
       "syncDescription": "Sign in to sync your timetable and settings across devices.",
       "syncTitle": "Timetable sync",

@@ -199,6 +199,7 @@
       "subscribe_calendar": "订阅行事历",
       "share_timetable": "分享课表",
       "customizations": "自订项目",
+      "customize_appearance": "自订课表外观",
       "community": "社区"
     },
     "custom_items": {
@@ -1311,6 +1312,9 @@
       "no_results": "找不到符合「{query}」的设置"
     },
     "move_item": "移动项目",
+    "general": {
+      "title": "一般"
+    },
     "appearance": {
       "title": "外观",
       "preset": {
@@ -1400,7 +1404,7 @@
     "account": {
       "signin": "登录",
       "signout": "登出",
-      "title": "帐号",
+      "title": "帐号与数据",
       "description": "校务资讯系统代理登录",
       "syncDescription": "登录后即可在不同设备间同步课表与设置。",
       "syncTitle": "课表同步",

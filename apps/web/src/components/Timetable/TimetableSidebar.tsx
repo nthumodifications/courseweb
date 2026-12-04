@@ -43,7 +43,8 @@ import { useAuth } from "react-oidc-context";
 import { useQuery } from "@tanstack/react-query";
 import { useTimetableShare } from "@/hooks/useTimetableShare";
 import { toPrettySemester } from "@/helpers/semester";
-import { useMemo } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { lazyWithRetry } from "@/lib/chunk-recovery";
 import { TimetableCustomItemDrawer } from "./TimetableItemDrawer";
 import {
   CUSTOM_TIMETABLE_DAYS,
@@ -57,6 +58,10 @@ import {
 import { groupColorsByDepartment } from "@/helpers/timetableColors";
 import { filterHiddenCourseIds } from "@/helpers/timetableVisibility";
 import { toWebcalCalendarFeedUrl } from "@/lib/calendar-subscription";
+
+const TimetableCustomizationPanel = lazyWithRetry(
+  () => import("./TimetableCustomizationPanel"),
+);
 
 const createEmptyCustomItem = (color: string): CustomTimetableItem => ({
   // crypto.randomUUID rather than Math.random: the project already moved its
@@ -90,6 +95,13 @@ const TimetableSidebar = ({
   setVertical: (v: boolean) => void;
 }) => {
   const dict = useDictionary();
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [hasOpenedCustomize, setHasOpenedCustomize] = useState(false);
+
+  const openCustomize = () => {
+    setHasOpenedCustomize(true);
+    setCustomizeOpen(true);
+  };
 
   const {
     semester,
@@ -344,6 +356,9 @@ const TimetableSidebar = ({
                   {dict.timetable.sidebar.customizations}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={openCustomize}>
+                  {dict.timetable.sidebar.customize_appearance}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => handleGroupByDepartment(semester)}
                 >
@@ -433,6 +448,14 @@ const TimetableSidebar = ({
       )}
 
       <OpenCollectiveSponsorBanner />
+      {hasOpenedCustomize && (
+        <Suspense fallback={null}>
+          <TimetableCustomizationPanel
+            open={customizeOpen}
+            onOpenChange={setCustomizeOpen}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
