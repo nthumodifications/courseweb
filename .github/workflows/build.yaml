@@ -65,6 +65,10 @@ jobs:
         run: |
           bun run build
 
+      - name: Verify API Worker bundle
+        working-directory: services/api
+        run: bun run deploy -- --dry-run --outdir /tmp/wrangler-dry-run
+
       - name: Setup Node for layout guard
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -233,6 +237,11 @@ jobs:
         if: steps.tip.outputs.latest == 'true'
         run: bun install --frozen-lockfile
 
+      # Build shared workspace package so Wrangler can resolve @courseweb/shared/* exports
+      - name: Build shared package
+        if: steps.tip.outputs.latest == 'true'
+        run: bun run --cwd packages/shared build
+
       # Generate Prisma client for API service
       - name: Generate Prisma client
         if: steps.tip.outputs.latest == 'true'
@@ -339,6 +348,9 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Build shared package
+        run: bun run --cwd packages/shared build
 
       - name: Run course scraper
         working-directory: tools/data-sync
