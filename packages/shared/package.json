@@ -16,11 +16,13 @@
       "import": "./dist/semester.mjs"
     },
     "./course-text": {
+      "bun": "./src/utils/course-text.ts",
       "types": "./dist/utils/course-text.d.ts",
       "import": "./dist/utils/course-text.mjs",
       "require": "./dist/utils/course-text.js"
     },
     "./departments": {
+      "bun": "./src/constants/departments.ts",
       "types": "./dist/constants/departments.d.ts",
       "import": "./dist/constants/departments.mjs",
       "require": "./dist/constants/departments.js"
