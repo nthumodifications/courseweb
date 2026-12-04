@@ -9,21 +9,23 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "bun": "./src/index.ts",
       "import": "./dist/index.mjs"
     },
     "./semester": {
       "types": "./dist/semester.d.ts",
+      "bun": "./src/semester.ts",
       "import": "./dist/semester.mjs"
     },
     "./course-text": {
-      "bun": "./src/utils/course-text.ts",
       "types": "./dist/utils/course-text.d.ts",
+      "bun": "./src/utils/course-text.ts",
       "import": "./dist/utils/course-text.mjs",
       "require": "./dist/utils/course-text.js"
     },
     "./departments": {
-      "bun": "./src/constants/departments.ts",
       "types": "./dist/constants/departments.d.ts",
+      "bun": "./src/constants/departments.ts",
       "import": "./dist/constants/departments.mjs",
       "require": "./dist/constants/departments.js"
     }
