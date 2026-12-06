@@ -278,6 +278,9 @@ const RestoreSetting = ({
 
 interface AccountSettingsSectionProps {
   copy: AccountCopy;
+  sectionTitle?: string;
+  hideHeader?: boolean;
+  extraItems?: ReactNode;
   signedIn: boolean;
   user: AccountUser | null | undefined;
   syncStatus: TimetableSyncStatus;
@@ -292,6 +295,9 @@ interface AccountSettingsSectionProps {
 
 const AccountSettingsSection = ({
   copy,
+  sectionTitle,
+  hideHeader = false,
+  extraItems,
   signedIn,
   user,
   syncStatus,
@@ -309,7 +315,11 @@ const AccountSettingsSection = ({
   }
 
   return (
-    <SettingsSection id="account" title={copy.title}>
+    <SettingsSection
+      id="account"
+      title={sectionTitle ?? copy.title}
+      hideHeader={hideHeader}
+    >
       <AccountIdentitySetting
         copy={copy}
         signedIn={signedIn}
@@ -331,6 +341,7 @@ const AccountSettingsSection = ({
           description={restoreDescription}
         />
       )}
+      {extraItems}
     </SettingsSection>
   );
 };
@@ -429,7 +440,15 @@ const AccountBackupDialog = ({
   );
 };
 
-export const AccountSection = () => {
+export const AccountSection = ({
+  hideHeader = false,
+  sectionTitle,
+  children,
+}: {
+  hideHeader?: boolean;
+  sectionTitle?: string;
+  children?: ReactNode;
+} = {}) => {
   const dict = useDictionary();
   const { language } = useSettings();
   const {
@@ -508,6 +527,9 @@ export const AccountSection = () => {
     <>
       <AccountSettingsSection
         copy={dict.settings.account}
+        sectionTitle={sectionTitle}
+        hideHeader={hideHeader}
+        extraItems={children}
         signedIn={signedInState}
         user={user}
         syncStatus={syncStatus}

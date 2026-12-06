@@ -55,7 +55,6 @@ export function AIPreferencesPanel() {
     "success" | "auth" | "quota" | "unavailable" | "error" | null
   >(null);
   const [testedModel, setTestedModel] = useState<string | null>(null);
-  const [isSaved, setIsSaved] = useState(false);
   const [isDepartmentPickerOpen, setIsDepartmentPickerOpen] = useState(false);
 
   // Load departments from API using React Query
@@ -110,29 +109,27 @@ export function AIPreferencesPanel() {
     } catch {}
   }, []);
 
-  // Save settings
-  const saveSettings = () => {
-    localStorage.setItem(
-      "ai_user_preferences",
-      JSON.stringify({
-        department: settings.department,
-        entranceYear: settings.entranceYear,
-      }),
-    );
-
-    writeAiSettings({
-      useCustomKey: settings.useCustomKey,
-      apiKey: settings.apiKey,
+  // Persist changes immediately so AI preferences match every other setting
+  const updateSettings = (updater: (prev: AISettings) => AISettings) => {
+    setSettings((prev) => {
+      const next = updater(prev);
+      try {
+        localStorage.setItem(
+          "ai_user_preferences",
+          JSON.stringify({
+            department: next.department,
+            entranceYear: next.entranceYear,
+          }),
+        );
+        writeAiSettings({
+          useCustomKey: next.useCustomKey,
+          apiKey: next.apiKey,
+        });
+      } catch {
+        // ignore storage failures
+      }
+      return next;
     });
-
-    trackEvent("ai_chat_action", {
-      action: "settings_save",
-      surface: "settings",
-      key_mode: settings.useCustomKey ? "custom_key" : "default_key",
-    });
-
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2000);
   };
 
   // Test API key
@@ -237,7 +234,7 @@ export function AIPreferencesPanel() {
                           value={`${dept.department} (${dept.college})`}
                           keywords={[dept.department, dept.college]}
                           onSelect={() => {
-                            setSettings((s) => ({
+                            updateSettings((s) => ({
                               ...s,
                               department: dept.department,
                             }));
@@ -272,7 +269,7 @@ export function AIPreferencesPanel() {
           <Select
             value={settings.entranceYear}
             onValueChange={(v) =>
-              setSettings((s) => ({ ...s, entranceYear: v }))
+              updateSettings((s) => ({ ...s, entranceYear: v }))
             }
           >
             <SelectTrigger className="w-[160px]">
@@ -298,9 +295,14 @@ export function AIPreferencesPanel() {
         control={
           <Switch
             checked={settings.useCustomKey}
-            onCheckedChange={(v) =>
-              setSettings((s) => ({ ...s, useCustomKey: v }))
-            }
+            onCheckedChange={(v) => {
+              updateSettings((s) => ({ ...s, useCustomKey: v }));
+              trackEvent("ai_chat_action", {
+                action: "settings_save",
+                surface: "settings",
+                key_mode: v ? "custom_key" : "default_key",
+              });
+            }}
           />
         }
       />
@@ -317,7 +319,7 @@ export function AIPreferencesPanel() {
                   type="password"
                   value={settings.apiKey || ""}
                   onChange={(e) =>
-                    setSettings((s) => ({ ...s, apiKey: e.target.value }))
+                    updateSettings((s) => ({ ...s, apiKey: e.target.value }))
                   }
                   placeholder={dict.settings.ai.api_key.placeholder}
                 />
@@ -376,13 +378,6 @@ export function AIPreferencesPanel() {
           </div>
         </>
       )}
-
-      <div className="flex flex-row justify-end py-4">
-        <Button onClick={saveSettings}>
-          {isSaved && <Check className="h-4 w-4" />}
-          {dict.settings.ai.save}
-        </Button>
-      </div>
     </div>
   );
 }

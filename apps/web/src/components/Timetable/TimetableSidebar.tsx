@@ -43,7 +43,8 @@ import { useAuth } from "react-oidc-context";
 import { useQuery } from "@tanstack/react-query";
 import { useTimetableShare } from "@/hooks/useTimetableShare";
 import { toPrettySemester } from "@/helpers/semester";
-import { useMemo } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { lazyWithRetry } from "@/lib/chunk-recovery";
 import { TimetableCustomItemDrawer } from "./TimetableItemDrawer";
 import {
   CUSTOM_TIMETABLE_DAYS,
@@ -57,6 +58,10 @@ import {
 import { groupColorsByDepartment } from "@/helpers/timetableColors";
 import { filterHiddenCourseIds } from "@/helpers/timetableVisibility";
 import { toWebcalCalendarFeedUrl } from "@/lib/calendar-subscription";
+
+const TimetableCustomizationPanelDynamic = lazyWithRetry(
+  () => import("./TimetableCustomizationPanel"),
+);
 
 const createEmptyCustomItem = (color: string): CustomTimetableItem => ({
   // crypto.randomUUID rather than Math.random: the project already moved its
@@ -118,6 +123,7 @@ const TimetableSidebar = ({
   );
 
   const navigate = useNavigate();
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const { lang } = useParams<{ lang: string }>();
   const { isAuthenticated } = useAuth();
   const { listMyGroups } = useTimetableShare();
@@ -360,8 +366,20 @@ const TimetableSidebar = ({
                 >
                   {dict.timetable.actions.sort_by_credits}
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setCustomizeOpen(true)}>
+                  {dict.timetable.actions.customize_appearance}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            {customizeOpen && (
+              <Suspense fallback={null}>
+                <TimetableCustomizationPanelDynamic
+                  open={customizeOpen}
+                  onOpenChange={setCustomizeOpen}
+                />
+              </Suspense>
+            )}
 
             <Button
               type="button"

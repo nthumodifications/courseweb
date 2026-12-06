@@ -104,7 +104,8 @@
       "sync_ccxp": "同步校務系統",
       "group_dept": "依系所分顏色",
       "group_dept_short": "系所配色",
-      "sort_by_credits": "依學分排序"
+      "sort_by_credits": "依學分排序",
+      "customize_appearance": "自訂課表外觀"
     },
     "course_actions": {
       "course_location": "開課地點",
@@ -1311,8 +1312,37 @@
       "no_results": "找不到符合「{query}」的設定"
     },
     "move_item": "移動項目",
+    "back_to_settings": "設定",
+    "auto_saved_hint": "變更會即時自動儲存",
+    "general": {
+      "title": "一般",
+      "home_campus_description": "調整校車與出發提醒的預設方向",
+      "navigation": {
+        "title": "導覽列",
+        "description": "調整順序或隱藏不常用的分頁",
+        "count": "{count} 個項目"
+      }
+    },
+    "account_data_title": "帳號與資料",
+    "status": {
+      "on": "已開啟",
+      "off": "已關閉",
+      "configured": "已設定",
+      "not_configured": "未設定",
+      "clear": "清除",
+      "dark": "深色",
+      "light": "淺色"
+    },
     "appearance": {
       "title": "外觀",
+      "studio": {
+        "title": "主題與字型",
+        "description": "主題色票、中英文字型、圓角、密度與背景樣式"
+      },
+      "timetable": {
+        "title": "課表外觀",
+        "description": "課表色票、字體大小與顯示欄位順序"
+      },
       "preset": {
         "title": "主題預設",
         "themes": {
