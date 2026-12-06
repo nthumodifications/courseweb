@@ -3,9 +3,9 @@
 import useDictionary from "@/dictionaries/useDictionary";
 import { useSettings } from "@/hooks/contexts/settings";
 import { useTheme } from "@/hooks/contexts/theme";
-import { TimetableThemeList } from "./TimetableThemeList";
-import TimetablePreview from "./TimetablePreview";
+import { THEME_PRESETS } from "@/config/themePresets";
 import {
+  Button,
   Switch,
   Select,
   SelectContent,
@@ -15,22 +15,28 @@ import {
 } from "@courseweb/ui";
 import { Language } from "@/types/settings";
 import Footer from "@/components/Footer";
-import TimetablePreferences from "./TimetablePreferences";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
-import { useLocalStorage } from "usehooks-ts";
+import { useAccountActions } from "@/hooks/useAccountActions";
+import { usePushNotifications } from "@/lib/push/usePushNotifications";
+import { useLocalStorage, useMediaQuery } from "usehooks-ts";
+import { useLocation } from "react-router-dom";
 import { AIPreferencesPanel } from "./AIPreferences";
-import { ThemeSection } from "./ThemeSection";
-import { WidgetSection } from "./WidgetSection";
-import { BottomNavSection } from "./BottomNavSection";
-import { SidebarNavSection } from "./SidebarNavSection";
-import { SettingsSidebar } from "./SettingsSidebar";
+import { DEFAULT_NAV_ITEMS, type NavItemConfig } from "./BottomNavSection";
+import {
+  DEFAULT_SIDEBAR_NAV_ITEMS,
+  type SidebarNavItemConfig,
+} from "./SidebarNavSection";
+import { SettingsSidebar, type SettingsCategoryItem } from "./SettingsSidebar";
 import { SettingsSection } from "./SettingsSection";
-import { SettingItem } from "./SettingItem";
-import { MobileQuickNav } from "./MobileQuickNav";
-import { useScrollTracking } from "./useScrollTracking";
-import { AccountSection } from "./AccountSection";
+import { SettingActionRow, SettingItem } from "./SettingItem";
+import { AccountSection, getTimetableSyncStatus } from "./AccountSection";
 import { NotificationsSection } from "./NotificationsSection";
-import { SETTINGS_SECTION_IDS, SETTINGS_SETTING_IDS } from "./sectionHash";
+import { SettingsSheets } from "./SettingsSheets";
+import {
+  resolveSettingsHashTarget,
+  type SettingsSectionId,
+  type SettingsSheetId,
+} from "./sectionHash";
 import {
   SettingsSearchBar,
   SettingsSearchEmptyState,
@@ -38,16 +44,15 @@ import {
   SettingsSearchProvider,
 } from "./settingsSearch";
 import {
-  Monitor,
-  Calendar,
-  LayoutGrid,
+  SlidersHorizontal,
   Sparkles,
-  Shield,
   Palette,
   UserRound,
   Bell,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const SettingsPage = () => {
   const {
@@ -55,103 +60,199 @@ const SettingsPage = () => {
     setDarkMode,
     language,
     setLanguage,
+    homeCampus,
+    setHomeCampus,
     showAcademicCalendar,
     setShowAcademicCalendar,
     analytics,
     setAnalytics,
   } = useSettings();
-  const { compactHeader, toggleCompactHeader } = useTheme();
-  const { preferences, setPreferences } = useUserTimetable();
+  const {
+    config: themeConfig,
+    compactHeader,
+    toggleCompactHeader,
+  } = useTheme();
+  const {
+    timetableTheme,
+    timetableDataReady,
+    timetableSyncError,
+    timetableSyncStatus,
+  } = useUserTimetable();
+  const { isAuthenticated, user } = useAccountActions();
+  const notifications = usePushNotifications();
   const [customCSS, setCustomCSS] = useLocalStorage("custom_css", "");
-  const [timetableVertical, setTimetableVertical] = useLocalStorage(
-    "timetable_vertical",
-    true,
+  const [bottomNavItems] = useLocalStorage<NavItemConfig[]>(
+    "bottom_nav_items",
+    DEFAULT_NAV_ITEMS,
   );
-  const [searchQuery, setSearchQuery] = useState("");
+  const [sidebarNavItems] = useLocalStorage<SidebarNavItemConfig[]>(
+    "sidebar_nav_items",
+    DEFAULT_SIDEBAR_NAV_ITEMS,
+  );
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const location = useLocation();
   const dict = useDictionary();
-  const pendingSectionRef = useRef<string | null>(null);
 
-  const sectionIds = useMemo(() => [...SETTINGS_SECTION_IDS], []);
-  const settingIds = useMemo(() => [...SETTINGS_SETTING_IDS], []);
-  const { activeSection, scrollToSection } = useScrollTracking(
-    sectionIds,
-    settingIds,
-    searchQuery,
-  );
+  const [activeCategory, setActiveCategory] =
+    useState<SettingsSectionId>("general");
+  const [mobileCategory, setMobileCategory] =
+    useState<SettingsSectionId | null>(null);
+  const [openSheet, setOpenSheet] = useState<SettingsSheetId | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const isSearching = Boolean(searchQuery.trim());
 
-  const handleSectionClick = useCallback(
-    (id: string) => {
-      if (searchQuery.trim()) {
-        pendingSectionRef.current = id;
-        setSearchQuery("");
-        return;
-      }
-
-      scrollToSection(id);
-    },
-    [searchQuery, scrollToSection],
-  );
+  const applyHash = useCallback((hash: string) => {
+    const target = resolveSettingsHashTarget(hash);
+    if (!target) return;
+    setActiveCategory(target.section);
+    setMobileCategory(target.section);
+    if (target.sheet) {
+      setOpenSheet(target.sheet);
+    }
+    if (target.settingId) {
+      window.requestAnimationFrame(() => {
+        document
+          .getElementById(target.settingId!)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }, []);
 
   useEffect(() => {
-    const pendingSection = pendingSectionRef.current;
-    if (!searchQuery.trim() && pendingSection) {
-      pendingSectionRef.current = null;
-      scrollToSection(pendingSection);
+    const params = new URLSearchParams(location.search);
+    if (params.get("theme")) {
+      setActiveCategory("appearance");
+      setMobileCategory("appearance");
+      setOpenSheet("theme");
     }
-  }, [searchQuery, scrollToSection]);
+  }, [location.search]);
 
-  const sections = useMemo(
+  useEffect(() => {
+    if (location.hash) {
+      applyHash(location.hash);
+    }
+  }, [location.hash, applyHash]);
+
+  useEffect(() => {
+    const onHashChange = () => applyHash(window.location.hash);
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [applyHash]);
+
+  const handleSelectCategory = useCallback((id: string) => {
+    const next = id as SettingsSectionId;
+    setActiveCategory(next);
+    setMobileCategory(next);
+    setSearchQuery("");
+  }, []);
+
+  const currentPreset = useMemo(
+    () =>
+      THEME_PRESETS.find((preset) => preset.id === themeConfig.preset) ??
+      THEME_PRESETS[0],
+    [themeConfig.preset],
+  );
+  const currentPresetName =
+    dict.settings.appearance.preset.themes[
+      currentPreset.id as keyof typeof dict.settings.appearance.preset.themes
+    ] ?? currentPreset.id;
+  const currentFontKey = (themeConfig.font ??
+    "inter") as keyof typeof dict.settings.appearance.font.options;
+  const currentFontName =
+    dict.settings.appearance.font.options[currentFontKey] ?? currentFontKey;
+  const currentTimetableThemeName =
+    dict.settings.timetable.theme.options[
+      timetableTheme as keyof typeof dict.settings.timetable.theme.options
+    ] ?? timetableTheme;
+
+  const currentLanguageLabel =
+    language === "en"
+      ? dict.settings.display.language_options.en
+      : language === "zh-cn"
+        ? dict.settings.display.language_options.zh_cn
+        : dict.settings.display.language_options.zh;
+  const currentCampusLabel =
+    dict.settings.timetable.home_campus_options[homeCampus];
+
+  const enabledNavCount = (isDesktop ? sidebarNavItems : bottomNavItems).filter(
+    (item) => item.enabled,
+  ).length;
+  const navCountLabel = dict.settings.general.navigation.count.replace(
+    "{count}",
+    String(enabledNavCount),
+  );
+  const navRowTitle = isDesktop
+    ? dict.settings.display.sidebar_nav.title
+    : dict.settings.display.bottom_nav.title;
+
+  const signedIn = Boolean(isAuthenticated && user);
+  const syncStatus = getTimetableSyncStatus({
+    signedIn,
+    timetableDataReady,
+    timetableSyncError,
+    timetableSyncStatus,
+  });
+  const syncSummary =
+    syncStatus === "signed-out"
+      ? dict.settings.account.signin
+      : syncStatus === "error"
+        ? dict.settings.account.syncStatus.error
+        : syncStatus === "syncing"
+          ? dict.settings.account.syncStatus.syncing
+          : dict.settings.account.syncStatus.syncedNoTime;
+
+  const notificationsSummary = notifications.subscribed
+    ? dict.settings.status.on
+    : dict.settings.status.off;
+
+  const sections = useMemo<SettingsCategoryItem[]>(
     () => [
+      {
+        id: "general",
+        title: dict.settings.general.title,
+        icon: <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />,
+        summary:
+          homeCampus === "none"
+            ? currentLanguageLabel
+            : `${currentLanguageLabel}・${currentCampusLabel}`,
+      },
       {
         id: "appearance",
         title: dict.settings.appearance.title,
-        icon: <Palette className="h-5 w-5" />,
-      },
-      {
-        id: "display",
-        title: dict.settings.display.title,
-        icon: <Monitor className="h-5 w-5" />,
-      },
-      {
-        id: "calendar",
-        title: dict.settings.calendar.title,
-        icon: <Calendar className="h-5 w-5" />,
-      },
-      {
-        id: "timetable",
-        title: dict.settings.timetable.title,
-        icon: <LayoutGrid className="h-5 w-5" />,
-      },
-      {
-        id: "ai",
-        title: dict.settings.ai.title,
-        icon: <Sparkles className="h-5 w-5" />,
+        icon: <Palette className="h-4 w-4" aria-hidden="true" />,
+        summary: `${darkMode ? dict.settings.status.dark : dict.settings.status.light}・${currentPresetName}`,
       },
       {
         id: "account",
-        title: dict.settings.account.title,
-        icon: <UserRound className="h-5 w-5" />,
+        title: dict.settings.account_data_title,
+        icon: <UserRound className="h-4 w-4" aria-hidden="true" />,
+        summary: syncSummary,
       },
       {
         id: "notifications",
         title: dict.settings.notifications.title,
-        icon: <Bell className="h-5 w-5" />,
+        icon: <Bell className="h-4 w-4" aria-hidden="true" />,
+        summary: notificationsSummary,
       },
       {
-        id: "privacy",
-        title: dict.settings.privacy.title,
-        icon: <Shield className="h-5 w-5" />,
-      },
-      {
-        id: "advanced",
-        title: dict.settings.advanced.title,
-        icon: <LayoutGrid className="h-5 w-5" />,
+        id: "ai",
+        title: dict.settings.ai.title,
+        icon: <Sparkles className="h-4 w-4" aria-hidden="true" />,
       },
     ],
-    [dict],
+    [
+      dict,
+      homeCampus,
+      currentLanguageLabel,
+      currentCampusLabel,
+      darkMode,
+      currentPresetName,
+      syncSummary,
+      notificationsSummary,
+    ],
   );
 
-  const appearanceSearchKeywords = [
+  const appearanceStudioKeywords = [
     dict.settings.appearance.preset.title,
     ...Object.values(dict.settings.appearance.preset.themes),
     dict.settings.appearance.font.title,
@@ -161,32 +262,35 @@ const SettingsPage = () => {
     dict.settings.appearance.radius.title,
     ...Object.values(dict.settings.appearance.radius.options),
     dict.settings.appearance.font_scale.title,
-    dict.settings.appearance.font_scale.small,
-    dict.settings.appearance.font_scale.large,
     dict.settings.appearance.density.title,
     dict.settings.appearance.density.compact,
     dict.settings.appearance.density.comfortable,
     dict.settings.appearance.density.spacious,
     dict.settings.appearance.transition_speed.title,
-    dict.settings.appearance.transition_speed.instant,
-    dict.settings.appearance.transition_speed.fast,
-    dict.settings.appearance.transition_speed.default,
-    dict.settings.appearance.transition_speed.slow,
     dict.settings.appearance.background.title,
-    dict.settings.appearance.background.from,
-    dict.settings.appearance.background.to,
-    dict.settings.appearance.background.solid,
-    dict.settings.appearance.background.gradient,
-    dict.settings.appearance.background.dots,
-    dict.settings.appearance.background.lines,
-    dict.settings.appearance.background.noise,
     dict.settings.appearance.accent.title,
-    dict.settings.appearance.accent.description,
-    dict.settings.appearance.accent.pick,
     dict.settings.appearance.share_theme,
     dict.settings.appearance.reset,
   ];
+  const timetableAppearanceKeywords = [
+    dict.settings.timetable.title,
+    dict.timetable.actions.customize_appearance,
+    dict.settings.timetable.theme.title,
+    ...Object.values(dict.settings.timetable.theme.options),
+    dict.settings.timetable.language,
+    dict.settings.timetable.font_size,
+    dict.settings.timetable.font_family,
+    dict.settings.timetable.alignment,
+    dict.settings.timetable.fields_order,
+    dict.settings.timetable.slot_title,
+    dict.settings.timetable.slot_code,
+    dict.settings.timetable.slot_time,
+    dict.settings.timetable.slot_venue,
+    dict.settings.timetable.slot_teacher,
+    dict.settings.timetable.slot_credits,
+  ];
   const navigationSearchKeywords = [
+    dict.settings.general.navigation.title,
     dict.settings.display.bottom_nav.title,
     dict.settings.display.sidebar_nav.title,
     dict.navigation.today,
@@ -195,285 +299,392 @@ const SettingsPage = () => {
     dict.navigation.apps,
     dict.navigation.settings,
   ];
-  const widgetSearchKeywords = [
-    dict.settings.calendar.widget_dashboard.columns,
-    dict.settings.calendar.widget_dashboard.widgets,
-    ...Object.values(
-      dict.settings.calendar.widget_dashboard.widget_options,
-    ).map((widget) => widget.title),
-  ];
-  const timetablePreferencesSearchKeywords = [
-    dict.settings.timetable.home_campus,
-    ...Object.values(dict.settings.timetable.home_campus_options),
-    dict.settings.timetable.language,
-    ...Object.values(dict.settings.timetable.language_options),
-    dict.settings.timetable.font_size,
-    ...Object.values(dict.settings.timetable.font_size_options),
-    dict.settings.timetable.font_family,
-    ...Object.values(dict.settings.timetable.font_family_options),
-    dict.settings.timetable.alignment,
-    ...Object.values(dict.settings.timetable.align),
-    dict.settings.timetable.fields_order,
-    dict.settings.timetable.slot_title,
-    dict.settings.timetable.slot_code,
-    dict.settings.timetable.slot_time,
-    dict.settings.timetable.slot_venue,
-    dict.settings.timetable.slot_teacher,
-    dict.settings.timetable.slot_credits,
-    dict.settings.timetable.move_up,
-    dict.settings.timetable.move_down,
-  ];
   const aiSearchKeywords = [
     dict.settings.ai.profile.title,
     dict.settings.ai.profile.description,
     dict.settings.ai.profile.department.label,
-    dict.settings.ai.profile.department.placeholder,
     dict.settings.ai.profile.entrance_year.label,
-    dict.settings.ai.profile.entrance_year.placeholder,
     dict.settings.ai.api_key.title,
     dict.settings.ai.api_key.description,
     dict.settings.ai.api_key.label,
-    dict.settings.ai.api_key.placeholder,
-    dict.settings.ai.api_key.get_key,
-    dict.settings.ai.api_key.free_tier,
     dict.settings.ai.api_key.test,
-    dict.settings.ai.api_key.testing,
-    dict.settings.ai.save,
   ];
+
+  const activeCategoryMeta =
+    sections.find((s) => s.id === activeCategory) ?? sections[0];
+  const activeMobileMeta = mobileCategory
+    ? (sections.find((s) => s.id === mobileCategory) ?? sections[0])
+    : null;
+
+  const renderSectionContent = (
+    sectionId: SettingsSectionId,
+    hideHeader: boolean,
+  ) => {
+    switch (sectionId) {
+      case "general":
+        return (
+          <SettingsSection
+            id="general"
+            title={dict.settings.general.title}
+            hideHeader={hideHeader}
+          >
+            <SettingItem
+              id="setting-language"
+              title={dict.settings.display.language.title}
+              searchKeywords={Object.values(
+                dict.settings.display.language_options,
+              )}
+              control={
+                <Select
+                  value={language}
+                  onValueChange={(v) => setLanguage(v as Language)}
+                >
+                  <SelectTrigger className="w-[160px]">
+                    <SelectValue
+                      placeholder={dict.settings.display.language.title}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="zh">
+                      {dict.settings.display.language_options.zh}
+                    </SelectItem>
+                    <SelectItem value="en">
+                      {dict.settings.display.language_options.en}
+                    </SelectItem>
+                    <SelectItem value="zh-cn">
+                      {dict.settings.display.language_options.zh_cn}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              }
+            />
+
+            <SettingItem
+              id="setting-home-campus"
+              title={dict.settings.timetable.home_campus}
+              description={dict.settings.general.home_campus_description}
+              searchKeywords={Object.values(
+                dict.settings.timetable.home_campus_options,
+              )}
+              control={
+                <Select
+                  value={homeCampus}
+                  onValueChange={(value) =>
+                    setHomeCampus(value as "none" | "main" | "nanda")
+                  }
+                >
+                  <SelectTrigger className="w-[160px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">
+                      {dict.settings.timetable.home_campus_options.none}
+                    </SelectItem>
+                    <SelectItem value="main">
+                      {dict.settings.timetable.home_campus_options.main}
+                    </SelectItem>
+                    <SelectItem value="nanda">
+                      {dict.settings.timetable.home_campus_options.nanda}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              }
+            />
+
+            <SettingItem
+              id="setting-academic-calendar"
+              title={dict.settings.calendar.academic_calendar.title}
+              searchKeywords={[dict.settings.calendar.title]}
+              control={
+                <Switch
+                  checked={showAcademicCalendar}
+                  onCheckedChange={setShowAcademicCalendar}
+                />
+              }
+            />
+
+            <SettingActionRow
+              id="setting-navigation"
+              title={navRowTitle}
+              description={dict.settings.general.navigation.description}
+              value={navCountLabel}
+              searchKeywords={navigationSearchKeywords}
+              onClick={() => setOpenSheet("navigation")}
+            />
+          </SettingsSection>
+        );
+
+      case "appearance":
+        return (
+          <SettingsSection
+            id="appearance"
+            title={dict.settings.appearance.title}
+            hideHeader={hideHeader}
+          >
+            <SettingItem
+              id="setting-dark-mode"
+              title={dict.settings.display.dark_mode.title}
+              searchKeywords={[
+                dict.settings.appearance.title,
+                dict.settings.status.dark,
+                dict.settings.status.light,
+              ]}
+              control={
+                <Switch checked={darkMode} onCheckedChange={setDarkMode} />
+              }
+            />
+
+            <SettingItem
+              id="setting-compact-header"
+              title={dict.settings.display.compact_header.title}
+              control={
+                <Switch
+                  checked={compactHeader}
+                  onCheckedChange={toggleCompactHeader}
+                />
+              }
+            />
+
+            <SettingActionRow
+              id="setting-theme"
+              title={dict.settings.appearance.studio.title}
+              description={dict.settings.appearance.studio.description}
+              searchKeywords={appearanceStudioKeywords}
+              onClick={() => setOpenSheet("theme")}
+              value={
+                <span className="inline-flex items-center gap-2">
+                  <span
+                    className="inline-flex items-center gap-1"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="h-3 w-3 rounded-full border border-border"
+                      style={{ backgroundColor: currentPreset.preview.accent }}
+                    />
+                    <span
+                      className="h-3 w-3 rounded-full border border-border"
+                      style={{ backgroundColor: currentPreset.preview.bg }}
+                    />
+                  </span>
+                  <span>
+                    {currentPresetName}・{currentFontName}
+                  </span>
+                </span>
+              }
+            />
+
+            <SettingActionRow
+              id="setting-timetable-appearance"
+              title={dict.settings.appearance.timetable.title}
+              description={dict.settings.appearance.timetable.description}
+              value={currentTimetableThemeName}
+              searchKeywords={timetableAppearanceKeywords}
+              onClick={() => setOpenSheet("timetable")}
+            />
+
+            <SettingActionRow
+              id="setting-custom-css"
+              title={dict.settings.advanced.custom_css.title}
+              description={dict.settings.advanced.custom_css.description}
+              value={
+                customCSS.trim()
+                  ? dict.settings.status.configured
+                  : dict.settings.status.not_configured
+              }
+              searchKeywords={[
+                dict.settings.advanced.title,
+                dict.settings.advanced.custom_css.title,
+                "css",
+              ]}
+              onClick={() => setOpenSheet("css")}
+            />
+          </SettingsSection>
+        );
+
+      case "account":
+        return (
+          <AccountSection
+            hideHeader={hideHeader}
+            sectionTitle={dict.settings.account_data_title}
+          >
+            <SettingItem
+              id="setting-analytics"
+              title={dict.settings.privacy.analytics.title}
+              description={dict.settings.privacy.analytics.description}
+              searchKeywords={[dict.settings.privacy.title]}
+              control={
+                <Switch checked={analytics} onCheckedChange={setAnalytics} />
+              }
+            />
+          </AccountSection>
+        );
+
+      case "notifications":
+        return <NotificationsSection hideHeader={hideHeader} />;
+
+      case "ai":
+        return (
+          <SettingsSection
+            id="ai"
+            title={dict.settings.ai.title}
+            hideHeader={hideHeader}
+          >
+            <SettingsSearchableBlock keywords={aiSearchKeywords}>
+              <AIPreferencesPanel />
+            </SettingsSearchableBlock>
+          </SettingsSection>
+        );
+    }
+  };
+
+  const renderAllSearchResults = () => (
+    <div className="settings-search-results flex min-w-0 flex-col gap-4">
+      {renderSectionContent("general", false)}
+      {renderSectionContent("appearance", false)}
+      {renderSectionContent("account", false)}
+      {renderSectionContent("notifications", false)}
+      {renderSectionContent("ai", false)}
+      <SettingsSearchEmptyState />
+    </div>
+  );
+
+  const accountInitial =
+    signedIn && user?.profile.name
+      ? Array.from(user.profile.name)[0]
+      : undefined;
 
   return (
     <SettingsSearchProvider query={searchQuery}>
       <div className="flex flex-col px-4 md:px-6">
-        <div className="flex flex-col gap-4 lg:flex-row">
-          {/* Sidebar - Desktop only */}
-          <aside className="hidden lg:block w-[180px] shrink-0">
-            <div className="sticky top-[--header-height] pt-4">
+        {isDesktop ? (
+          /* Desktop: Option A left category rail + active right pane */
+          <div className="grid grid-cols-[240px_minmax(0,1fr)] items-start gap-4 pt-4">
+            <aside className="sticky top-[--header-height] flex flex-col gap-3 pr-4">
+              <SettingsSearchBar
+                query={searchQuery}
+                onQueryChange={setSearchQuery}
+              />
               <SettingsSidebar
                 sections={sections}
-                activeSection={activeSection}
-                onSectionClick={handleSectionClick}
+                activeSection={isSearching ? "" : activeCategory}
+                onSectionClick={handleSelectCategory}
               />
-            </div>
-          </aside>
+            </aside>
 
-          {/* Mobile Quick Nav */}
-          <div className="lg:hidden">
-            <MobileQuickNav
-              sections={sections}
-              activeSection={activeSection}
-              onSectionClick={handleSectionClick}
-            />
-          </div>
-
-          {/* Main Content */}
-          <div className="min-w-0 flex-1">
-            <SettingsSearchBar
-              query={searchQuery}
-              onQueryChange={setSearchQuery}
-            />
-            <div className="settings-search-results flex min-w-0 flex-col gap-4">
-              {/* Appearance Settings */}
-              <SettingsSection
-                id="appearance"
-                title={dict.settings.appearance.title}
-              >
-                <SettingsSearchableBlock keywords={appearanceSearchKeywords}>
-                  <ThemeSection />
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* Display Settings */}
-              <SettingsSection id="display" title={dict.settings.display.title}>
-                <SettingItem
-                  id="setting-dark-mode"
-                  title={dict.settings.display.dark_mode.title}
-                  searchKeywords={[
-                    dict.settings.appearance.title,
-                    dict.settings.appearance.preset.title,
-                  ]}
-                  control={
-                    <Switch checked={darkMode} onCheckedChange={setDarkMode} />
-                  }
-                />
-
-                <SettingItem
-                  id="setting-language"
-                  title={dict.settings.display.language.title}
-                  searchKeywords={Object.values(
-                    dict.settings.display.language_options,
-                  )}
-                  control={
-                    <Select
-                      value={language}
-                      onValueChange={(v) => setLanguage(v as Language)}
-                    >
-                      <SelectTrigger className="w-[180px]">
-                        <SelectValue
-                          placeholder={dict.settings.display.language.title}
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="zh">
-                          {dict.settings.display.language_options.zh}
-                        </SelectItem>
-                        <SelectItem value="en">
-                          {dict.settings.display.language_options.en}
-                        </SelectItem>
-                        <SelectItem value="zh-cn">
-                          {dict.settings.display.language_options.zh_cn}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  }
-                />
-
-                <SettingItem
-                  id="setting-compact-header"
-                  title={dict.settings.display.compact_header.title}
-                  control={
-                    <Switch
-                      checked={compactHeader}
-                      onCheckedChange={toggleCompactHeader}
-                    />
-                  }
-                />
-
-                <SettingsSearchableBlock keywords={navigationSearchKeywords}>
-                  <div className="py-4">
-                    <h3 className="mb-2 text-sm font-bold">
-                      {dict.settings.display.bottom_nav.title}
-                    </h3>
-                    <BottomNavSection />
+            <div className="min-w-0 flex-1 pl-2">
+              {isSearching ? (
+                renderAllSearchResults()
+              ) : (
+                <div>
+                  <div className="flex items-baseline justify-between gap-2 border-b border-border pb-2">
+                    <h1 className="text-lg font-bold">
+                      {activeCategoryMeta.title}
+                    </h1>
+                    <span className="text-xs text-muted-foreground">
+                      {dict.settings.auto_saved_hint}
+                    </span>
                   </div>
-                </SettingsSearchableBlock>
-
-                <SettingsSearchableBlock keywords={navigationSearchKeywords}>
-                  <div className="py-4">
-                    <h3 className="mb-2 text-sm font-bold">
-                      {dict.settings.display.sidebar_nav.title}
-                    </h3>
-                    <SidebarNavSection />
-                  </div>
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* Calendar Settings */}
-              <SettingsSection
-                id="calendar"
-                title={dict.settings.calendar.title}
-              >
-                <SettingItem
-                  id="setting-academic-calendar"
-                  title={dict.settings.calendar.academic_calendar.title}
-                  control={
-                    <Switch
-                      checked={showAcademicCalendar}
-                      onCheckedChange={setShowAcademicCalendar}
-                    />
-                  }
-                />
-
-                <SettingsSearchableBlock keywords={widgetSearchKeywords}>
-                  <WidgetSection />
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* Timetable Settings */}
-              <SettingsSection
-                id="timetable"
-                title={dict.settings.timetable.title}
-              >
-                <SettingsSearchableBlock
-                  keywords={[dict.settings.timetable.vertical_preview]}
-                >
-                  <TimetablePreview />
-                </SettingsSearchableBlock>
-                <SettingItem
-                  id="setting-default-view"
-                  title={dict.settings.timetable.default_view.title}
-                  description={dict.settings.timetable.default_view.description}
-                  control={
-                    <Switch
-                      checked={timetableVertical}
-                      onCheckedChange={setTimetableVertical}
-                    />
-                  }
-                />
-                <SettingsSearchableBlock
-                  keywords={Object.values(dict.settings.timetable.theme.options)
-                    .concat(dict.settings.timetable.theme.title)
-                    .concat(Object.values(dict.settings.timetable.auto_color))}
-                >
-                  <TimetableThemeList />
-                </SettingsSearchableBlock>
-                <SettingsSearchableBlock
-                  keywords={timetablePreferencesSearchKeywords}
-                >
-                  <TimetablePreferences
-                    settings={preferences}
-                    onSettingsChange={setPreferences}
-                  />
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* AI Settings */}
-              <SettingsSection id="ai" title={dict.settings.ai.title}>
-                <SettingsSearchableBlock keywords={aiSearchKeywords}>
-                  <AIPreferencesPanel />
-                </SettingsSearchableBlock>
-              </SettingsSection>
-
-              {/* Account Settings */}
-              <AccountSection />
-
-              {/* Notification Settings */}
-              <NotificationsSection />
-
-              {/* Privacy Settings */}
-              <SettingsSection id="privacy" title={dict.settings.privacy.title}>
-                <SettingItem
-                  id="setting-analytics"
-                  title={dict.settings.privacy.analytics.title}
-                  description={dict.settings.privacy.analytics.description}
-                  control={
-                    <Switch
-                      checked={analytics}
-                      onCheckedChange={setAnalytics}
-                    />
-                  }
-                />
-              </SettingsSection>
-
-              {/* Advanced Settings */}
-              <SettingsSection
-                id="advanced"
-                title={dict.settings.advanced.title}
-              >
-                <SettingItem
-                  id="setting-custom-css"
-                  title={dict.settings.advanced.custom_css.title}
-                  description={dict.settings.advanced.custom_css.description}
-                  control={
-                    <textarea
-                      value={customCSS}
-                      onChange={(e) => setCustomCSS(e.target.value)}
-                      placeholder={
-                        dict.settings.advanced.custom_css.placeholder
-                      }
-                      className="h-40 w-[min(60vw,480px)] resize-y rounded-md border border-border bg-muted p-4 font-mono text-xs outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      spellCheck={false}
-                    />
-                  }
-                />
-              </SettingsSection>
-
-              <SettingsSearchEmptyState />
+                  {renderSectionContent(activeCategory, true)}
+                </div>
+              )}
               <div className="h-6" />
               <Footer />
             </div>
           </div>
-        </div>
+        ) : (
+          /* Mobile: Option A drill-down root list (zero floating FAB) */
+          <div className="flex min-w-0 flex-col gap-3 pt-2">
+            {!activeMobileMeta || isSearching ? (
+              <>
+                <SettingsSearchBar
+                  query={searchQuery}
+                  onQueryChange={setSearchQuery}
+                />
+                {isSearching ? (
+                  renderAllSearchResults()
+                ) : (
+                  <>
+                    {/* Compact Account & Sync header row */}
+                    <div className="border-y border-border">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCategory("account")}
+                        className="flex min-h-14 w-full items-center gap-3 py-3 text-left transition-colors hover:bg-muted/40"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                          {accountInitial ?? (
+                            <UserRound className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm font-bold text-foreground">
+                            {signedIn && user
+                              ? user.profile.name
+                              : dict.settings.account.signin}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {signedIn && user
+                              ? `${user.profile.sub}・${syncSummary}`
+                              : dict.settings.account.syncDescription}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+
+                    {/* Category drill-down list */}
+                    <div className="divide-y divide-border">
+                      {sections.map((section) => (
+                        <SettingActionRow
+                          key={section.id}
+                          title={section.title}
+                          icon={section.icon}
+                          value={section.summary}
+                          onClick={() => handleSelectCategory(section.id)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <div>
+                <div className="flex items-center gap-2 border-b border-border pb-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2 min-h-10"
+                    onClick={() => setMobileCategory(null)}
+                  >
+                    <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+                    {dict.settings.back_to_settings}
+                  </Button>
+                  <h1 className="text-base font-bold">
+                    {activeMobileMeta.title}
+                  </h1>
+                </div>
+                {renderSectionContent(
+                  activeMobileMeta.id as SettingsSectionId,
+                  true,
+                )}
+              </div>
+            )}
+            <div className="h-6" />
+            <Footer />
+          </div>
+        )}
       </div>
+
+      <SettingsSheets
+        openSheet={openSheet}
+        onClose={() => setOpenSheet(null)}
+        customCSS={customCSS}
+        onCustomCSSChange={setCustomCSS}
+      />
     </SettingsSearchProvider>
   );
 };

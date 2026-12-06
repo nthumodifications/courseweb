@@ -104,7 +104,8 @@
       "sync_ccxp": "Sync from CCXP",
       "group_dept": "Group dept. by colors",
       "group_dept_short": "By dept.",
-      "sort_by_credits": "Sort by credits"
+      "sort_by_credits": "Sort by credits",
+      "customize_appearance": "Customize appearance"
     },
     "course_actions": {
       "course_location": "Course Location",
@@ -1311,8 +1312,37 @@
       "no_results": "No settings match “{query}”"
     },
     "move_item": "Move item",
+    "back_to_settings": "Settings",
+    "auto_saved_hint": "Changes save automatically",
+    "general": {
+      "title": "General",
+      "home_campus_description": "Default campus for bus directions and leave-by hints",
+      "navigation": {
+        "title": "Navigation",
+        "description": "Reorder or hide tabs",
+        "count": "{count} items"
+      }
+    },
+    "account_data_title": "Account & data",
+    "status": {
+      "on": "On",
+      "off": "Off",
+      "configured": "Configured",
+      "not_configured": "Not set",
+      "clear": "Clear",
+      "dark": "Dark",
+      "light": "Light"
+    },
     "appearance": {
       "title": "Appearance",
+      "studio": {
+        "title": "Theme & typography",
+        "description": "Presets, fonts, corner radius, density, and background"
+      },
+      "timetable": {
+        "title": "Timetable appearance",
+        "description": "Colors, typography, and cell field order"
+      },
       "preset": {
         "title": "Theme Preset",
         "themes": {

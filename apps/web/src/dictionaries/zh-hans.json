@@ -104,7 +104,8 @@
       "sync_ccxp": "同步校务系统",
       "group_dept": "依系所分颜色",
       "group_dept_short": "系所配色",
-      "sort_by_credits": "依学分排序"
+      "sort_by_credits": "依学分排序",
+      "customize_appearance": "自订课表外观"
     },
     "course_actions": {
       "course_location": "开课地点",
@@ -1311,8 +1312,37 @@
       "no_results": "找不到符合「{query}」的设置"
     },
     "move_item": "移动项目",
+    "back_to_settings": "设置",
+    "auto_saved_hint": "变更会实时自动保存",
+    "general": {
+      "title": "一般",
+      "home_campus_description": "调整校车与出发提醒的预设方向",
+      "navigation": {
+        "title": "导览列",
+        "description": "调整顺序或隐藏不常用的分页",
+        "count": "{count} 个项目"
+      }
+    },
+    "account_data_title": "帐号与数据",
+    "status": {
+      "on": "已打开",
+      "off": "已关闭",
+      "configured": "已设置",
+      "not_configured": "未设置",
+      "clear": "清除",
+      "dark": "深色",
+      "light": "浅色"
+    },
     "appearance": {
       "title": "外观",
+      "studio": {
+        "title": "主题与字体",
+        "description": "主题色票、中英文字体、圆角、密度与背景样式"
+      },
+      "timetable": {
+        "title": "课表外观",
+        "description": "课表色票、字体大小与显示字段顺序"
+      },
       "preset": {
         "title": "主题预设",
         "themes": {
