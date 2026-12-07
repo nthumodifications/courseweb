@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
 import { toPrettySemester } from "@/helpers/semester";
+import { contentLanguage } from "@/helpers/contentLanguage";
+import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 import {
   getModuleBrief,
   getModuleScores,
@@ -15,25 +19,47 @@ import {
   getLanguages,
   getRecentFill,
   summariseScores,
+  type ModuleScore,
   type ScoreSummary,
 } from "@/lib/module-insights";
+import {
+  encodeInstructorRouteParam,
+  isInstructorPageName,
+} from "@/lib/instructors";
+import { CourseDialogLink } from "./CourseDialog";
+import { CourseDetailRow } from "./CoursePageFrame";
 import { ModuleDemandChart } from "./ModuleDemandChart";
+import { ModuleTermAvailability } from "./ModuleTermAvailability";
+import ClampedSyllabusDescription from "@/components/CourseDetails/ClampedSyllabusDescription";
 
 const STALE_TIME = 24 * 60 * 60 * 1000;
 
 // Grades are a bonus: the page reads the same without them.
-const useModuleScores = (variant: ModuleVariant) => {
+export const useModuleScores = (variant: ModuleVariant | undefined) => {
   const rawIds = useMemo(
-    () => variant.offerings.map((offering) => offering.raw_id),
+    () => variant?.offerings.map((offering) => offering.raw_id) ?? [],
     [variant],
   );
   const { data = [] } = useQuery({
     queryKey: ["module-scores", rawIds],
     queryFn: () => getModuleScores(rawIds),
+    enabled: rawIds.length > 0,
     staleTime: STALE_TIME,
     retry: false,
   });
   return data;
+};
+
+export const useModuleBrief = (variant: ModuleVariant | undefined) => {
+  const latest = variant?.offerings.at(-1);
+  const { data: brief } = useQuery({
+    queryKey: ["module-brief", latest?.raw_id],
+    queryFn: () => getModuleBrief(latest!.raw_id),
+    enabled: Boolean(latest),
+    staleTime: STALE_TIME,
+    retry: false,
+  });
+  return { brief, latest };
 };
 
 const useScoreLabel = () => {
@@ -61,7 +87,7 @@ export const ModuleStat = ({
 }: ModuleStatProps) => (
   <div className="flex min-w-0 flex-col">
     <dd
-      className={`break-all font-bold ${compact ? "text-lg leading-6" : value.length > 8 ? "text-lg leading-8" : "text-2xl"}`}
+      className={`break-all font-bold ${compact ? "text-lg leading-6" : value.length > 8 ? "text-lg leading-8" : "text-xl"}`}
     >
       {value}
     </dd>
@@ -70,12 +96,18 @@ export const ModuleStat = ({
   </div>
 );
 
-/** The numbers a student wants first: how full, how graded, when, in what language. */
-export const ModuleStats = ({ variant }: { variant: ModuleVariant }) => {
+/** Plain-text facts column mirroring CourseDetailsContainer's right sidebar. */
+export const ModuleStats = ({
+  variant,
+  scores: providedScores,
+}: {
+  variant: ModuleVariant;
+  scores?: ModuleScore[];
+}) => {
   const dict = useDictionary();
   const labels = dict.course.module.stats;
-  const scores = useModuleScores(variant);
-  const scoreLabel = useScoreLabel();
+  const queriedScores = useModuleScores(providedScores ? undefined : variant);
+  const scores = providedScores ?? queriedScores;
 
   const recentFill = getRecentFill(getDemandSeries(variant.offerings));
   const score = summariseScores(scores)[0];
@@ -85,29 +117,54 @@ export const ModuleStats = ({ variant }: { variant: ModuleVariant }) => {
     .map((entry) => entry.value)
     .join(" / ");
 
-  if (recentFill === null && !score && !time && !languages) return null;
-
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+    <div className="divide-y divide-border">
+      <CourseDetailRow label={dict.course.credits}>
+        {variant.credits.join(" / ")}
+      </CourseDetailRow>
+      <CourseDetailRow label={dict.course.module.offering_history}>
+        <div className="flex flex-col gap-1">
+          <span>
+            {variant.semesters.length} {dict.course.module.semesters_count}
+          </span>
+          <ModuleTermAvailability semesters={variant.semesters} size="sm" />
+        </div>
+      </CourseDetailRow>
       {recentFill !== null && (
-        <ModuleStat
-          value={`${Math.round(recentFill * 100)}%`}
-          label={labels.recent_fill}
-          hint={labels.recent_fill_hint}
-        />
+        <CourseDetailRow label={labels.recent_fill}>
+          <span
+            className={cn(
+              "font-medium tabular-nums",
+              recentFill >= 1 && "text-destructive",
+            )}
+          >
+            {Math.round(recentFill * 100)}%
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {labels.recent_fill_hint}
+          </span>
+        </CourseDetailRow>
       )}
       {score && (
-        <ModuleStat
-          value={scoreLabel(score).split(" ")[0]}
-          label={labels.average_score}
-          hint={`${
-            score.type === "gpa" ? labels.gpa_scale : labels.percent_scale
-          } · ${score.count} ${labels.classes}`}
-        />
+        <CourseDetailRow label={labels.average_score}>
+          <span className="font-medium tabular-nums">
+            {score.average.toFixed(score.type === "gpa" ? 2 : 1)}
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {score.type === "gpa" ? labels.gpa_scale : labels.percent_scale}・
+            {score.count} {labels.classes}
+          </span>
+        </CourseDetailRow>
       )}
-      {time && <ModuleStat value={time.value} label={labels.usual_time} />}
-      {languages && <ModuleStat value={languages} label={labels.language} />}
-    </dl>
+      {time && (
+        <CourseDetailRow label={labels.usual_time}>
+          {time.value}
+        </CourseDetailRow>
+      )}
+      {languages && (
+        <CourseDetailRow label={labels.language}>{languages}</CourseDetailRow>
+      )}
+    </div>
   );
 };
 
@@ -117,54 +174,85 @@ export const ModuleInstructors = ({
   lang,
   selected,
   onSelect,
+  scores: providedScores,
 }: {
   variant: ModuleVariant;
   lang: string;
   selected: string | null;
   onSelect: (key: string | null) => void;
+  scores?: ModuleScore[];
 }) => {
   const dict = useDictionary();
+  const localizeData = useLocalizedZhData();
   const [expanded, setExpanded] = useState(false);
-  const scores = useModuleScores(variant);
+  const queriedScores = useModuleScores(providedScores ? undefined : variant);
+  const scores = providedScores ?? queriedScores;
   const scoreLabel = useScoreLabel();
   const instructors = getInstructorInsights(variant.offerings, scores);
   const visible = expanded ? instructors : instructors.slice(0, 6);
+  const contentLang = contentLanguage(lang);
 
   if (instructors.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="font-bold">{dict.course.module.instructors}</h3>
+    <section className="flex flex-col gap-2 border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-bold">{dict.course.module.instructors}</h3>
+        {selected && (
+          <button
+            type="button"
+            onClick={() => onSelect(null)}
+            className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {dict.course.module.clear_instructor_filter}
+          </button>
+        )}
+      </div>
       <ul className="flex flex-col divide-y divide-border">
         {visible.map((instructor) => {
           const active = selected === instructor.key;
           const score = instructor.scores[0];
+          const displayName =
+            contentLang === "en"
+              ? instructor.nameEn || instructor.nameZh
+              : localizeData(instructor.nameZh);
+          const hasProfilePage = isInstructorPageName(instructor.nameZh);
           return (
-            <li key={instructor.key}>
+            <li key={instructor.key} className="flex items-center gap-1">
               <button
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelect(active ? null : instructor.key)}
-                className="flex w-full flex-row items-baseline gap-2 py-2 text-left text-sm"
+                className="flex min-w-0 flex-1 flex-row items-baseline gap-2 py-2 text-left text-sm hover:text-foreground"
               >
                 <span
-                  className={active ? "font-bold text-nthu-600" : "font-medium"}
+                  className={cn(
+                    "shrink-0",
+                    active ? "font-bold text-primary" : "font-medium",
+                  )}
                 >
-                  {lang === "en"
-                    ? instructor.nameEn || instructor.nameZh
-                    : instructor.nameZh}
+                  {displayName}
                 </span>
-                <span className="text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground tabular-nums">
                   {instructor.semesters.length}{" "}
-                  {dict.course.module.semesters_count} ·{" "}
+                  {dict.course.module.semesters_count}・
                   {toPrettySemester(instructor.latestSemester)}
                 </span>
                 {score && (
-                  <span className="ml-auto whitespace-nowrap text-muted-foreground">
+                  <span className="ml-auto whitespace-nowrap text-xs text-muted-foreground tabular-nums">
                     {dict.course.module.average_short} {scoreLabel(score)}
                   </span>
                 )}
               </button>
+              {hasProfilePage && (
+                <CourseDialogLink
+                  to={`/${contentLang}/courses/instructor/${encodeInstructorRouteParam(instructor.nameZh)}`}
+                  aria-label={`${displayName} - ${dict.course.instructor.title}`}
+                  className="flex shrink-0 items-center p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </CourseDialogLink>
+              )}
             </li>
           );
         })}
@@ -172,7 +260,7 @@ export const ModuleInstructors = ({
       {instructors.length > 6 && (
         <button
           type="button"
-          className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+          className="w-fit text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
         >
@@ -188,41 +276,23 @@ export const ModuleInstructors = ({
 /** The description from the most recent syllabus that has one. */
 export const ModuleBrief = ({ variant }: { variant: ModuleVariant }) => {
   const dict = useDictionary();
-  const [open, setOpen] = useState(false);
-  const latest = variant.offerings.at(-1);
-  const { data: brief } = useQuery({
-    queryKey: ["module-brief", latest?.raw_id],
-    queryFn: () => getModuleBrief(latest!.raw_id),
-    enabled: Boolean(latest),
-    staleTime: STALE_TIME,
-    retry: false,
-  });
+  const { brief, latest } = useModuleBrief(variant);
 
   if (!brief || !latest) return null;
 
   return (
-    <section className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <h3 className="font-bold">{dict.course.module.brief}</h3>
-      <p className={`text-sm ${open ? "" : "line-clamp-4"}`}>
-        {brief.replace(/\s*\r?\n\s*/g, " ")}
+      <ClampedSyllabusDescription key={latest.raw_id}>
+        {brief.trim()}
+      </ClampedSyllabusDescription>
+      <p className="text-xs text-muted-foreground">
+        {dict.course.module.brief_from.replace(
+          "{semester}",
+          toPrettySemester(latest.semester),
+        )}
       </p>
-      <div className="flex flex-row items-center gap-2 text-xs text-muted-foreground">
-        <span>
-          {dict.course.module.brief_from.replace(
-            "{semester}",
-            toPrettySemester(latest.semester),
-          )}
-        </span>
-        <button
-          type="button"
-          className="underline-offset-4 hover:underline"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-        >
-          {open ? dict.course.module.show_fewer : dict.course.module.show_all}
-        </button>
-      </div>
-    </section>
+    </div>
   );
 };
 
@@ -233,13 +303,13 @@ export const ModuleDemand = ({ variant }: { variant: ModuleVariant }) => {
   if (series.length < 2) return null;
 
   return (
-    <section className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <h3 className="font-bold">{dict.course.module.demand.title}</h3>
       <p className="text-sm text-muted-foreground">
         {dict.course.module.demand.caption}
       </p>
       <ModuleDemandChart series={series} />
-    </section>
+    </div>
   );
 };
 
@@ -250,12 +320,12 @@ export const ModuleSeatHistory = ({ variant }: { variant: ModuleVariant }) => {
   if (points.length < 2) return null;
 
   return (
-    <section className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <h3 className="font-bold">{dict.course.module.seat_history}</h3>
-      <ol className="flex flex-row flex-wrap gap-3 text-sm">
+      <ol className="flex flex-row flex-wrap gap-4 text-sm">
         {points.map((point) => (
           <li key={point.semester} className="flex flex-col">
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {toPrettySemester(point.semester)}
             </span>
             <span className="font-medium tabular-nums">{point.capacity}</span>
@@ -267,6 +337,6 @@ export const ModuleSeatHistory = ({ variant }: { variant: ModuleVariant }) => {
           </li>
         ))}
       </ol>
-    </section>
+    </div>
   );
 };

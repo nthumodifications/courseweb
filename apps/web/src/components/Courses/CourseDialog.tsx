@@ -412,19 +412,17 @@ export const CourseDialogProvider: FC<PropsWithChildren> = ({ children }) => {
               ) : (
                 <span aria-hidden="true" />
               )}
-              {activeView.type === "course" && (
-                <Button variant="ghost" asChild>
-                  <a
-                    href={activeView.path}
-                    className="mr-2"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
-                    {dict.course.details.open_new_tab}
-                  </a>
-                </Button>
-              )}
+              <Button variant="ghost" size="sm" asChild>
+                <a
+                  href={activeView.path}
+                  className="mr-2"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
+                  {dict.course.details.open_new_tab}
+                </a>
+              </Button>
             </div>
             <DialogTitle ref={titleRef} tabIndex={-1} className="sr-only">
               {viewTitle(activeView, dict)}
