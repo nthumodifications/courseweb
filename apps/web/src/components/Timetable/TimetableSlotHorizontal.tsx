@@ -13,12 +13,26 @@ import { useTimetableSlotFields } from "./TimetableSlotFields";
 type TimetableSlotProps = {
   course: CourseTimeslotData;
   tableDim: TimetableDim;
-  fraction?: number;
-  fractionIndex?: number;
+  /** Left (vertical) or top (horizontal) edge as a share of the day, 0–1. */
+  stackOffset?: number;
+  /** Width (vertical) or height (horizontal) as a share of the day, 0–1. */
+  stackSize?: number;
+  /** Drawing order for stacked blocks; 0 is the bottom layer. */
+  stackLayer?: number;
 } & HTMLAttributes<HTMLDivElement>;
 
 const TimetableSlotHorizontal = forwardRef<HTMLDivElement, TimetableSlotProps>(
-  ({ course, tableDim, fraction = 1, fractionIndex = 1, ...props }, ref) => {
+  (
+    {
+      course,
+      tableDim,
+      stackOffset = 0,
+      stackSize = 1,
+      stackLayer = 0,
+      ...props
+    },
+    ref,
+  ) => {
     const {
       fields,
       fullTitle,
@@ -50,8 +64,8 @@ const TimetableSlotHorizontal = forwardRef<HTMLDivElement, TimetableSlotProps>(
     const gridMinutes = timetableGridEnd - timetableGridStart;
     const slotHeight =
       customSlot && customRange
-        ? Math.max(tableDim.timetable.height / fraction - 4, 24)
-        : tableDim.timetable.height / fraction - 4;
+        ? Math.max(tableDim.timetable.height * stackSize - 4, 24)
+        : tableDim.timetable.height * stackSize - 4;
 
     return (
       <div
@@ -70,7 +84,7 @@ const TimetableSlotHorizontal = forwardRef<HTMLDivElement, TimetableSlotProps>(
                 top:
                   tableDim.header.height +
                   course.dayOfWeek * tableDim.timetable.height +
-                  (fractionIndex - 1) * (tableDim.timetable.height / fraction),
+                  stackOffset * tableDim.timetable.height,
                 width: Math.max(
                   (customPosition?.size ??
                     ((customRange.end - customRange.start) / gridMinutes) *
@@ -88,7 +102,7 @@ const TimetableSlotHorizontal = forwardRef<HTMLDivElement, TimetableSlotProps>(
                 top:
                   tableDim.header.height +
                   course.dayOfWeek * tableDim.timetable.height +
-                  (fractionIndex - 1) * (tableDim.timetable.height / fraction),
+                  stackOffset * tableDim.timetable.height,
                 width:
                   tableDim.timetable.width *
                     (course.endTime - course.startTime + 1) -
@@ -96,13 +110,20 @@ const TimetableSlotHorizontal = forwardRef<HTMLDivElement, TimetableSlotProps>(
                 height: slotHeight,
               }),
           height: slotHeight,
-          zIndex: overflowsAtMinimum ? 20 : undefined,
+          zIndex: overflowsAtMinimum
+            ? 20 + stackLayer
+            : stackLayer || undefined,
         }}
         {...props}
         title={fullTitle}
       >
         <div
-          className={cn("rounded-md", customItem && "border border-dashed")}
+          className={cn(
+            "rounded-md",
+            customItem && "border border-dashed",
+            // Separates a stacked block from the block it covers.
+            stackLayer > 0 && "ring-2 ring-background",
+          )}
           style={{
             height: overflowsAtMinimum ? "auto" : "100%",
             // At 6px, this slot grows over adjacent rows with its background while keeping all enabled fields visible.

@@ -286,7 +286,26 @@ describe("course timetable slot parsing", () => {
     ).toEqual({ start: 8 * 60, end: 22 * 60 + 20 });
   });
 
-  test("assigns separate columns to overlapping course slots", () => {
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  const stackOf = (slots: CourseTimeslotData[]) =>
+    addTimetableFractions(slots).map(
+      ({ stackOffset, stackSize, stackLayer }) => ({
+        offset: round(stackOffset),
+        size: round(stackSize),
+        layer: stackLayer,
+      }),
+    );
+  const layoutOf = (...times: string[]) =>
+    stackOf(
+      createTimetableFromCourses(
+        times.map((time, index) => ({
+          ...courseWithTimes([time]),
+          raw_id: `11510-CS 1010 ${index + 1}`,
+        })),
+      ),
+    );
+
+  test("stacks a later overlapping course on top of the earlier one", () => {
     const [first, second] = createTimetableFromCourses([
       courseWithTimes(["M1M2"]),
       {
@@ -296,65 +315,87 @@ describe("course timetable slot parsing", () => {
     ]);
     const result = addTimetableFractions([first!, second!]);
 
-    expect(
-      result.map(({ fraction, fractionIndex, timeSlots }) => ({
-        fraction,
-        fractionIndex,
-        timeSlots,
-      })),
-    ).toEqual([
-      { fraction: 2, fractionIndex: 1, timeSlots: ["0:0", "0:1"] },
-      { fraction: 2, fractionIndex: 2, timeSlots: ["0:1", "0:2"] },
+    expect(result.map(({ timeSlots }) => timeSlots)).toEqual([
+      ["0:0", "0:1"],
+      ["0:1", "0:2"],
+    ]);
+    expect(stackOf([first!, second!])).toEqual([
+      { offset: 0, size: 1, layer: 0 },
+      { offset: 0.3, size: 0.7, layer: 1 },
     ]);
   });
 
-  const layoutOf = (...times: string[]) =>
-    addTimetableFractions(
-      createTimetableFromCourses(
-        times.map((time, index) => ({
-          ...courseWithTimes([time]),
-          raw_id: `11510-CS 1010 ${index + 1}`,
-        })),
-      ),
-    ).map(({ startTime, endTime, fraction, fractionIndex }) => ({
-      startTime,
-      endTime,
-      fraction,
-      fractionIndex,
-    }));
-
-  test("chained X-class overlaps share one column count", () => {
-    // n5 + 678 back to back, with an X-class 567 bridging both.
-    const result = layoutOf("RnR5", "R6R7R8", "R5R6R7");
-
-    expect(new Set(result.map(({ fraction }) => fraction))).toEqual(
-      new Set([2]),
-    );
-    const [n5, s678, x567] = result;
-    expect(n5!.fractionIndex).toBe(s678!.fractionIndex);
-    expect(x567!.fractionIndex).not.toBe(n5!.fractionIndex);
+  test("a short course at the end of a long one stays wide on top", () => {
+    // STAT in periods 2–4, CS in period 4.
+    expect(layoutOf("R2R3R4", "R4")).toEqual([
+      { offset: 0, size: 1, layer: 0 },
+      { offset: 0.3, size: 0.7, layer: 1 },
+    ]);
   });
 
-  test("column assignment does not depend on input order", () => {
-    // A single period, a 678 X-class, then a 789 course on the same day.
-    for (const times of [
-      ["W6", "W7W8W9", "W6W7W8"],
-      ["W6W7W8", "W7W8W9", "W6"],
-      ["W7W8W9", "W6W7W8", "W6"],
+  test("chained X-class overlaps stack in start order", () => {
+    // n5 + 678 back to back, with an X-class 567 bridging both.
+    expect(layoutOf("RnR5", "R6R7R8", "R5R6R7")).toEqual([
+      { offset: 0, size: 1, layer: 0 },
+      { offset: 0.51, size: 0.49, layer: 2 },
+      { offset: 0.3, size: 0.7, layer: 1 },
+    ]);
+  });
+
+  test("courses that start together sit side by side", () => {
+    // 6789 + X-class 678: the longer course goes on the left.
+    expect(layoutOf("T6T7T8", "T6T7T8T9")).toEqual([
+      { offset: 0.5, size: 0.5, layer: 0 },
+      { offset: 0, size: 0.5, layer: 0 },
+    ]);
+  });
+
+  test("courses that start together on top of another share the space", () => {
+    expect(layoutOf("M1M2M3M4", "M2M3", "M2")).toEqual([
+      { offset: 0, size: 1, layer: 0 },
+      { offset: 0.3, size: 0.35, layer: 1 },
+      { offset: 0.65, size: 0.35, layer: 1 },
+    ]);
+  });
+
+  test("layout does not depend on the order courses were added", () => {
+    const times = ["W6", "W6W7W8", "W7W8W9"];
+    const expected = layoutOf(...times);
+    for (const order of [
+      [2, 0, 1],
+      [1, 2, 0],
+      [2, 1, 0],
     ]) {
-      const result = layoutOf(...times);
-      expect(result.every(({ fraction }) => fraction === 2)).toBe(true);
-      const column = Object.fromEntries(
-        times.map((time, index) => [time, result[index]!.fractionIndex]),
-      );
-      expect(column["W6"]).toBe(column["W7W8W9"]);
-      expect(column["W6W7W8"]).not.toBe(column["W6"]);
+      const result = layoutOf(...order.map((index) => times[index]!));
+      order.forEach((original, position) => {
+        expect(result[position]).toEqual(expected[original]!);
+      });
     }
   });
 
-  test("non-overlapping blocks on the same day keep full width", () => {
-    const result = layoutOf("M1M2", "M3M4", "T1T2T3T4", "T2T3");
-    expect(result.map(({ fraction }) => fraction)).toEqual([1, 1, 2, 2]);
+  test("blocks that overlap nothing keep the full width", () => {
+    expect(layoutOf("M1M2", "M3M4", "T1T2")).toEqual([
+      { offset: 0, size: 1, layer: 0 },
+      { offset: 0, size: 1, layer: 0 },
+      { offset: 0, size: 1, layer: 0 },
+    ]);
+  });
+
+  test("a custom item that starts inside a course stacks on top of it", () => {
+    const [course] = createTimetableFromCourses([courseWithTimes(["M1M2"])]);
+    const [custom] = createTimetableFromCustomItems([
+      {
+        id: "meeting",
+        title: "Meeting",
+        color: "#123456",
+        slots: [slot("08:30", "09:30")],
+      },
+    ]);
+
+    expect(stackOf([custom!, course!])).toEqual([
+      { offset: 0.3, size: 0.7, layer: 1 },
+      { offset: 0, size: 1, layer: 0 },
+    ]);
   });
 
   test("maps freeform and legacy custom items into timetable slots", () => {

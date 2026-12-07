@@ -302,74 +302,95 @@ const overlapsForLayout = (
 };
 
 /**
- * Retains the course row overlap behaviour and extends it to real-time custom
- * slots. Every overlapping block receives a column, so both blocks remain
- * readable and clickable even when a custom item crosses a course.
+ * How far a stacked block moves in from the left edge of the block under it,
+ * as a share of that block's width (Google Calendar-style stacking, #1062).
+ */
+export const TIMETABLE_STACK_INDENT = 0.3;
+
+type TimetableStackPlacement = {
+  index: number;
+  stackOffset: number;
+  stackSize: number;
+  stackLayer: number;
+};
+
+/**
+ * Lays out overlapping blocks the way Google Calendar does (#1062):
  *
- * Blocks are grouped into clusters of transitively overlapping blocks (e.g.
- * n5 + 678 chained by an X-class 567). Every block in a cluster shares the
- * same `fraction` (the cluster's column count), so widths and offsets line up;
- * columns are assigned greedily in start-time order, which uses the minimum
- * number of columns for interval layouts.
+ * - A block that overlaps nothing drawn before it takes the full width.
+ * - Blocks that start at the same time sit side by side.
+ * - A block that starts later is drawn on top of the block it overlaps,
+ *   moved in from that block's left edge by `TIMETABLE_STACK_INDENT` of its
+ *   width, and reaching the right edge, so it stays wide and readable.
+ *
+ * Blocks are placed by day, start time, then longest first, so the result
+ * does not depend on the order courses were added. `stackOffset` and
+ * `stackSize` are shares of the day column (0–1); `stackLayer` is the drawing
+ * order, with 0 at the bottom.
  */
 export const addTimetableFractions = (data: CourseTimeslotData[]) => {
   const ranges = data.map(getTimetableDataTimeRange);
-
-  const clusterOf = data.map((_, index) => index);
-  const findCluster = (index: number): number => {
-    while (clusterOf[index] !== index) {
-      clusterOf[index] = clusterOf[clusterOf[index]!]!;
-      index = clusterOf[index]!;
-    }
-    return index;
-  };
-  data.forEach((left, leftIndex) => {
-    for (
-      let rightIndex = leftIndex + 1;
-      rightIndex < data.length;
-      rightIndex++
-    ) {
-      if (overlapsForLayout(left, data[rightIndex]!)) {
-        clusterOf[findCluster(rightIndex)] = findCluster(leftIndex);
-      }
-    }
-  });
-
   const order = data
     .map((_, index) => index)
     .sort(
       (a, b) =>
+        data[a]!.dayOfWeek - data[b]!.dayOfWeek ||
         ranges[a]!.start - ranges[b]!.start ||
         ranges[b]!.end - ranges[a]!.end ||
         a - b,
     );
 
-  const fractionIndexes: number[] = [];
-  const clusterColumns = new Map<number, number>();
-  order.forEach((index) => {
-    const usedColumns = new Set<number>();
-    order.forEach((placed) => {
+  const placed: TimetableStackPlacement[] = [];
+  const placements: TimetableStackPlacement[] = [];
+  let position = 0;
+  while (position < order.length) {
+    const first = order[position]!;
+    const batch = [first];
+    while (position + batch.length < order.length) {
+      const next = order[position + batch.length]!;
       if (
-        fractionIndexes[placed] !== undefined &&
-        overlapsForLayout(data[index]!, data[placed]!)
+        data[next]!.dayOfWeek !== data[first]!.dayOfWeek ||
+        ranges[next]!.start !== ranges[first]!.start
       ) {
-        usedColumns.add(fractionIndexes[placed]!);
+        break;
       }
+      batch.push(next);
+    }
+
+    // Stack on the topmost block already drawn under any block in the batch.
+    const parent = placed
+      .filter((below) =>
+        batch.some((index) =>
+          overlapsForLayout(data[index]!, data[below.index]!),
+        ),
+      )
+      .reduce<
+        TimetableStackPlacement | undefined
+      >((top, below) => (!top || below.stackLayer >= top.stackLayer ? below : top), undefined);
+    const offset = parent
+      ? parent.stackOffset + parent.stackSize * TIMETABLE_STACK_INDENT
+      : 0;
+    const size = (1 - offset) / batch.length;
+    const layer = parent ? parent.stackLayer + 1 : 0;
+
+    batch.forEach((index, column) => {
+      const placement = {
+        index,
+        stackOffset: offset + column * size,
+        stackSize: size,
+        stackLayer: layer,
+      };
+      placed.push(placement);
+      placements[index] = placement;
     });
-    let fractionIndex = 1;
-    while (usedColumns.has(fractionIndex)) fractionIndex += 1;
-    fractionIndexes[index] = fractionIndex;
-    const cluster = findCluster(index);
-    clusterColumns.set(
-      cluster,
-      Math.max(clusterColumns.get(cluster) ?? 1, fractionIndex),
-    );
-  });
+    position += batch.length;
+  }
 
   return data.map((current, index) => ({
     ...current,
-    fraction: clusterColumns.get(findCluster(index)) ?? 1,
-    fractionIndex: fractionIndexes[index] ?? 1,
+    stackOffset: placements[index]?.stackOffset ?? 0,
+    stackSize: placements[index]?.stackSize ?? 1,
+    stackLayer: placements[index]?.stackLayer ?? 0,
     timeSlots: courseTimeSlotKeys(current),
   }));
 };
