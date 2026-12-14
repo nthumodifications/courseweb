@@ -17,6 +17,15 @@ export type CourseDialogHistoryState = {
   };
 };
 
+export const getCourseDialogBackground = (
+  location: CourseDialogBackground,
+): CourseDialogBackground => {
+  // InstantSearch updates the browser URL without notifying React Router.
+  const { pathname, search, hash } =
+    typeof window === "undefined" ? location : window.location;
+  return { pathname, search, hash, key: location.key };
+};
+
 export const createCourseDialogHistoryState = (
   background: CourseDialogBackground,
   originIdx?: number,
