@@ -35,10 +35,10 @@ import { lazyWithRetry } from "@/lib/chunk-recovery";
 import {
   parseCourseDialogPath,
   createCourseDialogHistoryState,
+  getCourseDialogBackground,
   getCourseDialogCloseNavigation,
   getPreviousCourseDialogDelta,
   hasPreviousCourseDialogView,
-  type CourseDialogBackground,
   type CourseDialogHistoryState,
   type CourseDialogView,
 } from "./courseDialogRouting";
@@ -186,16 +186,8 @@ const resolveLinkPath = (
 const anchorPath = (anchor: HTMLAnchorElement) =>
   `${anchor.pathname}${anchor.search}${anchor.hash}`;
 
-const serializableLocation = (
-  location: ReturnType<typeof useLocation>,
-): CourseDialogBackground => ({
-  pathname: location.pathname,
-  search: location.search,
-  hash: location.hash,
-  key: location.key,
-});
-
 const historyIndex = () => {
+  if (typeof window === "undefined") return undefined;
   const idx = (window.history.state as { idx?: unknown } | null)?.idx;
   return typeof idx === "number" ? idx : undefined;
 };
@@ -287,7 +279,7 @@ export const CourseDialogProvider: FC<PropsWithChildren> = ({ children }) => {
         ? location.state.dialog
         : null;
       const background =
-        currentDialog?.background ?? serializableLocation(location);
+        currentDialog?.background ?? getCourseDialogBackground(location);
       const originIdx = currentDialog?.originIdx ?? historyIndex();
       if (!openerRef.current) {
         openerRef.current = document.activeElement as HTMLElement | null;

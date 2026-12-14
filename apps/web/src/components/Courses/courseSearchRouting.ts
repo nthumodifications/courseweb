@@ -52,7 +52,17 @@ export const createCourseSearchRouter = <TRouteState extends object = UiState>(
     getLocation: () => getLocation(browserWindow),
     push: (url) => {
       if (hasDialogState(browserWindow)) return;
-      browserWindow.history.pushState(null, "", url);
+      const idx = (browserWindow.history.state as { idx?: unknown } | null)
+        ?.idx;
+      browserWindow.history.pushState(
+        {
+          usr: null,
+          key: Math.random().toString(36).slice(2, 10),
+          idx: (typeof idx === "number" ? idx : 0) + 1,
+        },
+        "",
+        url,
+      );
     },
     cleanUrlOnDispose: false,
   });
