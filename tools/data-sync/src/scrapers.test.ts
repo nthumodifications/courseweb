@@ -347,17 +347,34 @@ test("upcoming semester probe treats an unknown listing as inconclusive", () => 
   );
 });
 
-test("does not treat a missing CCXP syllabus content cell as a PDF", () => {
-  const markup = Array.from({ length: 5 }, () => "<table></table>").join("");
+const syllabusSection = (heading: string, cell: string) =>
+  `<table><tr class="class1"><td>${heading}</td></tr><tr><td class="class2">${cell}</td></tr></table>`;
+
+test("reads the CCXP syllabus sections by heading, not table position", async () => {
+  // Saved from CCXP on 2026-12-16: the brief is table 2 and the syllabus
+  // table 3, where the old parser read tables 4 and 5 and got nothing.
+  const markup = await Bun.file(
+    new URL(
+      "../../../services/api/src/fixtures/ccxp/syllabus_11520CS135500.html",
+      import.meta.url,
+    ),
+  ).text();
   const syllabus = parseSyllabusMarkup(markup);
 
-  expect(syllabus).toEqual({
-    brief: null,
-    keywords: null,
-    content: null,
-    pdfHref: null,
-  });
-  expect(isSyllabusPdfAvailable(syllabus.pdfHref, false)).toBe(false);
+  expect(syllabus?.brief).toStartWith(
+    "This course introduces the fundamental principles of programming",
+  );
+  expect(syllabus?.keywords).toBe(
+    "Course keywords: Python programming, problem solving, basic data structures, preliminary algorithms",
+  );
+  expect(syllabus?.content).toContain("Elements of Programming");
+  expect(syllabus?.pdfHref).toBeNull();
+});
+
+test("returns null for changed or error markup instead of empty fields", () => {
+  const markup = Array.from({ length: 6 }, () => "<table></table>").join("");
+  expect(parseSyllabusMarkup(markup)).toBeNull();
+  expect(parseSyllabusMarkup("<html>error</html>")).toBeNull();
 });
 
 test("marks a syllabus PDF available only after its upload succeeds", () => {
@@ -369,8 +386,11 @@ test("marks a syllabus PDF available only after its upload succeeds", () => {
 test("extracts an upstream PDF link from the syllabus content cell", () => {
   const marker = "觀看上傳之檔案(.pdf)";
   const markup = [
-    ...Array.from({ length: 5 }, () => "<table></table>"),
-    `<table><td class="class2">${marker}<a href="/syllabus.pdf">PDF</a></td></table>`,
+    syllabusSection("課程簡述 (Brief course description)", "Brief"),
+    syllabusSection(
+      "課程大綱 (Syllabus)",
+      `${marker}<a href="/syllabus.pdf">PDF</a>`,
+    ),
   ].join("");
 
   expect(parseSyllabusMarkup(markup)).toMatchObject({

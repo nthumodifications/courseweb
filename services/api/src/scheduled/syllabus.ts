@@ -424,16 +424,30 @@ const downloadPDF = async (env: Env, url: string, c_key: string) => {
   }
 };
 
+/**
+ * CCXP syllabus sections are tables whose `class1` header row names the
+ * section ("課程簡述 (Brief course description)", "課程大綱 (Syllabus)") and
+ * whose `class2` cell holds the text. Find them by heading, not by table
+ * position: the page gained and lost tables over time (the brief moved from
+ * table 4 to table 2 in late 2026), and a fixed index silently wrote empty
+ * syllabi for whole semesters (#1117).
+ */
+const findSyllabusSection = (doc: Document, heading: string) =>
+  Array.from(doc.querySelectorAll("table"))
+    .find((table) =>
+      table.querySelector(".class1")?.textContent?.includes(heading),
+    )
+    ?.querySelector(".class2") ?? null;
+
 export function parseSyllabusMarkup(html: string): {
   brief: string | null;
   keywords: string | null;
   content: string | null;
   pdfHref: string | null;
 } | null {
-  const doc = parseHTML(html).document;
-  const tables = doc.querySelectorAll("table");
-  const briefCell = tables[4]?.querySelector(".class2");
-  const contentCell = tables[5]?.querySelector(".class2");
+  const doc = parseHTML(html).document as unknown as Document;
+  const briefCell = findSyllabusSection(doc, "課程簡述");
+  const contentCell = findSyllabusSection(doc, "課程大綱");
   if (!briefCell || !contentCell) return null;
   const pdfHref = contentCell.textContent?.includes("觀看上傳之檔案(.pdf)")
     ? (contentCell.querySelector("a")?.getAttribute("href") ?? null)
@@ -443,7 +457,7 @@ export function parseSyllabusMarkup(html: string): {
   }
   return {
     brief: briefCell.textContent,
-    keywords: doc.querySelector("p")?.textContent ?? null,
+    keywords: contentCell.querySelector("p")?.textContent ?? null,
     content: pdfHref ? null : contentCell.textContent,
     pdfHref,
   };

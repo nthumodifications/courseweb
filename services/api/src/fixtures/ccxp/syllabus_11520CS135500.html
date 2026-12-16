@@ -1,0 +1,294 @@
+<!--1.tpl From 1.php-->
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=big5" />
+    <link href="/style/JH/JH.css" rel="stylesheet" type="text/css" />
+
+    <style>
+      .hidden {
+        display: none;
+      }
+    </style>
+
+    <script>
+      function toggleRow(id) {
+        const row = document.getElementById(id);
+        if (row) {
+          row.classList.toggle("hidden");
+        }
+      }
+    </script>
+  </head>
+  <div
+    id="overDiv"
+    style="position: absolute; visibility: hidden; z-index: 1000"
+  ></div>
+  <script
+    type="text/javascript"
+    language="JavaScript"
+    src="/ccxplib/overlib.js"
+  ></script>
+
+  <body bgcolor="#FFFFFF" text="#000000" background="/img/back_3.jpg">
+    <div align="center">
+      <table
+        width="650"
+        border="1"
+        cellspacing="0"
+        cellpadding="0"
+        style="border-collapse: collapse"
+      >
+        <tr class="class1" align="center">
+          <td colspan="6">
+            <font size="2">課程資訊 (Course Information)</font>
+          </td>
+        </tr>
+        <tr>
+          <td class="class2" align="center" width="100">
+            科號<br />Course Number
+          </td>
+          <td class="class3">11520CS 135500</td>
+          <td class="class2" align="center" width="80">學分<br />Credit</td>
+          <td class="class3" width="80">3</td>
+          <td class="class2" align="center" width="100">
+            人數限制<br />Class Size
+          </td>
+          <td class="class3" width="100">300</td>
+        </tr>
+        <tr>
+          <td class="class2" align="center" width="100">
+            中文名稱<br />Course Title
+          </td>
+          <td class="class3" colspan="5" colspan="2">計算機程式設計一</td>
+        </tr>
+        <tr>
+          <td class="class2" align="center" width="100">
+            英文名稱<br />Course English Title
+          </td>
+          <td class="class3" colspan="5" colspan="2">
+            Introduction to Programming (I)
+          </td>
+        </tr>
+        <tr>
+          <td class="class2" align="center" width="100">
+            任課教師<br />Instructor
+          </td>
+          <td class="class3" colspan="5" colspan="2">
+            陳煥宗(CHEN, HWANN-TZONG)<br />
+
+            <a
+              id="more_info_link"
+              style="
+                cursor: pointer;
+                font-style: italic;
+                text-decoration-line: underline;
+              "
+              onClick="return overlib('Please log into the Academic Information System',CAPTION,'more information',WIDTH,500,TEXTSIZE,3,CAPTIONSIZE,2,CLOSESIZE,2,STICKY);"
+              >more information</a
+            >
+          </td>
+        </tr>
+        <tr>
+          <td class="class2" align="center" width="100">上課時間<br />Time</td>
+          <td class="class3">TaTbTc<br /></td>
+          <td class="class2" align="center">上課教室<br />Room</td>
+          <td class="class3" colspan="3">DELTA台達109<br /></td>
+        </tr>
+      </table>
+      <table
+        width="650"
+        border="1"
+        cellspacing="0"
+        cellpadding="0"
+        style="border-collapse: collapse"
+      >
+        <tr align="center" height="60" bgcolor="yellow">
+          <td>
+            <b
+              >提醒您：請遵守智慧財產權，勿使用或散布未經合法授權之教材及其他受著作權保護之資料。<br />Please
+              respect intellectual property rights. Do not use or distribute
+              unauthorized copyrighted materials.</b
+            >
+          </td>
+        </tr>
+      </table>
+
+      <table
+        width="650"
+        border="1"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse: collapse"
+      >
+        <tr class="class1" align="center">
+          <td><font size="2">課程簡述 (Brief course description)</font></td>
+        </tr>
+        <tr>
+          <td class="class2">
+            This course introduces the fundamental principles of programming and
+            computation using Python, following the intellectual paradigm of
+            Structure and Interpretation of Computer Programs (SICP). Rather
+            than focusing solely on programming syntax, the course emphasizes
+            functional abstraction, recursive and iterative processes, data
+            abstraction, symbolic computation, state, modularity, and the
+            interpretation of programs. Students develop their programming
+            skills through concise, carefully designed computational problems.
+            Assessment consists exclusively of ten hands-on programming
+            examinations, each accounting for 10% of the final grade. There is
+            no final project.
+          </td>
+        </tr>
+      </table>
+
+      <table
+        width="650"
+        border="1"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse: collapse"
+      >
+        <tr class="class1" align="center">
+          <td><font size="2">課程大綱 (Syllabus)</font></td>
+        </tr>
+        <tr>
+          <td class="class2">
+            <p>
+              Course keywords: <br />Python programming, problem solving, basic
+              data structures, preliminary algorithms
+            </p>
+            Week Topic <br />1 Elements of Programming <br />2 Functions and
+            Abstraction <br />3 Conditional Computation (Exam 1) <br />4
+            Iterative Processes (Exam 2) <br />5 Recursive Processes (Exam 3)
+            <br />6 Higher-Order Functions (Exam 4) <br />7 Data Abstraction
+            <br />8 Sequence Processing (Exam 5) <br />9 Hierarchical Data (Exam
+            6) <br />10 Symbolic Computation (Exam 7) <br />11 State and
+            Mutation <br />12 Modularity (Exam 8) <br />13 Iterators and
+            Generators <br />14 Lazy Evaluation (Exam 9) <br />15 Interpretation
+            of Programs <br />16 Computation Abstraction (Exam 10)
+            <br />
+            <br />
+            <br />
+            <br />Grading: <br />The final grade is determined entirely by ten
+            hands-on programming examinations, <br />each accounting for 10% of
+            the final grade. <br />- Each examination lasts 90 minutes and
+            consists of four short programming <br />problems. <br />- All
+            submissions are automatically graded using an online judge system.
+            <br />- The exams will be held in the PC rooms without Internet
+            connections. The <br />students need to attend the exams in person.
+            <br />
+            <br />
+            <br />AI Policy: <br />The use of generative AI tools is prohibited
+            during examinations.
+
+            <br /><br />
+          </td>
+        </tr>
+      </table>
+
+      <table
+        width="650"
+        border="1"
+        cellspacing="0"
+        cellpadding="0"
+        style="border-collapse: collapse"
+      >
+        <tr
+          class="class1"
+          align="center"
+          style="cursor: pointer"
+          onclick="toggleRow('core_capa')"
+        >
+          <td>
+            <font size="2"
+              >此科目對應之系所課程規畫所欲培養之核心能力 (點此顯示)<br />Core
+              capability to be cultivated by this course (Click here to
+              show)</font
+            >
+          </td>
+        </tr>
+        <tr id="core_capa" class="hidden">
+          <td class="class3">
+            <table class="class3" border="0" style="border: none">
+              <tr valign="top">
+                <td>□</td>
+                <td>
+                  具有設計與操作實驗以及分析、解釋數據的能力。<br />
+                  To be able to design and perform experimentation as well as
+                  analyze and explain the experiment data.
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>□</td>
+                <td>
+                  具有發現問題、定義問題、並設計程式以解決問題的能力。<br />
+                  To have the ability to discover problems, define them, and
+                  design computer programs to solve problems.
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>■</td>
+                <td>
+                  具有資訊、數學及科學的基礎知識。 (50%)<br />
+                  To have fundamental knowledge of computer science,
+                  mathematics, and science. (50%)
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>■</td>
+                <td>
+                  具有分析、設計、開發、整合、測試、與評估資訊系統、元件、或演算法的能力。
+                  (40%)<br />
+                  To be able to analyze, design, develop, integrate, test, and
+                  evaluate systems, components, and algorithms of computer
+                  science. (40%)
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>□</td>
+                <td>
+                  具有良好的溝通技巧與跨領域團隊合作的能力。<br />
+                  To have good communication skills and be able to cooperate
+                  with others in interdisciplinary teams.
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>□</td>
+                <td>
+                  瞭解與資訊相關之產業脈動與最新的資訊科技進展。<br />
+                  To understand the most recent technological and industrial
+                  advancements regarding computer science.
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>□</td>
+                <td>
+                  瞭解資訊科技對於全球性社會、經濟、文化等層面的影響與責任。<br />
+                  To understand the social, economical, cultural effects of
+                  computer science and related technologies on the global level.
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>■</td>
+                <td>
+                  瞭解國際視野及終身學習的重要性。 (5%)<br />
+                  To understand the importance of international view as well as
+                  lifelong education. (5%)
+                </td>
+              </tr>
+              <tr valign="top">
+                <td>■</td>
+                <td>
+                  尊重學術、工程倫理、及智慧財產權。 (5%)<br />
+                  To respect academics, engineering ethics, and intellectual
+                  property. (5%)
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <p>&nbsp;</p>
+    </div>
+  </body>
+</html>

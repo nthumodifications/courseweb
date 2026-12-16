@@ -43,20 +43,28 @@ describe("school syllabus text decoding", () => {
     expect(decodeSchoolText(big5)).toBe("中文 Course");
   });
 
-  test("keeps the normal syllabus markup contract and rejects changed markup", () => {
-    const html = [
-      "<p>keyword1,keyword2</p>",
-      ...Array.from({ length: 4 }, () => "<table></table>"),
-      '<table><td class="class2">Brief</td></table>',
-      '<table><td class="class2">Content</td></table>',
-    ].join("");
-    expect(parseSyllabusMarkup(html)).toEqual({
-      brief: "Brief",
-      keywords: "keyword1,keyword2",
-      content: "Content",
-      pdfHref: null,
-    });
+  test("reads the syllabus sections by heading and rejects changed markup", async () => {
+    // Saved from CCXP on 2026-12-16: the brief is table 2 and the syllabus
+    // table 3; reading fixed tables 4 and 5 emptied whole semesters (#1117).
+    const html = await Bun.file(
+      new URL("../fixtures/ccxp/syllabus_11520CS135500.html", import.meta.url),
+    ).text();
+    const parsed = parseSyllabusMarkup(html);
+    expect(parsed?.brief).toStartWith(
+      "This course introduces the fundamental principles of programming",
+    );
+    expect(parsed?.keywords).toBe(
+      "Course keywords: Python programming, problem solving, basic data structures, preliminary algorithms",
+    );
+    expect(parsed?.content).toContain("Elements of Programming");
+    expect(parsed?.pdfHref).toBeNull();
+
     expect(parseSyllabusMarkup("")).toBeNull();
     expect(parseSyllabusMarkup("<html>error</html>")).toBeNull();
+    expect(
+      parseSyllabusMarkup(
+        Array.from({ length: 6 }, () => "<table></table>").join(""),
+      ),
+    ).toBeNull();
   });
 });
