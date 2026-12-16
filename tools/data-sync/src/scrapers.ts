@@ -670,16 +670,8 @@ const downloadPDF = async (
   }
 };
 
-export function parseSyllabusMarkup(
-  html: string,
-): Omit<SyllabusSections, "hasPdfMarker"> | null {
-  const parsed = parseSyllabusDocument(
-    parseHTML(html).document as unknown as ParentNode,
-  );
-  if (!parsed) return null;
-  const { hasPdfMarker: _hasPdfMarker, ...sections } = parsed;
-  return sections;
-}
+export const parseSyllabusMarkup = (html: string): SyllabusSections | null =>
+  parseSyllabusDocument(parseHTML(html).document as unknown as ParentNode);
 
 export const isSyllabusPdfAvailable = (
   pdfHref: string | null,
