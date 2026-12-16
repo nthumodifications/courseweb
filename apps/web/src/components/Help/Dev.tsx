@@ -1,26 +1,24 @@
+import { Monitor, RefreshCw, Smartphone } from "lucide-react";
 import useDictionary from "@/dictionaries/useDictionary";
-import { Button } from "@courseweb/ui";
-const Dev = () => {
-  const dict = useDictionary();
 
+export default function Sync() {
+  const { demo } = useDictionary().help;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex justify-center mb-4">
-        <img
-          src="/images/crane.gif"
-          alt={dict.help.dev.title}
-          className="w-48 h-48"
-        />
-      </div>
-      <span className="font-bold text-xl">{dict.help.dev.title}</span>
-      <p className="leading-relaxed">{dict.help.dev.description}</p>
-      <div>
-        <a target="_blank" href="https://forms.gle/LKYiVhLVwRGL44pz6">
-          <Button variant="outline">{dict.help.dev.feedback}</Button>
-        </a>
-      </div>
+    <div className="flex items-center justify-center gap-3">
+      {[Monitor, Smartphone].map((Icon, i) => (
+        <div key={i} className="contents">
+          {i === 1 && <RefreshCw className="size-5 shrink-0 text-primary" />}
+          <div className="min-w-0 space-y-2 rounded-xl border bg-card p-3">
+            <Icon className="mx-auto size-5" />
+            <div className="rounded-md bg-primary/15 p-2 break-words">
+              09:00<div>{demo.course}</div>
+            </div>
+            <div className="rounded-md bg-secondary p-2 break-words">
+              11:00<div>{demo.math}</div>
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
-};
-
-export default Dev;
+}
