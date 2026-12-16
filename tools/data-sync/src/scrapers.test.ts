@@ -350,27 +350,6 @@ test("upcoming semester probe treats an unknown listing as inconclusive", () => 
 const syllabusSection = (heading: string, cell: string) =>
   `<table><tr class="class1"><td>${heading}</td></tr><tr><td class="class2">${cell}</td></tr></table>`;
 
-test("reads the CCXP syllabus sections by heading, not table position", async () => {
-  // Saved from CCXP on 2026-12-16: the brief is table 2 and the syllabus
-  // table 3, where the old parser read tables 4 and 5 and got nothing.
-  const markup = await Bun.file(
-    new URL(
-      "../../../services/api/src/fixtures/ccxp/syllabus_11520CS135500.html",
-      import.meta.url,
-    ),
-  ).text();
-  const syllabus = parseSyllabusMarkup(markup);
-
-  expect(syllabus?.brief?.trim()).toStartWith(
-    "This course introduces the fundamental principles of programming",
-  );
-  expect(syllabus?.keywords).toBe(
-    "Course keywords: Python programming, problem solving, basic data structures, preliminary algorithms",
-  );
-  expect(syllabus?.content).toContain("Elements of Programming");
-  expect(syllabus?.pdfHref).toBeNull();
-});
-
 test("returns null for changed or error markup instead of empty fields", () => {
   const markup = Array.from({ length: 6 }, () => "<table></table>").join("");
   expect(parseSyllabusMarkup(markup)).toBeNull();

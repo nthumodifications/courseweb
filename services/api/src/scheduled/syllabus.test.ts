@@ -43,9 +43,9 @@ describe("school syllabus text decoding", () => {
     expect(decodeSchoolText(big5)).toBe("中文 Course");
   });
 
-  test("reads the syllabus sections by heading and rejects changed markup", async () => {
-    // Saved from CCXP on 2026-12-16: the brief is table 2 and the syllabus
-    // table 3; reading fixed tables 4 and 5 emptied whole semesters (#1117).
+  test("reads the syllabus sections of a real CCXP page by heading", async () => {
+    // Saved 2026-12-16: the brief is table 2 and the syllabus table 3;
+    // reading fixed tables 4 and 5 emptied whole semesters (#1117).
     const html = await Bun.file(
       new URL("../fixtures/ccxp/syllabus_11520CS135500.html", import.meta.url),
     ).text();
@@ -58,12 +58,17 @@ describe("school syllabus text decoding", () => {
     );
     expect(parsed?.content).toContain("Elements of Programming");
     expect(parsed?.pdfHref).toBeNull();
+  });
 
+  test("rejects changed markup and PDF markers without a link", () => {
     expect(parseSyllabusMarkup("")).toBeNull();
     expect(parseSyllabusMarkup("<html>error</html>")).toBeNull();
+    const section = (heading: string, cell: string) =>
+      `<table><tr class="class1"><td>${heading}</td></tr><tr><td class="class2">${cell}</td></tr></table>`;
     expect(
       parseSyllabusMarkup(
-        Array.from({ length: 6 }, () => "<table></table>").join(""),
+        section("課程簡述", "Brief") +
+          section("課程大綱", "觀看上傳之檔案(.pdf)"),
       ),
     ).toBeNull();
   });

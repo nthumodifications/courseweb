@@ -10,6 +10,10 @@ import {
   HTMLTableElement,
   parseHTML,
 } from "linkedom/worker";
+import {
+  parseSyllabusDocument,
+  type SyllabusSections,
+} from "@courseweb/shared/course-text";
 import type { Course, Department, SyncEnvironment } from "./types";
 import {
   diffCourseRows,
@@ -666,46 +670,15 @@ const downloadPDF = async (
   }
 };
 
-/**
- * CCXP syllabus sections are tables whose `class1` header row names the
- * section ("課程簡述 (Brief course description)", "課程大綱 (Syllabus)") and
- * whose `class2` cell holds the text. Find them by heading, not by table
- * position: the page gained and lost tables over time (the brief moved from
- * table 4 to table 2 in late 2026), and a fixed index silently wrote empty
- * syllabi for whole semesters (#1117).
- */
-const findSyllabusSection = (doc: Document, heading: string) =>
-  Array.from(doc.querySelectorAll("table"))
-    .find((table) =>
-      table.querySelector(".class1")?.textContent?.includes(heading),
-    )
-    ?.querySelector(".class2") ?? null;
-
-export function parseSyllabusMarkup(html: string): {
-  brief: string | null;
-  keywords: string | null;
-  content: string | null;
-  pdfHref: string | null;
-} | null {
-  const doc = parseHTML(html).document as unknown as Document;
-  const briefCell = findSyllabusSection(doc, "課程簡述");
-  const contentCell = findSyllabusSection(doc, "課程大綱");
-  // Changed or error markup: report it instead of returning empty fields that
-  // would overwrite a good syllabus.
-  if (!briefCell || !contentCell) return null;
-  const contentText = contentCell.textContent ?? null;
-  const containsPdfMarker =
-    contentText?.includes("觀看上傳之檔案(.pdf)") ?? false;
-  const pdfHref = containsPdfMarker
-    ? (contentCell.querySelector("a")?.getAttribute("href") ?? null)
-    : null;
-
-  return {
-    brief: briefCell.textContent ?? null,
-    keywords: contentCell.querySelector("p")?.textContent ?? null,
-    content: containsPdfMarker ? null : contentText,
-    pdfHref,
-  };
+export function parseSyllabusMarkup(
+  html: string,
+): Omit<SyllabusSections, "hasPdfMarker"> | null {
+  const parsed = parseSyllabusDocument(
+    parseHTML(html).document as unknown as ParentNode,
+  );
+  if (!parsed) return null;
+  const { hasPdfMarker: _hasPdfMarker, ...sections } = parsed;
+  return sections;
 }
 
 export const isSyllabusPdfAvailable = (
