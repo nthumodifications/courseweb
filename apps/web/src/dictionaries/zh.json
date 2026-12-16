@@ -2481,38 +2481,16 @@
     }
   },
   "contribute": {
-    "title": "貢獻者與貢獻",
-    "subtitle": "幫助我們為清華大學社群建立更好的學術工具。每一個貢獻都很重要。",
-    "sponsors": {
-      "title": "我們的贊助商",
-      "description": "我們感謝這些贊助者的支援，讓 NTHUMods 得以運作。",
-      "algolia": "搜尋引擎",
-      "algolia_name": "Algolia",
-      "cerana": "基礎設施贊助商",
-      "cerana_name": "東蜂科技"
-    },
-    "stats": {
-      "active_users": "活躍使用者",
-      "active_users_value": "19k+",
-      "open_source": "開放原始碼",
-      "open_source_value": "100%",
-      "years_running": "運作年數",
-      "years_running_value": "2+",
-      "community": "社群",
-      "community_value": "24/7"
-    },
-    "how_to_contribute": {
-      "title": "如何貢獻",
-      "description": "NTHUMods 是一個 100% 由學生主導的開放原始碼專案。我們依靠貢獻者和清華大學社群的支援，讓這個平台持續發展。每一個貢獻，無論多小，都能為數以千計的學生生活帶來真正的改變！"
-    },
+    "title": "一起改善 NTHUMods",
+    "subtitle": "清華同學可以分享課程統計，也能一起改進網站。",
     "course_statistics": {
-      "title": "分享課程統計",
-      "description": "分享學校的課程平均值與標準差表。內容不包含任何你的資料。",
+      "title": "分享課程成績統計",
+      "description": "分享班上的平均成績和標準差，讓同學選課時有個參考。統計資料不含你的個人成績。",
       "school_url": "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/",
       "school_name": "NTHU CCXP",
       "copied": "已複製",
       "detected": "已偵測到 ACIXSTORE 值：{value}",
-      "open_guide": "瞭解如何分享課程統計",
+      "open_guide": "查看分享步驟",
       "open_school": "開啟校務系統",
       "step_indicator": "導覽步驟",
       "step_label": "前往第 {step} 步",
@@ -2564,44 +2542,27 @@
         "unknown": "課程統計無法分享，請稍後再試。"
       }
     },
-    "financial_support": {
-      "title": "財務支援",
-      "description": "協助我們支付開發成本和其他費用。每一分錢都有助於維護平台。",
-      "opencollective": "在 OpenCollective 上支援"
+    "feedback": {
+      "title": "回報問題或提建議",
+      "description": "哪裡用起來不順手？告訴我們你想做什麼、在哪一步卡住了。",
+      "form": "填寫回饋表單",
+      "bug": "在 GitHub 回報錯誤",
+      "feature": "在 GitHub 提議新功能"
     },
-    "for_everyone": {
-      "title": "給所有人",
-      "feedback": {
-        "title": "分享你的回饋",
-        "description": "歡迎提供建議、想法或回饋，請使用以下連結告訴我們。",
-        "form": "表單",
-        "email": "電子郵件",
-        "instagram": "Instagram"
-      }
+    "development": {
+      "title": "參與開發、設計與翻譯",
+      "description": "你可以修正程式、調整介面或改善翻譯。第一次參與，可以從適合新手的任務開始。",
+      "repository": "查看 GitHub 專案",
+      "first_issues": "瀏覽新手任務"
     },
-    "for_developers": {
-      "title": "給開發者",
-      "bug_reports": {
-        "title": "提交錯誤報告和功能請求",
-        "description": "發現錯誤或想提出新功能，請在 GitHub 儲存庫提交問題。",
-        "bug": "錯誤",
-        "bug_description": "在 Github 上報告錯誤",
-        "feature": "功能",
-        "feature_description": "提交功能想法"
-      },
-      "code_design": {
-        "title": "貢獻程式碼和設計",
-        "description": "歡迎各種技能程度的貢獻者，檢視適合新手的問題並加入社群討論。",
-        "github_repo": "GitHub 儲存庫",
-        "good_first_issues": "新手入門問題"
-      }
+    "support": {
+      "title": "支持學生團隊",
+      "description": "透過 Open Collective 贊助網站維運，也歡迎寫信或私訊我們。",
+      "donate": "贊助 NTHUMods",
+      "email": "寫信給我們",
+      "instagram": "Instagram"
     },
-    "call_to_action": {
-      "title": "一起改善校園工具",
-      "description": "加入學生與開發者社群，一起為清華大學建立學術工具。",
-      "start_contributing": "開始貢獻",
-      "support_us": "支援我們"
-    }
+    "thanks": "感謝東蜂科技贊助基礎設施。"
   },
   "chat": {
     "login_required": "請先登入以使用 AI 課程助手功能",

@@ -2481,38 +2481,16 @@
     }
   },
   "contribute": {
-    "title": "Contributors & Contributing",
-    "subtitle": "Help us build better academic tools for the NTHU community. Every contribution makes a difference.",
-    "sponsors": {
-      "title": "Our Amazing Sponsors",
-      "description": "We're grateful for the incredible support from our sponsors who make NTHUMods possible!",
-      "algolia": "Search Engine",
-      "algolia_name": "Algolia",
-      "cerana": "Infrastructure Sponsor",
-      "cerana_name": "Cerana Technology"
-    },
-    "stats": {
-      "active_users": "Active Users",
-      "active_users_value": "19k+",
-      "open_source": "Open Source",
-      "open_source_value": "100%",
-      "years_running": "Years Running",
-      "years_running_value": "2+",
-      "community": "Community",
-      "community_value": "24/7"
-    },
-    "how_to_contribute": {
-      "title": "How You Can Contribute",
-      "description": "NTHUMods is a 100% student-led, open source project. We rely on the support of our contributors and the NTHU community to keep this platform alive and thriving. Every contribution, no matter how small, makes a real difference in the lives of thousands of students!"
-    },
+    "title": "Help improve NTHUMods",
+    "subtitle": "NTHU students can share course data, suggest changes or help build the site.",
     "course_statistics": {
-      "title": "Share course statistics",
-      "description": "Share the school's course average and standard-deviation table. It says nothing about you.",
+      "title": "Share course grade statistics",
+      "description": "Help students choose courses by sharing the class average and standard deviation. Your own grades stay private.",
       "school_url": "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/",
       "school_name": "NTHU CCXP",
       "copied": "Copied",
       "detected": "Detected ACIXSTORE value: {value}",
-      "open_guide": "How to share course statistics",
+      "open_guide": "See how to share",
       "open_school": "Open the school system",
       "step_indicator": "Guide step",
       "step_label": "Go to step {step}",
@@ -2564,44 +2542,27 @@
         "unknown": "The course statistics could not be shared. Try again later."
       }
     },
-    "financial_support": {
-      "title": "💰 Financial Support",
-      "description": "Help us cover development costs, and other expenses. Every dollar helps us maintain and improve the platform for all students.",
-      "opencollective": "Support on OpenCollective"
+    "feedback": {
+      "title": "Report a problem or suggest a change",
+      "description": "Tell us what you were trying to do and where you got stuck.",
+      "form": "Give feedback",
+      "bug": "Report a bug on GitHub",
+      "feature": "Request a feature on GitHub"
     },
-    "for_everyone": {
-      "title": "For Everyone",
-      "feedback": {
-        "title": "Share your feedback",
-        "description": "We are always open for feedback! If you have any suggestions, ideas, or feedback, or you think this particular shade of purple looks ugly! Let us know using the links below.",
-        "form": "Form",
-        "email": "Email",
-        "instagram": "Instagram"
-      }
+    "development": {
+      "title": "Code, design and translation",
+      "description": "Fix a bug, refine a layout or improve a translation. We’ve marked tasks that are good for first-time contributors.",
+      "repository": "View on GitHub",
+      "first_issues": "Browse beginner tasks"
     },
-    "for_developers": {
-      "title": "For Developers",
-      "bug_reports": {
-        "title": "File Bug Reports and Feature Requests",
-        "description": "Found a bug? Want to see a new feature? File an issue on our GitHub repository!",
-        "bug": "Bug",
-        "bug_description": "Report a bug on Github",
-        "feature": "Feature",
-        "feature_description": "Submit a Feature Idea"
-      },
-      "code_design": {
-        "title": "Contribute Code and Design",
-        "description": "Ready to dive in? We welcome contributors of all skill levels! Whether you're a seasoned developer or just starting out, there's something for everyone. Check out our good first issues to get started, and join our community discussions!",
-        "github_repo": "GitHub Repository",
-        "good_first_issues": "Good First Issues"
-      }
+    "support": {
+      "title": "Support the student team",
+      "description": "Donations through Open Collective help cover running costs. You can also reach us by email or Instagram.",
+      "donate": "Donate to NTHUMods",
+      "email": "Email us",
+      "instagram": "Instagram"
     },
-    "call_to_action": {
-      "title": "Ready to Make a Difference?",
-      "description": "Join our vibrant community of students, developers, and dreamers who are building the future of academic tools at NTHU!",
-      "start_contributing": "Start Contributing",
-      "support_us": "Support Us"
-    }
+    "thanks": "Thanks to Cerana Technology for sponsoring our infrastructure."
   },
   "chat": {
     "login_required": "Please sign in to use the AI Course Assistant",
