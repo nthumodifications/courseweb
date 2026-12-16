@@ -21,6 +21,11 @@ import { scheduleTimeSlots } from "@courseweb/shared";
 import { MinimalCourse } from "@/types/courses";
 import useDictionary from "@/dictionaries/useDictionary";
 import { activateOnKey } from "@/lib/activate-on-key";
+import {
+  timeFilterOperator,
+  useTimeFilterMode,
+  type TimeFilterMode,
+} from "./timeFilterMode";
 
 type TimeSelectionFilterProps = {
   attribute: string;
@@ -42,7 +47,7 @@ const TimeSelectionFilter = ({
     day: number;
     period: string;
   } | null>(null);
-  const [mode, setMode] = useState("includes");
+  const { mode, setMode } = useTimeFilterMode();
 
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [pendingSlots, setPendingSlots] = useState<string[]>([]);
@@ -52,7 +57,7 @@ const TimeSelectionFilter = ({
     attribute,
     limit: 100,
     escapeFacetValues: true,
-    operator: mode === "exact" ? "and" : "or",
+    operator: timeFilterOperator(mode),
   });
 
   const { setIndexUiState } = useInstantSearch();
@@ -357,7 +362,10 @@ const TimeSelectionFilter = ({
                   <span className="text-sm">
                     {dict.course.refine.strict_search}
                   </span>
-                  <Select value={mode} onValueChange={setMode}>
+                  <Select
+                    value={mode}
+                    onValueChange={(value) => setMode(value as TimeFilterMode)}
+                  >
                     <SelectTrigger className="w-[80px] h-7">
                       <SelectValue />
                     </SelectTrigger>

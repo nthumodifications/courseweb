@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -27,6 +27,7 @@ import {
   type FilterSectionCounts,
   type FilterSectionId,
 } from "./Filters";
+import { TimeFilterModeProvider, type TimeFilterMode } from "./timeFilterMode";
 
 export type FilterSectionConfig = {
   id: string;
@@ -275,7 +276,8 @@ const FilterBar = ({
   selectedCourses: MinimalCourse[];
 }) => {
   const dict = useDictionary();
-  const counts = useCourseFilterCounts();
+  const [timeMode, setTimeMode] = useState<TimeFilterMode>("includes");
+  const counts = useCourseFilterCounts(timeMode);
   const { openSections, onOpenChange } = useFilterSectionPreferences(
     MORE_FILTER_SECTION_IDS,
     counts,
@@ -291,13 +293,15 @@ const FilterBar = ({
     [dict],
   );
   return (
-    <FilterBarContent
-      labels={labels}
-      counts={counts}
-      selectedCourses={selectedCourses}
-      openSections={openSections}
-      onOpenChange={onOpenChange}
-    />
+    <TimeFilterModeProvider mode={timeMode} setMode={setTimeMode}>
+      <FilterBarContent
+        labels={labels}
+        counts={counts}
+        selectedCourses={selectedCourses}
+        openSections={openSections}
+        onOpenChange={onOpenChange}
+      />
+    </TimeFilterModeProvider>
   );
 };
 
