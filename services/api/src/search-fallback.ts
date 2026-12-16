@@ -548,7 +548,7 @@ const createCourseQuery = (
     );
   }
   query = applyDatabaseEqualityFilters(query, filters);
-  return query.order("raw_id", { ascending: false }).range(from, to);
+  return query.order("raw_id", { ascending: true }).range(from, to);
 };
 
 /**
@@ -572,7 +572,7 @@ const loadCoursesByRpc = (
     supabase_server(c).rpc("search_courses", { keyword }),
     filters,
   )
-    .order("raw_id", { ascending: false })
+    .order("raw_id", { ascending: true })
     .range(from, to);
 
 type LoadedCourses = {
@@ -858,7 +858,9 @@ export const searchSupabase = async (
     }
     return (
       rankCourse(b, query) - rankCourse(a, query) ||
-      b.raw_id.localeCompare(a.raw_id)
+      // Same tie order as the local index and the search chunks (raw_id
+      // ascending), so the list doesn't flip when local search takes over.
+      a.raw_id.localeCompare(b.raw_id)
     );
   });
   const start = page * hitsPerPage;

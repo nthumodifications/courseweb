@@ -263,7 +263,12 @@ describe("Supabase-backed public search", () => {
       const payload = await response.json();
 
       expect(response.status).toBe(200);
-      expect(payload.data.hits[0]).toEqual({
+      // Equal-rank hits are ordered by raw_id ascending, so look the hit up.
+      expect(
+        payload.data.hits.find(
+          (hit: { objectID: string }) => hit.objectID === "11510CS 535100",
+        ),
+      ).toEqual({
         objectID: "11510CS 535100",
         content: "Course syllabus content.",
       });
