@@ -124,9 +124,13 @@ export const ShareSyncTimetableDialogDynamic = ({
 const CourseSearchContainerLazy = lazyWithRetry(
   () => import("@/app/[lang]/(mods-pages)/courses/CourseSearchContainer"),
 );
-export const CourseSearchContainerDynamic = () => (
+export const CourseSearchContainerDynamic = ({
+  contained = false,
+}: {
+  contained?: boolean;
+}) => (
   <Suspense fallback={<Loader2 className="w-4 h-4 animate-spin" />}>
-    <CourseSearchContainerLazy />
+    <CourseSearchContainerLazy contained={contained} />
   </Suspense>
 );
 

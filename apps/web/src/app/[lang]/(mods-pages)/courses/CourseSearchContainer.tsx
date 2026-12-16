@@ -45,7 +45,17 @@ const useIsWideLayout = () => {
   return { ref, isWide };
 };
 
-const CourseSearchContainer = () => {
+type CourseSearchContainerProps = {
+  /**
+   * The search sits in a fixed-height host (the timetable's add dialog) that
+   * locks page scroll, so results scroll inside the panel at every width.
+   */
+  contained?: boolean;
+};
+
+const CourseSearchContainer = ({
+  contained = false,
+}: CourseSearchContainerProps = {}) => {
   const { ref: layoutRef, isWide } = useIsWideLayout();
   const sidePanelRef = useRef<ImperativePanelHandle>(null);
   useEffect(() => {
@@ -165,6 +175,7 @@ const CourseSearchContainer = () => {
               <SearchContainer
                 searchClient={searchClient}
                 sessionStorageCache={sessionStorageCache}
+                contained={contained}
               />
             </ResizablePanel>
 
