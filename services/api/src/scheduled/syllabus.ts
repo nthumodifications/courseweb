@@ -4,7 +4,11 @@ import {
   HTMLTableElement,
   parseHTML,
 } from "linkedom/worker";
-import { parseArchivedCourseRow } from "@courseweb/shared/course-text";
+import {
+  parseArchivedCourseRow,
+  parseSyllabusDocument,
+  type SyllabusSections,
+} from "@courseweb/shared/course-text";
 import { supabaseWithEnv } from "../config/supabase_server";
 import { fetchUpstream, UpstreamHttpError } from "../utils/upstream";
 
@@ -424,29 +428,16 @@ const downloadPDF = async (env: Env, url: string, c_key: string) => {
   }
 };
 
-export function parseSyllabusMarkup(html: string): {
-  brief: string | null;
-  keywords: string | null;
-  content: string | null;
-  pdfHref: string | null;
-} | null {
-  const doc = parseHTML(html).document;
-  const tables = doc.querySelectorAll("table");
-  const briefCell = tables[4]?.querySelector(".class2");
-  const contentCell = tables[5]?.querySelector(".class2");
-  if (!briefCell || !contentCell) return null;
-  const pdfHref = contentCell.textContent?.includes("觀看上傳之檔案(.pdf)")
-    ? (contentCell.querySelector("a")?.getAttribute("href") ?? null)
-    : null;
-  if (contentCell.textContent?.includes("觀看上傳之檔案(.pdf)") && !pdfHref) {
-    return null;
-  }
-  return {
-    brief: briefCell.textContent,
-    keywords: doc.querySelector("p")?.textContent ?? null,
-    content: pdfHref ? null : contentCell.textContent,
-    pdfHref,
-  };
+export function parseSyllabusMarkup(
+  html: string,
+): Omit<SyllabusSections, "hasPdfMarker"> | null {
+  const parsed = parseSyllabusDocument(
+    parseHTML(html).document as unknown as ParentNode,
+  );
+  // A PDF marker without its link can't be downloaded: treat it as unreadable.
+  if (!parsed || (parsed.hasPdfMarker && !parsed.pdfHref)) return null;
+  const { hasPdfMarker: _hasPdfMarker, ...sections } = parsed;
+  return sections;
 }
 
 const parseContent = async (env: Env, html: string, c_key: string) => {

@@ -281,3 +281,53 @@ export const parseArchivedCourseRow = (
     updated_at: new Date().toISOString(),
   };
 };
+
+export type SyllabusSections = {
+  brief: string | null;
+  keywords: string | null;
+  /** Null when the syllabus is an uploaded PDF instead of text. */
+  content: string | null;
+  pdfHref: string | null;
+  /** The syllabus cell says a PDF was uploaded (its link may be missing). */
+  hasPdfMarker: boolean;
+};
+
+const SYLLABUS_PDF_MARKER = "觀看上傳之檔案(.pdf)";
+
+/**
+ * CCXP syllabus sections are tables whose `class1` header row names the
+ * section ("課程簡述 (Brief course description)", "課程大綱 (Syllabus)") and
+ * whose `class2` cell holds the text. They are found by heading, not table
+ * position: in late 2026 the brief moved from table 4 to table 2, and a fixed
+ * index made the nightly sync write empty syllabi for whole semesters (#1117).
+ */
+const findSyllabusSection = (doc: ParentNode, heading: string) =>
+  Array.from(doc.querySelectorAll("table"))
+    .find((table) =>
+      table.querySelector(".class1")?.textContent?.includes(heading),
+    )
+    ?.querySelector(".class2") ?? null;
+
+/**
+ * Reads a parsed CCXP syllabus page (Syllabus/1.php). Returns null when the
+ * sections are missing (changed or error markup), so callers skip the course
+ * instead of overwriting a good syllabus with empty fields.
+ */
+export const parseSyllabusDocument = (
+  doc: ParentNode,
+): SyllabusSections | null => {
+  const briefCell = findSyllabusSection(doc, "課程簡述");
+  const contentCell = findSyllabusSection(doc, "課程大綱");
+  if (!briefCell || !contentCell) return null;
+  const contentText = contentCell.textContent ?? null;
+  const hasPdfMarker = contentText?.includes(SYLLABUS_PDF_MARKER) ?? false;
+  return {
+    brief: briefCell.textContent ?? null,
+    keywords: contentCell.querySelector("p")?.textContent ?? null,
+    content: hasPdfMarker ? null : contentText,
+    pdfHref: hasPdfMarker
+      ? (contentCell.querySelector("a")?.getAttribute("href") ?? null)
+      : null,
+    hasPdfMarker,
+  };
+};

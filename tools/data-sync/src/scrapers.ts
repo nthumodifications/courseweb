@@ -10,6 +10,10 @@ import {
   HTMLTableElement,
   parseHTML,
 } from "linkedom/worker";
+import {
+  parseSyllabusDocument,
+  type SyllabusSections,
+} from "@courseweb/shared/course-text";
 import type { Course, Department, SyncEnvironment } from "./types";
 import {
   diffCourseRows,
@@ -666,31 +670,8 @@ const downloadPDF = async (
   }
 };
 
-export function parseSyllabusMarkup(html: string): {
-  brief: string | null;
-  keywords: string | null;
-  content: string | null;
-  pdfHref: string | null;
-} {
-  const doc = parseHTML(html).document;
-  const briefCell = doc.querySelectorAll("table")[4]?.querySelector(".class2");
-  const contentCell = doc
-    .querySelectorAll("table")[5]
-    ?.querySelector(".class2");
-  const contentText = contentCell?.textContent ?? null;
-  const containsPdfMarker =
-    contentText?.includes("觀看上傳之檔案(.pdf)") ?? false;
-  const pdfHref = containsPdfMarker
-    ? (contentCell?.querySelector("a")?.getAttribute("href") ?? null)
-    : null;
-
-  return {
-    brief: briefCell?.textContent ?? null,
-    keywords: doc.querySelector("p")?.textContent ?? null,
-    content: containsPdfMarker ? null : contentText,
-    pdfHref,
-  };
-}
+export const parseSyllabusMarkup = (html: string): SyllabusSections | null =>
+  parseSyllabusDocument(parseHTML(html).document as unknown as ParentNode);
 
 export const isSyllabusPdfAvailable = (
   pdfHref: string | null,
@@ -707,6 +688,7 @@ const parseContent = async (
 ) => {
   console.log("parsing " + c_key);
   const parsed = parseSyllabusMarkup(html);
+  if (!parsed) throw new Error("Syllabus section markup was not found");
   const uploadSucceeded = parsed.pdfHref
     ? await downloadPDF(
         env,

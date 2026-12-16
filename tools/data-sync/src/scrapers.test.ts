@@ -347,17 +347,13 @@ test("upcoming semester probe treats an unknown listing as inconclusive", () => 
   );
 });
 
-test("does not treat a missing CCXP syllabus content cell as a PDF", () => {
-  const markup = Array.from({ length: 5 }, () => "<table></table>").join("");
-  const syllabus = parseSyllabusMarkup(markup);
+const syllabusSection = (heading: string, cell: string) =>
+  `<table><tr class="class1"><td>${heading}</td></tr><tr><td class="class2">${cell}</td></tr></table>`;
 
-  expect(syllabus).toEqual({
-    brief: null,
-    keywords: null,
-    content: null,
-    pdfHref: null,
-  });
-  expect(isSyllabusPdfAvailable(syllabus.pdfHref, false)).toBe(false);
+test("returns null for changed or error markup instead of empty fields", () => {
+  const markup = Array.from({ length: 6 }, () => "<table></table>").join("");
+  expect(parseSyllabusMarkup(markup)).toBeNull();
+  expect(parseSyllabusMarkup("<html>error</html>")).toBeNull();
 });
 
 test("marks a syllabus PDF available only after its upload succeeds", () => {
@@ -369,8 +365,11 @@ test("marks a syllabus PDF available only after its upload succeeds", () => {
 test("extracts an upstream PDF link from the syllabus content cell", () => {
   const marker = "觀看上傳之檔案(.pdf)";
   const markup = [
-    ...Array.from({ length: 5 }, () => "<table></table>"),
-    `<table><td class="class2">${marker}<a href="/syllabus.pdf">PDF</a></td></table>`,
+    syllabusSection("課程簡述 (Brief course description)", "Brief"),
+    syllabusSection(
+      "課程大綱 (Syllabus)",
+      `${marker}<a href="/syllabus.pdf">PDF</a>`,
+    ),
   ].join("");
 
   expect(parseSyllabusMarkup(markup)).toMatchObject({
