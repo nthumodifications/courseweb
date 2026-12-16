@@ -66,6 +66,8 @@ type InfiniteHitsProps = Omit<CourseInfiniteHitsOptions, "cache"> & {
   cache?: InfiniteHitsCache;
   searchClient: SearchClient;
   view: CourseSearchView;
+  /** Scroll inside the list on phones too, for a fixed-height host such as a dialog. */
+  contained?: boolean;
 };
 
 const GridSkeleton = () => (
@@ -85,6 +87,7 @@ export function InfiniteHits({
   searchClient,
   cache,
   view,
+  contained = false,
   ...props
 }: InfiniteHitsProps) {
   const dict = useDictionary();
@@ -98,6 +101,9 @@ export function InfiniteHits({
   const sentinelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isLoading = status === "loading" || status === "stalled";
+  // On the /courses page phones scroll the window; a dialog locks the window,
+  // so the list has to be its own scroll container there.
+  const scrollsInside = isMdUp || contained;
 
   useEffect(() => {
     if (!sentinelRef.current || isLastPage) return;
@@ -107,16 +113,16 @@ export function InfiniteHits({
         if (entries[0].isIntersecting) showMore();
       },
       {
-        root: isMdUp ? scrollRef.current : null,
+        root: scrollsInside ? scrollRef.current : null,
         rootMargin: "200px",
       },
     );
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [isLastPage, isMdUp, showMore]);
+  }, [isLastPage, scrollsInside, showMore]);
 
-  const scrollClassName = isMdUp
+  const scrollClassName = scrollsInside
     ? view === "table"
       ? "min-h-0 flex-1 overflow-auto"
       : "min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
@@ -253,9 +259,11 @@ const SearchContainer = memo(
   ({
     searchClient,
     sessionStorageCache,
+    contained = false,
   }: {
     searchClient: SearchClient;
     sessionStorageCache: InfiniteHitsCache;
+    contained?: boolean;
   }) => {
     const dict = useDictionary();
     const defaultSemester = useDefaultSemesterId();
@@ -333,10 +341,20 @@ const SearchContainer = memo(
     };
 
     return (
-      <div className="flex min-h-0 min-w-0 w-full md:h-full">
+      <div
+        className={cn(
+          "flex min-h-0 min-w-0 w-full md:h-full",
+          contained && "h-full",
+        )}
+      >
         <LocalSearchLifecycle searchClient={searchClient} semester={semester} />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-2 md:h-full">
+        <div
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-2 md:h-full",
+            contained && "h-full",
+          )}
+        >
           <div className="flex min-w-0 w-full flex-wrap items-center gap-1 sm:flex-nowrap">
             <div className="order-1 shrink-0">
               <SemesterSelector />
@@ -410,6 +428,7 @@ const SearchContainer = memo(
             cache={sessionStorageCache}
             searchClient={searchClient}
             view={view}
+            contained={contained}
           />
         </div>
       </div>

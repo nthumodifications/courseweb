@@ -175,11 +175,13 @@ const TimetableSidebar = ({
               {dict.course.item.add_to_semester}
             </Button>
           </DialogTrigger>
-          <DialogContent className="p-0 h-[100dvh] max-w-screen w-screen gap-0 px-2 pt-6 md:p-8">
+          <DialogContent className="flex h-[100dvh] max-w-screen w-screen flex-col gap-0 p-0 px-2 pt-6 md:p-8">
             <DialogTitle className="sr-only">
               {dict.course.item.add_to_semester}
             </DialogTitle>
-            <CourseSearchContainerDynamic />
+            <div className="min-h-0 flex-1">
+              <CourseSearchContainerDynamic contained />
+            </div>
           </DialogContent>
         </Dialog>
         <TimetableCustomItemDrawer
