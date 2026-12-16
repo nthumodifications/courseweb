@@ -2126,51 +2126,57 @@
   },
   "help": {
     "button": "說明",
+    "prev": "上一步",
+    "next": "下一步",
+    "skip": "跳過",
+    "jump": "開始使用",
+    "login": "登入",
     "intro": {
-      "title": "歡迎來到 NTHUMods",
-      "description": "這是一份 NTHUMods 功能簡介。"
+      "title": "歡迎使用 NTHUMods",
+      "description": "從選課到趕校車，這裡都能幫上忙。先逛逛功能清單，或跟著導覽試排第一張課表。",
+      "action": "瀏覽功能清單"
     },
     "courses": {
-      "title": "課程探索",
-      "description": "搜尋課程並加入你的課表。"
+      "title": "找出適合你的課",
+      "description": "輸入課名或課號就能快速搜尋。用系所、上課時間縮小範圍，點選標籤移除條件，也能切換清單、表格或格狀檢視。",
+      "action": "搜尋課程"
+    },
+    "timetable": {
+      "title": "排出一週課表",
+      "description": "把課程加入課表，檢查有沒有衝堂，再加上社團活動等自訂行程。排好後可以分享連結、匯出行事曆檔案或訂閱課表。",
+      "action": "開啟課表"
+    },
+    "details": {
+      "title": "選課前，先看課綱",
+      "description": "點開課程，先讀課綱，再看選課人數變化。有歷年資料時，還能參考加簽機率估算和成績分布。",
+      "action": "查看範例課程"
     },
     "dashboard": {
-      "title": "個人化儀表板",
-      "description": "查看你的課程、作業與考試。"
-    },
-    "demo": {
-      "date_today": "5 月 7 日 星期三",
-      "date_tomorrow": "5 月 8 日",
-      "course_programming": "程式設計",
-      "course_linear_algebra": "線性代數",
-      "course_data_structures": "資料結構",
-      "course_computer_networks": "電腦網路"
+      "title": "把常用資訊放在「今日」",
+      "description": "下一堂課在哪裡？校車幾點發車？在「今日」新增或排列課表、天氣和校車小工具，把最常看的資訊放在前面。",
+      "action": "前往今日"
     },
     "bus": {
-      "title": "校車路線",
-      "description": "查看校車路線、班次與站點。"
+      "title": "找路、搭車或借單車",
+      "description": "查校車時刻和市區公車到站時間，或看看附近的 YouBike 站還有幾輛車。第一次去上課？打開校園地圖找教室所在的大樓。",
+      "action": "查看公車"
     },
-    "tools": {
-      "title": "其他工具",
-      "description": "連結清大帳戶以使用需要登入的功能。",
-      "connect": "現在連線",
-      "image_alt": "工具箱",
-      "calendar": "行事曆",
-      "bus_schedule": "校車時刻表",
-      "courses": "課程",
-      "settings": "設定"
+    "sync": {
+      "title": "換裝置，課表也跟著你",
+      "description": "在電腦上排好課，手機上也能看。用同一個帳號登入就能同步課表，也可以先從這台裝置開始使用。"
     },
-    "dev": {
-      "title": "提供回饋",
-      "description": "如果你發現問題或有功能建議，請告訴我們。",
-      "feedback": "回報問題"
-    },
-    "prev": "上一頁",
-    "next": "下一頁",
-    "skip": "跳過",
-    "jump": "開始",
-    "continue": "繼續",
-    "login": "登入"
+    "demo": {
+      "search": "課程搜尋",
+      "schedule": "課表",
+      "bus": "公車",
+      "weather": "天氣",
+      "enrollment": "選課人數",
+      "syllabus": "課綱",
+      "days": ["一", "二", "三"],
+      "club": "社團",
+      "course": "程式設計",
+      "math": "線性代數"
+    }
   },
   "ccxp": {
     "connected": "已連線",

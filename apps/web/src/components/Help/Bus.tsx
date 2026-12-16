@@ -1,21 +1,12 @@
-import useDictionary from "@/dictionaries/useDictionary";
+import { useParams } from "react-router-dom";
+import { contentLanguage } from "@/helpers/contentLanguage";
+import CityBusesPreview from "../Changelog/previews/CityBusesPreview";
 
-const Bus = () => {
-  const dict = useDictionary();
-
+export default function Bus() {
+  const { lang } = useParams();
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex justify-center mb-4">
-        <img
-          src="/images/bus.gif"
-          alt={dict.help.bus.title}
-          className="w-48 h-48"
-        />
-      </div>
-      <span className="font-bold text-xl">{dict.help.bus.title}</span>
-      <p className="leading-relaxed">{dict.help.bus.description}</p>
+    <div className="rounded-xl border bg-card [&_h3]:text-xs [&_div.py-4]:py-2">
+      <CityBusesPreview language={contentLanguage(lang)} />
     </div>
   );
-};
-
-export default Bus;
+}

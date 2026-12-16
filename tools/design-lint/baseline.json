@@ -122,7 +122,7 @@
         "apps/web/src/components/Courses/CourseOfferingRow.tsx": 1,
         "apps/web/src/components/Courses/ModuleTermAvailability.tsx": 4,
         "apps/web/src/components/Forms/IssueReportForm.tsx": 4,
-        "apps/web/src/components/Help/Help.tsx": 2,
+        "apps/web/src/components/Help/Help.tsx": 1,
         "apps/web/src/components/Timetable/DownloadTimetableDialog.tsx": 2,
         "apps/web/src/components/Timetable/ShareTimetableDialog.tsx": 10,
         "apps/web/src/components/Timetable/TimeslotHeader.tsx": 8,

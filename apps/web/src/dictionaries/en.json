@@ -2126,51 +2126,57 @@
   },
   "help": {
     "button": "Help",
-    "intro": {
-      "title": "Welcome to NTHUMods",
-      "description": "A short guide to NTHUMods."
-    },
-    "courses": {
-      "title": "Explore Courses",
-      "description": "Search for courses and add them to your timetable."
-    },
-    "dashboard": {
-      "title": "Personalized Dashboard",
-      "description": "View your courses, assignments, and exams."
-    },
-    "demo": {
-      "date_today": "May 7 Wed",
-      "date_tomorrow": "May 8",
-      "course_programming": "Programming",
-      "course_linear_algebra": "Linear Algebra",
-      "course_data_structures": "Data Structures",
-      "course_computer_networks": "Computer Networks"
-    },
-    "bus": {
-      "title": "Bus Schedules",
-      "description": "View bus routes, schedules, and stops."
-    },
-    "tools": {
-      "title": "More tools",
-      "description": "Connect your NTHU account to use features that require sign-in.",
-      "connect": "Connect now",
-      "image_alt": "Toolbox",
-      "calendar": "Calendar",
-      "bus_schedule": "Bus Schedule",
-      "courses": "Courses",
-      "settings": "Settings"
-    },
-    "dev": {
-      "title": "Send feedback",
-      "description": "Tell us about problems or features you would like to see.",
-      "feedback": "Report a problem"
-    },
-    "prev": "Prev",
+    "prev": "Back",
     "next": "Next",
     "skip": "Skip",
     "jump": "Get started",
-    "continue": "Continue",
-    "login": "Log in"
+    "login": "Sign in",
+    "intro": {
+      "title": "Welcome to NTHUMods",
+      "description": "Plan your week, find your next class and catch the bus. Explore the apps or follow this tour to build your first timetable.",
+      "action": "Explore apps"
+    },
+    "courses": {
+      "title": "Find a course that fits",
+      "description": "Search by course name or code. Filter by department or time, remove filters with the chips, and switch between list, table and grid views.",
+      "action": "Search courses"
+    },
+    "timetable": {
+      "title": "Build your timetable",
+      "description": "Add classes, check for clashes and make room for club meetings with custom entries. Share a link, export an ICS file or subscribe in your calendar.",
+      "action": "Open timetable"
+    },
+    "details": {
+      "title": "Look inside a course",
+      "description": "Open a course to read the syllabus and track enrollment. When past data is available, check estimated override chances and grade distributions.",
+      "action": "View sample course"
+    },
+    "dashboard": {
+      "title": "Make Today your own",
+      "description": "Add schedule, weather and bus widgets to Today. Put your favorites first so you can check your next classroom or departure at a glance.",
+      "action": "Open Today"
+    },
+    "bus": {
+      "title": "Get around campus",
+      "description": "Check campus bus schedules, city bus arrivals and bike availability at nearby YouBike stations. Use the campus map to find your building.",
+      "action": "Check buses"
+    },
+    "sync": {
+      "title": "Take your timetable with you",
+      "description": "Plan on your laptop and check your timetable on your phone. Sign in with the same account on both devices to sync, or get started on this device."
+    },
+    "demo": {
+      "search": "Course search",
+      "schedule": "Timetable",
+      "bus": "Buses",
+      "weather": "Weather",
+      "enrollment": "Enrollment",
+      "syllabus": "Syllabus",
+      "days": ["Mon", "Tue", "Wed"],
+      "club": "Club",
+      "course": "Programming",
+      "math": "Linear algebra"
+    }
   },
   "ccxp": {
     "connected": "Connected",

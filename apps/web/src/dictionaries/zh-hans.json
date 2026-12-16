@@ -2126,51 +2126,57 @@
   },
   "help": {
     "button": "说明",
+    "prev": "上一步",
+    "next": "下一步",
+    "skip": "跳过",
+    "jump": "开始使用",
+    "login": "登录",
     "intro": {
-      "title": "欢迎来到 NTHUMods",
-      "description": "这是一份 NTHUMods 功能简介。"
+      "title": "欢迎使用 NTHUMods",
+      "description": "从选课到赶校车，这里都能帮上忙。先逛逛功能清单，或跟着导览试排第一张课表。",
+      "action": "浏览功能清单"
     },
     "courses": {
-      "title": "课程探索",
-      "description": "搜索课程并加入你的课表。"
+      "title": "找出适合你的课",
+      "description": "输入课名或课号就能快速搜索。用系所、上课时间缩小范围，点击标签移除条件，也能切换清单、表格或格状查看。",
+      "action": "搜索课程"
+    },
+    "timetable": {
+      "title": "排出一周课表",
+      "description": "把课程加入课表，检查有没有冲堂，再加上社团活动等自订行程。排好后可以分享链接、导出行事历文件或订阅课表。",
+      "action": "打开课表"
+    },
+    "details": {
+      "title": "选课前，先看课纲",
+      "description": "点开课程，先读课纲，再看选课人数变化。有历年数据时，还能参考加签概率估算和成绩分布。",
+      "action": "查看范例课程"
     },
     "dashboard": {
-      "title": "个人化仪表板",
-      "description": "查看你的课程、作业与考试。"
-    },
-    "demo": {
-      "date_today": "5 月 7 日 星期三",
-      "date_tomorrow": "5 月 8 日",
-      "course_programming": "编程",
-      "course_linear_algebra": "线性代数",
-      "course_data_structures": "数据结构",
-      "course_computer_networks": "电脑网络"
+      "title": "把常用信息放在「今日」",
+      "description": "下一堂课在哪里？校车几点发车？在「今日」添加或排列课表、天气和校车小工具，把最常看的信息放在前面。",
+      "action": "前往今日"
     },
     "bus": {
-      "title": "校车路线",
-      "description": "查看校车路线、班次与站点。"
+      "title": "找路、搭车或借单车",
+      "description": "查校车时刻和市区公车到站时间，或看看附近的 YouBike 站还有几辆车。第一次去上课？打开校园地图找教室所在的大楼。",
+      "action": "查看公车"
     },
-    "tools": {
-      "title": "其他工具",
-      "description": "链接清大帐户以使用需要登录的功能。",
-      "connect": "现在连接",
-      "image_alt": "工具箱",
-      "calendar": "行事历",
-      "bus_schedule": "校车时刻表",
-      "courses": "课程",
-      "settings": "设置"
+    "sync": {
+      "title": "换设备，课表也跟着你",
+      "description": "在电脑上排好课，手机上也能看。用同一个帐号登录就能同步课表，也可以先从这台设备开始使用。"
     },
-    "dev": {
-      "title": "提供回馈",
-      "description": "如果你发现问题或有功能建议，请告诉我们。",
-      "feedback": "回报问题"
-    },
-    "prev": "上一页",
-    "next": "下一页",
-    "skip": "跳过",
-    "jump": "开始",
-    "continue": "继续",
-    "login": "登录"
+    "demo": {
+      "search": "课程搜索",
+      "schedule": "课表",
+      "bus": "公车",
+      "weather": "天气",
+      "enrollment": "选课人数",
+      "syllabus": "课纲",
+      "days": ["一", "二", "三"],
+      "club": "社团",
+      "course": "编程",
+      "math": "线性代数"
+    }
   },
   "ccxp": {
     "connected": "已连接",
