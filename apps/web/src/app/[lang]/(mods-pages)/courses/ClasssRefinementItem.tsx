@@ -14,9 +14,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import useCustomRefinementList from "./useCustomRefinementList";
 import { getFormattedClassCode } from "@/helpers/courses";
-import useCustomMenu from "@/app/[lang]/(mods-pages)/courses/useCustomMenu";
 import useDictionary from "@/dictionaries/useDictionary";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import useSelectedSemester from "./useSelectedSemester";
 
 const ClassRefinementItem = ({
   limit = 10,
@@ -32,21 +31,13 @@ const ClassRefinementItem = ({
   defaultSearch?: string;
 }) => {
   const dict = useDictionary();
-  const defaultSemester = useDefaultSemesterId();
   const resolvedPlaceholder = placeholder ?? dict.planner.coursePicker.search;
   const { items, refine, searchForItems } = useCustomRefinementList({
     attribute: "for_class",
     limit: limit,
   });
 
-  const { items: semesterItem } = useCustomMenu({
-    attribute: "semester",
-  });
-
-  const selectedSemester = useMemo(
-    () => semesterItem.find((item) => item.isRefined)?.value ?? defaultSemester,
-    [defaultSemester, semesterItem],
-  );
+  const selectedSemester = useSelectedSemester();
 
   const [searchParams] = useSearchParams();
   useEffect(() => {

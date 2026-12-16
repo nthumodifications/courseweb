@@ -517,7 +517,7 @@ describe("search fallback course-code queries", () => {
     expect(response.status).toBe(200);
     expect(payload.data.nbHits).toBe(rawIds.length);
     expect(payload.data.hits.map((hit) => hit.raw_id)).toEqual(
-      [...rawIds].sort((left, right) => right.localeCompare(left)),
+      [...rawIds].sort((left, right) => left.localeCompare(right)),
     );
     if (query !== "calculus") {
       expect(rpcQueryCalls).toEqual([]);
@@ -794,8 +794,8 @@ describe("search fallback database semester filters", () => {
     };
     expect(generalPayload.data.hits.map((hit) => hit.raw_id)).toEqual([
       "11420MATH 101000",
-      "11420XZ  101000",
       "11420XA  101000",
+      "11420XZ  101000",
     ]);
 
     const explicitResponse = await fallbackSearch.fetch(

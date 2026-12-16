@@ -25,7 +25,7 @@ import { Calendar } from "lucide-react";
 import CourseSidePanel from "./CourseSidePanel";
 import SearchBox from "@/components/SearchBox/SearchBox";
 import SemesterSelector from "./SemesterSelector";
-import useCustomMenu from "@/app/[lang]/(mods-pages)/courses/useCustomMenu";
+import useSelectedSemester from "./useSelectedSemester";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { MinimalCourse } from "@/types/courses";
 import { trackEvent } from "@/lib/analytics";
@@ -35,7 +35,6 @@ import type { ResilientSearchClient } from "@/lib/search-client";
 import { useCourseTextHits } from "@/hooks/useCourseTextHits";
 import type { CourseSyllabusView } from "@/config/supabase";
 import { SearchResultCount } from "@/components/Search/SearchResultCount";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
 import { useMediaQuery } from "usehooks-ts";
 import CourseSearchViewSwitch, {
   useCourseSearchView,
@@ -258,7 +257,6 @@ const SearchContainer = memo(
     sessionStorageCache: InfiniteHitsCache;
   }) => {
     const dict = useDictionary();
-    const defaultSemester = useDefaultSemesterId();
     const { nbHits, processingTimeMS } = useStats();
     const { status, indexUiState } = useInstantSearch();
     const hasFilters = hasCourseSearchRefinements(indexUiState);
@@ -266,11 +264,7 @@ const SearchContainer = memo(
     const lastTrackedSearchRef = useRef<string>("");
     const { view, setView } = useCourseSearchView();
 
-    const { items } = useCustomMenu({ attribute: "semester" });
-    const semester = useMemo(
-      () => items.find((item) => item.isRefined)?.value ?? defaultSemester,
-      [defaultSemester, items],
-    );
+    const semester = useSelectedSemester();
     const { getSemesterCourses } = useUserTimetable();
     const courses = getSemesterCourses(semester);
 
