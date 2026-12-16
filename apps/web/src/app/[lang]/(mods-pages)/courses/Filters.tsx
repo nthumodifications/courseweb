@@ -10,6 +10,7 @@ import CourseAudienceFilter from "./CourseAudienceFilter";
 import { MinimalCourse } from "@/types/courses";
 import useDictionary from "@/dictionaries/useDictionary";
 import { countActiveRefinementValues } from "./courseSearchView";
+import { timeFilterOperator, type TimeFilterMode } from "./timeFilterMode";
 
 export const FILTER_SECTION_IDS = [
   "compulsory",
@@ -117,7 +118,9 @@ export const FILTER_ATTRIBUTES: Record<FilterSectionId, string> = {
   cross_discipline: "cross_discipline",
 };
 
-export const useCourseFilterCounts = (): FilterSectionCounts => {
+export const useCourseFilterCounts = (
+  timeMode: TimeFilterMode = "includes",
+): FilterSectionCounts => {
   const { items: classItems } = useCustomRefinementList({
     attribute: FILTER_ATTRIBUTES.compulsory,
     limit: 20,
@@ -125,7 +128,12 @@ export const useCourseFilterCounts = (): FilterSectionCounts => {
   const departmentCount = useRefinementCount(FILTER_ATTRIBUTES.department);
   const levelCount = useRefinementCount(FILTER_ATTRIBUTES.level);
   const audienceCount = useRefinementCount(FILTER_ATTRIBUTES.audience);
-  const timeCount = useRefinementCount(FILTER_ATTRIBUTES.time);
+  // Must match TimeSelectionFilter's operator, or InstantSearch merges the
+  // two widgets and "exact" silently becomes "includes".
+  const timeCount = useRefinementCount(
+    FILTER_ATTRIBUTES.time,
+    timeFilterOperator(timeMode),
+  );
   const tagsCount = useRefinementCount(FILTER_ATTRIBUTES.tags);
   const languageCount = useRefinementCount(FILTER_ATTRIBUTES.language);
   const geTargetCount = useRefinementCount(FILTER_ATTRIBUTES.ge_target);
@@ -158,8 +166,11 @@ export const useCourseFilterCounts = (): FilterSectionCounts => {
   };
 };
 
-const useRefinementCount = (attribute: string) => {
-  const { items } = useRefinementList({ attribute, limit: 500 });
+const useRefinementCount = (
+  attribute: string,
+  operator: "and" | "or" = "or",
+) => {
+  const { items } = useRefinementList({ attribute, limit: 500, operator });
   return countActiveRefinementValues(items);
 };
 
