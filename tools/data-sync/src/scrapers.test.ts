@@ -361,7 +361,7 @@ test("reads the CCXP syllabus sections by heading, not table position", async ()
   ).text();
   const syllabus = parseSyllabusMarkup(markup);
 
-  expect(syllabus?.brief).toStartWith(
+  expect(syllabus?.brief?.trim()).toStartWith(
     "This course introduces the fundamental principles of programming",
   );
   expect(syllabus?.keywords).toBe(

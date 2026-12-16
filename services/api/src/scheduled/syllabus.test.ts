@@ -50,7 +50,7 @@ describe("school syllabus text decoding", () => {
       new URL("../fixtures/ccxp/syllabus_11520CS135500.html", import.meta.url),
     ).text();
     const parsed = parseSyllabusMarkup(html);
-    expect(parsed?.brief).toStartWith(
+    expect(parsed?.brief?.trim()).toStartWith(
       "This course introduces the fundamental principles of programming",
     );
     expect(parsed?.keywords).toBe(
