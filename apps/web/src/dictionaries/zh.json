@@ -2562,7 +2562,12 @@
       "email": "寫信給我們",
       "instagram": "Instagram"
     },
-    "thanks": "感謝東蜂科技贊助基礎設施。"
+    "sponsors": {
+      "title": "贊助商",
+      "description": "感謝贊助商支持 NTHUMods 的運作。",
+      "cerana_name": "東蜂科技",
+      "cerana": "基礎設施贊助商"
+    }
   },
   "chat": {
     "login_required": "請先登入以使用 AI 課程助手功能",

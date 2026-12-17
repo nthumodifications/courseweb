@@ -90,7 +90,29 @@ const ContributePage = () => {
           <a href="mailto:nthumods@gmail.com">{copy.support.email}</a>
           <a href="https://instagram.com/nthumods">{copy.support.instagram}</a>
         </ContributionSection>
-        <p className="text-sm text-muted-foreground">{copy.thanks}</p>
+        <section className="rounded-xl bg-muted/70 px-1 pb-1">
+          <h2 className="px-3 py-2 text-base font-bold">
+            {copy.sponsors.title}
+          </h2>
+          <div className="flex flex-col gap-3 rounded-lg bg-background p-4">
+            <p className="leading-relaxed">{copy.sponsors.description}</p>
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/cerana_dc.png"
+                alt={copy.sponsors.cerana_name}
+                width={48}
+                height={48}
+                className="shrink-0 rounded-lg"
+              />
+              <div className="flex flex-col">
+                <span className="font-bold">{copy.sponsors.cerana_name}</span>
+                <span className="text-sm text-muted-foreground">
+                  {copy.sponsors.cerana}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
       </article>
       <Footer />
     </div>

@@ -817,11 +817,7 @@
       "search_description": "跨学期搜索同一门课的开课纪录。",
       "search_placeholder": "搜索课号、课名或教师……",
       "search_prompt": "输入课号、课名或教师，寻找历年开课纪录。",
-      "search_examples": [
-        "微积分",
-        "程序",
-        "CS 1355"
-      ],
+      "search_examples": ["微积分", "程序", "CS 1355"],
       "search_no_results": "找不到符合的课程模块",
       "search_results": "个课程模块",
       "search_other_modules": "搜索其他课程",
@@ -1178,12 +1174,7 @@
     "add_keyword": "添加",
     "remove_keyword": "移除关键字",
     "keyword_suggestions": "建议关键字",
-    "suggested_keywords": [
-      "奖学金",
-      "交换",
-      "实习",
-      "征才"
-    ],
+    "suggested_keywords": ["奖学金", "交换", "实习", "征才"],
     "source_search_placeholder": "搜索来源",
     "source_language": {
       "zh_tw": "中文",
@@ -2571,7 +2562,12 @@
       "email": "写信给我们",
       "instagram": "Instagram"
     },
-    "thanks": "感谢东蜂科技赞助基础设施。"
+    "sponsors": {
+      "title": "赞助商",
+      "description": "感谢赞助商支持 NTHUMods 的运作。",
+      "cerana_name": "东蜂科技",
+      "cerana": "基础设施赞助商"
+    }
   },
   "chat": {
     "login_required": "请先登录以使用 AI 课程助手功能",
@@ -2739,13 +2735,7 @@
       "unscheduled": "还没排学期",
       "unsorted": "还没分类",
       "dragHint": "拖曳课程",
-      "yearLabels": [
-        "大一",
-        "大二",
-        "大三",
-        "大四",
-        "延毕"
-      ],
+      "yearLabels": ["大一", "大二", "大三", "大四", "延毕"],
       "yearSummary": "已修 {credits} 学分 • {courses} 门",
       "failedCount": "{count} 门未通过",
       "currentTerm": "现在",

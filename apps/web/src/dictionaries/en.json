@@ -2562,7 +2562,12 @@
       "email": "Email us",
       "instagram": "Instagram"
     },
-    "thanks": "Thanks to Cerana Technology for sponsoring our infrastructure."
+    "sponsors": {
+      "title": "Sponsors",
+      "description": "Thanks to our sponsors for keeping NTHUMods running.",
+      "cerana_name": "Cerana Technology",
+      "cerana": "Infrastructure sponsor"
+    }
   },
   "chat": {
     "login_required": "Please sign in to use the AI Course Assistant",
