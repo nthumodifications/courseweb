@@ -154,14 +154,15 @@ const TimetableTimeline: FC<TimetableTimelineProps> = ({
                     className={cn(
                       "absolute rounded overflow-hidden flex flex-col px-1.5 py-0.5",
                       slot.customItem && "border border-dashed",
+                      // Separates a stacked block from the block it covers.
+                      slot.stackLayer > 0 && "ring-2 ring-background",
                     )}
                     style={{
                       top,
                       height,
-                      left:
-                        (slot.fractionIndex - 1) * (DAY_COL_W / slot.fraction) +
-                        4,
-                      width: DAY_COL_W / slot.fraction - 8,
+                      left: slot.stackOffset * DAY_COL_W + 4,
+                      width: slot.stackSize * DAY_COL_W - 8,
+                      zIndex: slot.stackLayer || undefined,
                       backgroundColor: slot.color,
                       color: slot.textColor,
                       borderColor: slot.customItem ? slot.textColor : undefined,

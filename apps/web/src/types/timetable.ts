@@ -91,7 +91,11 @@ export type CourseTimeslotData = {
 };
 
 export type CourseTimeslotDataWithFraction = CourseTimeslotData & {
-  fraction: number;
-  fractionIndex: number;
+  /** Left edge (vertical) or top edge (horizontal) as a share of the day, 0–1. */
+  stackOffset: number;
+  /** Width (vertical) or height (horizontal) as a share of the day, 0–1. */
+  stackSize: number;
+  /** Drawing order for stacked blocks; 0 is the bottom layer. */
+  stackLayer: number;
   timeSlots: string[];
 };
