@@ -557,16 +557,8 @@ const CourseStatisticsContribution = () => {
   const displayedResults = getDisplayedResults(state);
 
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-base font-bold">{copy.title}</h2>
-      <p className="text-muted-foreground leading-relaxed">
-        {copy.description}
-      </p>
-      <div>
-        <Button variant="outline" onClick={openGuide}>
-          {copy.open_guide}
-        </Button>
-      </div>
+    <>
+      <Button onClick={openGuide}>{copy.open_guide}</Button>
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] overflow-hidden p-4 sm:max-w-5xl sm:w-full">
@@ -769,7 +761,7 @@ const CourseStatisticsContribution = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   );
 };
 

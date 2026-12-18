@@ -2487,38 +2487,16 @@
     }
   },
   "contribute": {
-    "title": "贡献者与贡献",
-    "subtitle": "帮助我们为清华大学社区创建更好的学术工具。每一个贡献都很重要。",
-    "sponsors": {
-      "title": "我们的赞助商",
-      "description": "我们感谢这些赞助者的支持，让 NTHUMods 得以运作。",
-      "algolia": "搜索引擎",
-      "algolia_name": "Algolia",
-      "cerana": "基础设施赞助商",
-      "cerana_name": "东蜂科技"
-    },
-    "stats": {
-      "active_users": "活跃用户",
-      "active_users_value": "19k+",
-      "open_source": "开放源代码",
-      "open_source_value": "100%",
-      "years_running": "运作年数",
-      "years_running_value": "2+",
-      "community": "社区",
-      "community_value": "24/7"
-    },
-    "how_to_contribute": {
-      "title": "如何贡献",
-      "description": "NTHUMods 是一个 100% 由学生主导的开放源代码项目。我们依靠贡献者和清华大学社区的支持，让这个平台持续发展。每一个贡献，无论多小，都能为数以千计的学生生活带来真正的改变！"
-    },
+    "title": "一起改善 NTHUMods",
+    "subtitle": "清华同学可以分享课程统计，也能一起改进网站。",
     "course_statistics": {
-      "title": "分享课程统计",
-      "description": "分享学校的课程平均值与标准差表。内容不包含任何你的数据。",
+      "title": "分享课程成绩统计",
+      "description": "分享班上的平均成绩和标准差，让同学选课时有个参考。统计数据不含你的个人成绩。",
       "school_url": "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/",
       "school_name": "NTHU CCXP",
       "copied": "已复制",
       "detected": "已侦测到 ACIXSTORE 值：{value}",
-      "open_guide": "了解如何分享课程统计",
+      "open_guide": "查看分享步骤",
       "open_school": "打开校务系统",
       "step_indicator": "导览步骤",
       "step_label": "前往第 {step} 步",
@@ -2570,43 +2548,31 @@
         "unknown": "课程统计无法分享，请稍后再试。"
       }
     },
-    "financial_support": {
-      "title": "财务支持",
-      "description": "协助我们支付开发成本和其他费用。每一分钱都有助于维护平台。",
-      "opencollective": "在 OpenCollective 上支持"
+    "feedback": {
+      "title": "回报问题或提建议",
+      "description": "哪里用起来不顺手？告诉我们你想做什么、在哪一步卡住了。",
+      "form": "填写回馈表单",
+      "bug": "在 GitHub 回报错误",
+      "feature": "在 GitHub 提议新功能"
     },
-    "for_everyone": {
-      "title": "给所有人",
-      "feedback": {
-        "title": "分享你的回馈",
-        "description": "欢迎提供建议、想法或回馈，请使用以下链接告诉我们。",
-        "form": "表单",
-        "email": "电子邮件",
-        "instagram": "Instagram"
-      }
+    "development": {
+      "title": "参与开发、设计与翻译",
+      "description": "你可以修正程序、调整界面或改善翻译。第一次参与，可以从适合新手的任务开始。",
+      "repository": "查看 GitHub 项目",
+      "first_issues": "浏览新手任务"
     },
-    "for_developers": {
-      "title": "给开发者",
-      "bug_reports": {
-        "title": "提交错误报告和功能请求",
-        "description": "发现错误或想提出新功能，请在 GitHub 保存库提交问题。",
-        "bug": "错误",
-        "bug_description": "在 Github 上报告错误",
-        "feature": "功能",
-        "feature_description": "提交功能想法"
-      },
-      "code_design": {
-        "title": "贡献代码和设计",
-        "description": "欢迎各种技能程度的贡献者，查看适合新手的问题并加入社区讨论。",
-        "github_repo": "GitHub 保存库",
-        "good_first_issues": "新手入门问题"
-      }
+    "support": {
+      "title": "支持学生团队",
+      "description": "通过 Open Collective 赞助网站维运，也欢迎写信或私讯我们。",
+      "donate": "赞助 NTHUMods",
+      "email": "写信给我们",
+      "instagram": "Instagram"
     },
-    "call_to_action": {
-      "title": "一起改善校园工具",
-      "description": "加入学生与开发者社区，一起为清华大学创建学术工具。",
-      "start_contributing": "开始贡献",
-      "support_us": "支持我们"
+    "sponsors": {
+      "title": "赞助商",
+      "description": "感谢赞助商支持 NTHUMods 的运作。",
+      "cerana_name": "东蜂科技",
+      "cerana": "基础设施赞助商"
     }
   },
   "chat": {
