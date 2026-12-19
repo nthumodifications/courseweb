@@ -53,11 +53,6 @@ mock.module("@/dictionaries/useDictionary", () => ({
 let WidgetGrid: typeof import("./WidgetGrid").default;
 let activeDom: ReturnType<typeof installTestDom> | undefined;
 let activeRoot: Root | undefined;
-let activeConfig = DEFAULT_DASHBOARD_CONFIG;
-
-mock.module("@/hooks/useDashboardConfig", () => ({
-  useDashboardConfig: () => [activeConfig, () => undefined] as const,
-}));
 
 const installWidgetTestDom = () => {
   const restoreGlobals = captureGlobalState(["StorageEvent", "matchMedia"]);
@@ -94,7 +89,6 @@ afterEach(async () => {
 });
 
 const renderWidgetGrid = async (config: DashboardConfig) => {
-  activeConfig = config;
   activeDom = installWidgetTestDom();
   window.localStorage.setItem("widget_config_v1", JSON.stringify(config));
   const container = document.createElement("div");
