@@ -1,4 +1,4 @@
-import Timetable from "@/components/Timetable/Timetable";
+import { SharedTimetable } from "@/components/Timetable/Timetable";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { createTimetableFromCoursesAndCustomItems } from "@/helpers/timetable";
 import { MinimalCourse } from "@/types/courses";
@@ -505,7 +505,7 @@ const ViewTimetablePage = () => {
           )}
 
           <div className="mt-6 flex flex-col gap-4">
-            <Timetable
+            <SharedTimetable
               timetableData={timetableData}
               renderTimetableSlot={renderTimetableSlot}
             />
@@ -516,7 +516,7 @@ const ViewTimetablePage = () => {
       ) : (
         <div className="grid grid-cols-1 grid-rows-2 md:grid-rows-1 md:grid-cols-[3fr_2fr] px-1 py-4 md:p-4">
           <div className="flex min-w-0 flex-col gap-4">
-            <Timetable
+            <SharedTimetable
               timetableData={timetableData}
               renderTimetableSlot={renderTimetableSlot}
             />

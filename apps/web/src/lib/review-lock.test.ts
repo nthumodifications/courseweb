@@ -69,3 +69,21 @@ describe("review soft-lock derivation", () => {
     ).toMatchObject({ locked: true });
   });
 });
+
+test("TA-only semesters do not require a past review", () => {
+  const taCourses = { a: true } as const;
+  expect(
+    deriveReviewLock({
+      courses: { "11420": ["a"] },
+      taCourses,
+      currentSemester,
+    }).locked,
+  ).toBe(false);
+  expect(
+    deriveReviewLock({
+      courses: { "11420": ["a", "b"] },
+      taCourses,
+      currentSemester,
+    }).locked,
+  ).toBe(true);
+});

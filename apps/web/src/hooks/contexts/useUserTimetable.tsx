@@ -35,8 +35,8 @@ import client from "@/config/api";
 import { CustomTimetableItem, CustomTimetableStorage } from "@/types/timetable";
 import {
   HiddenCourseMap,
-  normalizeHiddenCourses,
-  pruneHiddenCourses,
+  normalizeCourseFlags,
+  pruneCourseFlags,
 } from "@/helpers/timetableVisibility";
 import { useDefaultSemesterId } from "@/hooks/useSemesters";
 
@@ -118,6 +118,7 @@ export interface TimetableDisplayPreferences {
   };
   fieldOrder: TimetableFieldKey[];
   hiddenCourses: HiddenCourseMap;
+  taCourses: Record<string, true>;
 }
 
 export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences =
@@ -138,6 +139,7 @@ export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences 
     },
     fieldOrder: DEFAULT_FIELD_ORDER,
     hiddenCourses: {},
+    taCourses: {},
   };
 
 export const normalizeTimetableDisplayPreferences = (
@@ -161,7 +163,8 @@ export const normalizeTimetableDisplayPreferences = (
       .length === DEFAULT_FIELD_ORDER.length
       ? value.fieldOrder
       : DEFAULT_FIELD_ORDER,
-  hiddenCourses: normalizeHiddenCourses(value?.hiddenCourses),
+  taCourses: normalizeCourseFlags(value?.taCourses),
+  hiddenCourses: normalizeCourseFlags(value?.hiddenCourses),
 });
 
 export type CourseLocalStorage = { [sem: string]: RawCourseID[] };
@@ -230,6 +233,7 @@ const userTimetableContext = createContext<
     },
     fieldOrder: DEFAULT_FIELD_ORDER,
     hiddenCourses: {},
+    taCourses: {},
   },
   setPreferences: () => {},
   favourites: [],
@@ -284,14 +288,21 @@ const useUserTimetableProvider = (loadCourse = true) => {
         setStoredPreferences((previousPreferences) => {
           const normalized =
             normalizeTimetableDisplayPreferences(previousPreferences);
-          const hiddenCourses = pruneHiddenCourses(
+          const hiddenCourses = pruneCourseFlags(
             normalized.hiddenCourses,
             updatedCourses,
           );
-          if (valuesEqual(hiddenCourses, normalized.hiddenCourses)) {
+          const taCourses = pruneCourseFlags(
+            normalized.taCourses,
+            updatedCourses,
+          );
+          if (
+            valuesEqual(taCourses, normalized.taCourses) &&
+            valuesEqual(hiddenCourses, normalized.hiddenCourses)
+          ) {
             return previousPreferences;
           }
-          return { ...normalized, hiddenCourses };
+          return { ...normalized, hiddenCourses, taCourses };
         });
         return updatedCourses;
       });

@@ -623,15 +623,22 @@ describe("timetable provider render stability", () => {
     await fixture.cleanup();
   });
 
-  test("does not prune hidden courses on load, but removes deleted ones", async () => {
+  test("preserves flags on load and prunes both flags when a course is deleted", async () => {
     const fixture = await renderTimetable(<TimetableStateProbe />, {
       [COURSES_KEY]: { "11410": ["11410-A", "11410-B"] },
-      [PREFERENCES_KEY]: { hiddenCourses: { "11410-A": true } },
+      [PREFERENCES_KEY]: {
+        hiddenCourses: { "11410-A": true },
+        taCourses: { "11410-A": true, "11410-B": true, invalid: "yes" },
+      },
     });
     await fixture.waitFor(
       () => fixture.readState().hiddenCourses?.["11410-A"] === true,
     );
 
+    expect(fixture.readState().taCourses).toEqual({
+      "11410-A": true,
+      "11410-B": true,
+    });
     expect(fixture.readState().hiddenCourses).toEqual({ "11410-A": true });
     expect(
       JSON.parse(window.localStorage.getItem(PREFERENCES_KEY)!).value
@@ -646,6 +653,7 @@ describe("timetable provider render stability", () => {
     await fixture.waitFor(
       () => Object.keys(fixture.readState().hiddenCourses ?? {}).length === 0,
     );
+    expect(fixture.readState().taCourses).toEqual({ "11410-B": true });
     expect(fixture.readState().hiddenCourses).toEqual({});
     expect(
       JSON.parse(window.localStorage.getItem(PREFERENCES_KEY)!).value
@@ -712,6 +720,7 @@ const TimetableStateProbe = () => {
         {JSON.stringify({
           courses,
           hiddenCourses: preferences.hiddenCourses,
+          taCourses: preferences.taCourses,
           timetableTheme,
         })}
       </output>

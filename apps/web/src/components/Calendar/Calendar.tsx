@@ -92,7 +92,7 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
   const {
     addEvent,
     displayContainer,
-    events,
+    persistedEvents,
     eventSyncReady,
     HOUR_HEIGHT,
     removeEvents,
@@ -420,7 +420,7 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     slotCount === 0 || semesterInfo.some((row) => row.id === semester);
 
   const persistedEventsForSemester = (semester: string) =>
-    events.filter((event) => event.courseId?.slice(0, 5) === semester);
+    persistedEvents.filter((event) => event.courseId?.slice(0, 5) === semester);
 
   const syncTimetable = async () => {
     if (
@@ -481,7 +481,7 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     courses,
     coursesError,
     coursesLoading,
-    events,
+    persistedEvents,
     eventSyncReady,
     timetableSync,
     timetableSyncReady,

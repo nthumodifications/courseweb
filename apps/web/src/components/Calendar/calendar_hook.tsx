@@ -39,7 +39,7 @@ import authClient from "@/config/auth";
 import { RxCollection, WithDeleted } from "rxdb";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
-import { isCourseHidden } from "@/helpers/timetableVisibility";
+import { isCourseHidden, timetableTitle } from "@/helpers/timetableVisibility";
 import { trackEvent } from "@/lib/analytics";
 
 export type CalendarReplicationStatus =
@@ -101,6 +101,7 @@ export const calendarContext = createContext<
   ReturnType<typeof useCalendarProvider>
 >({
   events: [],
+  persistedEvents: [],
   addEvent: async () => {},
   removeEvents: async () => {},
   removeEvent: async () => {},
@@ -453,6 +454,16 @@ export const useCalendarProvider = () => {
       });
     }, [eventStore, preferences.hiddenCourses]) ?? [];
 
+  // Reconciliation compares stored titles, so keep personal labels display-only.
+  const displayEvents = useMemo(
+    () =>
+      events.map((event) => {
+        const title = timetableTitle(event.title, event.courseId, preferences);
+        return title === event.title ? event : { ...event, title };
+      }),
+    [events, preferences],
+  );
+
   const displayContainer = useRef<HTMLDivElement>(null);
 
   const addEvent = async (event: CalendarEvent) => {
@@ -674,7 +685,8 @@ export const useCalendarProvider = () => {
   };
 
   return {
-    events,
+    events: displayEvents,
+    persistedEvents: events,
     addEvent,
     eventSyncReady,
     removeEvents,

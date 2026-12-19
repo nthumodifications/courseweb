@@ -1,3 +1,5 @@
+import { TaMarker } from "./TaMarker";
+import { isTaCourse } from "@/helpers/timetableVisibility";
 import { FC } from "react";
 import { addDays, format } from "date-fns";
 import { CourseTimeslotData } from "@/types/timetable";
@@ -167,6 +169,10 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
                         {slot.customItem && (
                           <CalendarClock className="inline-block h-3 w-3 mr-1" />
                         )}
+                        {!slot.customItem &&
+                          isTaCourse(slot.course.raw_id, preferences) && (
+                            <TaMarker />
+                          )}
                         {name}
                       </span>
                       <div className="flex gap-2 mt-0.5 flex-wrap">

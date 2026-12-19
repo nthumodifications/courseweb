@@ -1,3 +1,4 @@
+import { enrolledCourses } from "@/helpers/timetableVisibility";
 import { describe, expect, test } from "bun:test";
 import {
   defaultGraduationYear,
@@ -278,4 +279,16 @@ describe("planner first-run setup helpers", () => {
       { id: "PHYS100", raw_id: "11310PHYS100", semester: "11310" },
     ]);
   });
+});
+
+test("timetable import skips TA courses before deduplication", () => {
+  const rows = [
+    { raw_id: "11510-A", id: "A", semester: "11510" },
+    { raw_id: "11510-B", id: "B", semester: "11510" },
+  ];
+  expect(
+    dedupeTimetableCourses(
+      enrolledCourses(rows, { taCourses: { "11510-A": true } }),
+    ),
+  ).toEqual([rows[1]]);
 });

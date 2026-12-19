@@ -1,3 +1,5 @@
+import { TaMarker, usePersonalTimetable } from "./TaMarker";
+import { isTaCourse } from "@/helpers/timetableVisibility";
 import { useSettings } from "@/hooks/contexts/settings";
 import useUserTimetable, {
   DEFAULT_FIELD_ORDER,
@@ -77,7 +79,11 @@ export const useTimetableSlotFields = ({
           WebkitLineClamp: Number(titleBehavior),
           overflow: "hidden",
         };
-  const fullTitle = customItem
+  const ta =
+    usePersonalTimetable() &&
+    !customItem &&
+    isTaCourse(course.course.raw_id, preferences);
+  const title = customItem
     ? customItem.title
     : displayLang == "zh"
       ? localizeData(decodeCourseText(course.course.name_zh))
@@ -138,9 +144,8 @@ export const useTimetableSlotFields = ({
               data-fit-text-title
               style={titleLineClamp}
             >
-              {displayLang == "zh"
-                ? localizeData(decodeCourseText(course.course.name_zh))
-                : decodeCourseText(course.course.name_en)}
+              {ta && <TaMarker />}
+              {title}
             </span>
           ) : null,
         );
@@ -244,7 +249,7 @@ export const useTimetableSlotFields = ({
 
   return {
     fields,
-    fullTitle,
+    fullTitle: ta ? `(TA) ${title}` : title,
     flexAlign,
     fontFamily,
     fitTextRef,

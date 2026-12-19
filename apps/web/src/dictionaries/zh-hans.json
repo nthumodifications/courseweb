@@ -110,6 +110,11 @@
     "course_actions": {
       "course_location": "开课地点",
       "location_unavailable": "这门课没有可定位的开课地点",
+      "ta_label": "我是这门课的助教 (TA)",
+      "ta_hint": "不计入学分，也不会出现在评价与毕业规划导入",
+      "mark_ta": "标记为助教课程",
+      "unmark_ta": "取消助教标记",
+      "ta_excluded": "不含 {count} 门助教课程",
       "hide_course": "从课表隐藏课程",
       "show_course": "显示课程"
     },
@@ -817,7 +822,11 @@
       "search_description": "跨学期搜索同一门课的开课纪录。",
       "search_placeholder": "搜索课号、课名或教师……",
       "search_prompt": "输入课号、课名或教师，寻找历年开课纪录。",
-      "search_examples": ["微积分", "程序", "CS 1355"],
+      "search_examples": [
+        "微积分",
+        "程序",
+        "CS 1355"
+      ],
       "search_no_results": "找不到符合的课程模块",
       "search_results": "个课程模块",
       "search_other_modules": "搜索其他课程",
@@ -1174,7 +1183,12 @@
     "add_keyword": "添加",
     "remove_keyword": "移除关键字",
     "keyword_suggestions": "建议关键字",
-    "suggested_keywords": ["奖学金", "交换", "实习", "征才"],
+    "suggested_keywords": [
+      "奖学金",
+      "交换",
+      "实习",
+      "征才"
+    ],
     "source_search_placeholder": "搜索来源",
     "source_language": {
       "zh_tw": "中文",
@@ -2172,7 +2186,11 @@
       "weather": "天气",
       "enrollment": "选课人数",
       "syllabus": "课纲",
-      "days": ["一", "二", "三"],
+      "days": [
+        "一",
+        "二",
+        "三"
+      ],
       "club": "社团",
       "course": "编程",
       "math": "线性代数"
@@ -2741,7 +2759,13 @@
       "unscheduled": "还没排学期",
       "unsorted": "还没分类",
       "dragHint": "拖曳课程",
-      "yearLabels": ["大一", "大二", "大三", "大四", "延毕"],
+      "yearLabels": [
+        "大一",
+        "大二",
+        "大三",
+        "大四",
+        "延毕"
+      ],
       "yearSummary": "已修 {credits} 学分 • {courses} 门",
       "failedCount": "{count} 门未通过",
       "currentTerm": "现在",

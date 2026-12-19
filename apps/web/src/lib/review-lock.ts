@@ -29,10 +29,12 @@ export const isPastReviewSemester = (
 
 export const deriveReviewLock = ({
   courses,
+  taCourses = {},
   reviews,
   currentSemester,
   now = new Date(),
 }: {
+  taCourses?: Readonly<Record<string, true>>;
   courses: Readonly<Record<string, readonly string[]>>;
   reviews?: readonly { semester: string | null; source: "native" | "ptt" }[];
   currentSemester?: string;
@@ -43,7 +45,7 @@ export const deriveReviewLock = ({
     .filter(
       ([semester, courseIds]) =>
         isPastReviewSemester(semester, activeSemester, now) &&
-        courseIds.length > 0,
+        courseIds.some((id) => taCourses[id] !== true),
     )
     .map(([semester]) => semester)
     .sort((left, right) => right.localeCompare(left));

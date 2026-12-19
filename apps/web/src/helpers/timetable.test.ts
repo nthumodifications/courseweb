@@ -25,7 +25,7 @@ import {
 import {
   filterHiddenCourseIds,
   filterHiddenCourses,
-  normalizeHiddenCourses,
+  normalizeCourseFlags,
 } from "./timetableVisibility";
 import { CourseTimeslotData, CustomTimetableItem } from "@/types/timetable";
 import { MinimalCourse } from "@/types/courses";
@@ -429,9 +429,9 @@ describe("course timetable slot parsing", () => {
 
 describe("hidden timetable courses", () => {
   test("keeps old preference data visible and normalizes only true flags", () => {
-    expect(normalizeHiddenCourses(undefined)).toEqual({});
+    expect(normalizeCourseFlags(undefined)).toEqual({});
     expect(
-      normalizeHiddenCourses({ hidden: true, visible: false, invalid: "yes" }),
+      normalizeCourseFlags({ hidden: true, visible: false, invalid: "yes" }),
     ).toEqual({ hidden: true });
   });
 

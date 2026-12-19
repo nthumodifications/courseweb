@@ -1,3 +1,4 @@
+import { PersonalTimetableContext } from "./TaMarker";
 import TimeslotHeader from "@/components/Timetable/TimeslotHeader";
 import TimetableSlotVertical from "@/components/Timetable/TimetableSlotVertical";
 import { scheduleTimeSlots } from "@courseweb/shared";
@@ -359,5 +360,11 @@ const Timetable: FC<{
     </div>
   );
 };
+
+export const SharedTimetable: typeof Timetable = (props) => (
+  <PersonalTimetableContext.Provider value={false}>
+    <Timetable {...props} />
+  </PersonalTimetableContext.Provider>
+);
 
 export default Timetable;

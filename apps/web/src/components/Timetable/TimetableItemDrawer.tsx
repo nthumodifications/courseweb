@@ -1,3 +1,5 @@
+import { TaMarker, usePersonalTimetable } from "./TaMarker";
+import { isTaCourse, setTaCourse } from "@/helpers/timetableVisibility";
 import {
   CalendarClock,
   Trash,
@@ -17,6 +19,7 @@ import {
 } from "@/helpers/nextCourseMeeting";
 import { useDefaultSemesterId, useSemesters } from "@/hooks/useSemesters";
 import {
+  Switch,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -156,7 +159,14 @@ const WEEKDAY_KEY = {
 } as const;
 
 const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
-  const { deleteCourse, setColor, currentColors } = useUserTimetable();
+  const {
+    courses,
+    preferences,
+    setPreferences,
+    deleteCourse,
+    setColor,
+    currentColors,
+  } = useUserTimetable();
   const { openCourse } = useCourseLink();
   const dict = useDictionary();
   const dialogDict = dict.timetable.item_dialog;
@@ -168,6 +178,9 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
   const currentSemester = semesters.find(
     (semester) => semester.id === defaultSemesterId,
   );
+  const canMarkTa =
+    usePersonalTimetable() && courses[course.semester]?.includes(course.raw_id);
+  const ta = canMarkTa && isTaCourse(course.raw_id, preferences);
   const campusMapHref = getCampusMapHref(lang, course.venues);
   const courseColor = useCourseColor(course.raw_id);
   const hasCustomColor =
@@ -237,6 +250,7 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
         </div>
         <div className="flex flex-wrap items-baseline gap-1">
           <span className="text-base font-bold">
+            {ta && <TaMarker />}
             {localizeData(decodeCourseText(course.name_zh))}
           </span>
           <span className="font-medium">
@@ -286,6 +300,28 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
         </div>
       </div>
       <div className="bg-background">
+        {canMarkTa && (
+          <div className="flex items-center justify-between gap-3 px-4 pt-3">
+            <div>
+              <label htmlFor="ta-course" className="text-sm font-medium">
+                {dict.timetable.course_actions.ta_label}
+              </label>
+              <p className="text-xs text-muted-foreground" id="ta-hint">
+                {dict.timetable.course_actions.ta_hint}
+              </p>
+            </div>
+            <Switch
+              id="ta-course"
+              aria-describedby="ta-hint"
+              checked={ta}
+              onCheckedChange={(checked) =>
+                setPreferences((previous) =>
+                  setTaCourse(course.raw_id, checked, previous),
+                )
+              }
+            />
+          </div>
+        )}
         <div className="flex items-center gap-1.5 px-4 pb-3 pt-3">
           {currentColors.map((color) => (
             <button
@@ -341,69 +377,71 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
             </InformationRow>
           )}
           <ImportantDates courseId={course.raw_id} />
-          <InformationRow
-            label={dialogDict.my_review}
-            action={
-              ownReview ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 shrink-0 px-1"
-                  onClick={openReviews}
-                >
-                  {dialogDict.edit_review}
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
+          {!ta && (
+            <InformationRow
+              label={dialogDict.my_review}
+              action={
+                ownReview ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 px-1"
+                    onClick={openReviews}
+                  >
+                    {dialogDict.edit_review}
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className="h-8 shrink-0 rounded-md bg-primary/10 px-3 text-sm font-medium text-primary hover:bg-primary/15"
+                    onClick={openReviews}
+                  >
+                    <Star className="h-4 w-4" aria-hidden="true" />
+                    {dialogDict.write_review}
+                  </Button>
+                )
+              }
+            >
+              {ownReview ? (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <span>
+                      <span className="text-muted-foreground">
+                        {dialogDict.coolness}
+                      </span>{" "}
+                      <strong className="font-bold">
+                        {ownReview.coolness ?? "—"}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-muted-foreground">
+                        {dialogDict.sweetness}
+                      </span>{" "}
+                      <strong className="font-bold">
+                        {ownReview.sweetness ?? "—"}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-muted-foreground">
+                        {dialogDict.learning}
+                      </span>{" "}
+                      <strong className="font-bold">
+                        {ownReview.learning ?? "—"}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {format(new Date(ownReview.updatedAt), "M/d")}
+                  </div>
+                </>
               ) : (
-                <Button
-                  variant="ghost"
-                  className="h-8 shrink-0 rounded-md bg-primary/10 px-3 text-sm font-medium text-primary hover:bg-primary/15"
-                  onClick={openReviews}
-                >
-                  <Star className="h-4 w-4" aria-hidden="true" />
-                  {dialogDict.write_review}
-                </Button>
-              )
-            }
-          >
-            {ownReview ? (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  <span>
-                    <span className="text-muted-foreground">
-                      {dialogDict.coolness}
-                    </span>{" "}
-                    <strong className="font-bold">
-                      {ownReview.coolness ?? "—"}
-                    </strong>
-                  </span>
-                  <span>
-                    <span className="text-muted-foreground">
-                      {dialogDict.sweetness}
-                    </span>{" "}
-                    <strong className="font-bold">
-                      {ownReview.sweetness ?? "—"}
-                    </strong>
-                  </span>
-                  <span>
-                    <span className="text-muted-foreground">
-                      {dialogDict.learning}
-                    </span>{" "}
-                    <strong className="font-bold">
-                      {ownReview.learning ?? "—"}
-                    </strong>
-                  </span>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {format(new Date(ownReview.updatedAt), "M/d")}
-                </div>
-              </>
-            ) : (
-              <span className="text-muted-foreground">
-                {dialogDict.not_reviewed}
-              </span>
-            )}
-          </InformationRow>
+                <span className="text-muted-foreground">
+                  {dialogDict.not_reviewed}
+                </span>
+              )}
+            </InformationRow>
+          )}
         </div>
         <div className="flex items-center gap-2 border-t px-4 pb-4 pt-3">
           <Button

@@ -12,7 +12,10 @@ import { getRepeatedStartDays } from "@/components/Calendar/calendar_utils";
 import { toAcademicCalendarEvents } from "@/components/Calendar/academicCalendarEvents";
 import { timetableToCalendarEvent } from "@/components/Calendar/timetableToCalendarEvent";
 import { createTimetableFromCourses } from "@/helpers/timetable";
-import { filterHiddenCourses } from "@/helpers/timetableVisibility";
+import {
+  filterHiddenCourses,
+  timetableTitle,
+} from "@/helpers/timetableVisibility";
 import { useCalendar } from "@/components/Calendar/calendar_hook";
 import client from "@/config/api";
 import useCourseDates, { CourseDate } from "@/hooks/useCourseDates";
@@ -430,6 +433,10 @@ const useUpcomingEvents = (
       else if (event.end > now) state = "in-progress";
       return {
         ...event,
+        title:
+          event.source === "class" || event.source === "course-date"
+            ? timetableTitle(event.title, event.courseId, preferences)
+            : event.title,
         state,
         startsInMinutes:
           state === "upcoming"
@@ -448,7 +455,14 @@ const useUpcomingEvents = (
     return visibleEvents
       .filter((event) => event.start < windowEnd && event.end > windowStart)
       .sort(sortEvents);
-  }, [now, options.includePast, rawEvents, windowEnd, windowStart]);
+  }, [
+    now,
+    preferences,
+    options.includePast,
+    rawEvents,
+    windowEnd,
+    windowStart,
+  ]);
 
   const nextEvent = useMemo(
     () =>
