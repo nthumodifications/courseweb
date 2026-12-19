@@ -5,6 +5,7 @@ import {
   GripVertical,
   Loader2,
   Settings,
+  GraduationCap,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -55,7 +56,13 @@ import {
   restrictToWindowEdges,
 } from "@dnd-kit/modifiers";
 import { TimetableItemDrawer } from "./TimetableItemDrawer";
-import { isCourseHidden } from "@/helpers/timetableVisibility";
+import { TaMarker } from "./TaMarker";
+import {
+  isCourseHidden,
+  isTaCourse,
+  setTaCourse,
+  timetableCredits,
+} from "@/helpers/timetableVisibility";
 import { UnresolvedCoursesNotice } from "./UnresolvedCoursesNotice";
 import CourseListItem from "@/components/Courses/CourseListItem";
 import type { CourseDefinition } from "@/config/supabase";
@@ -239,6 +246,10 @@ const TimetableCourseListItem = ({
 
   const { deleteCourse, colorMap, preferences, setPreferences } =
     useUserTimetable();
+  const ta = isTaCourse(course.raw_id, preferences);
+  const taLabel = ta
+    ? dict.timetable.course_actions.unmark_ta
+    : dict.timetable.course_actions.mark_ta;
   const isHidden = isCourseHidden(course.raw_id, preferences.hiddenCourses);
 
   const { attributes, listeners, setNodeRef, transform, transition } =
@@ -261,6 +272,7 @@ const TimetableCourseListItem = ({
       <TimetableItemDrawer course={course}>
         <div className="min-w-0">
           <CourseListItem
+            titlePrefix={ta ? <TaMarker /> : null}
             course={course as CourseDefinition}
             englishNames={displaySettings.englishNames}
             showCourseCode={displaySettings.showCourseCode}
@@ -327,6 +339,26 @@ const TimetableCourseListItem = ({
                   type="button"
                   variant="ghost"
                   size="icon"
+                  className={TIMETABLE_ICON_BUTTON}
+                  title={taLabel}
+                  aria-label={taLabel}
+                  aria-pressed={ta}
+                  onClick={() =>
+                    setPreferences((previous) =>
+                      setTaCourse(
+                        course.raw_id,
+                        !isTaCourse(course.raw_id, previous),
+                        previous,
+                      ),
+                    )
+                  }
+                >
+                  <GraduationCap className={ta ? "text-primary" : undefined} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
                   className={`${TIMETABLE_ICON_BUTTON} hover:text-destructive`}
                   title={dict.course.item.remove_from_semester}
                   aria-label={dict.course.item.remove_from_semester}
@@ -362,6 +394,7 @@ export const TimetableCourseList = ({
 
   const {
     getSemesterCourses,
+    preferences,
     getSemesterUnresolvedCourseIds,
     setCourses,
     isLoading,
@@ -389,9 +422,10 @@ export const TimetableCourseList = ({
     [getSemesterCourses, semester],
   );
 
-  const totalCredits = useMemo(() => {
-    return displayCourseData.reduce((acc, cur) => acc + (cur?.credits ?? 0), 0);
-  }, [displayCourseData]);
+  const { totalCredits, taCount } = timetableCredits(
+    displayCourseData,
+    preferences,
+  );
   const unresolvedCourseIds = getSemesterUnresolvedCourseIds(semester);
   const listStatus = getTimetableCourseListStatus(
     isLoading,
@@ -485,6 +519,14 @@ export const TimetableCourseList = ({
             {dict.timetable.credit_count.replace(
               "{count}",
               String(totalCredits),
+            )}
+            {taCount > 0 && (
+              <span className="block text-right">
+                {dict.timetable.course_actions.ta_excluded.replace(
+                  "{count}",
+                  String(taCount),
+                )}
+              </span>
             )}
           </span>
         )}

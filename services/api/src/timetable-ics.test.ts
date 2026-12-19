@@ -963,6 +963,16 @@ describe("timetable ICS route", () => {
     },
   );
 
+  it("marks only selected TA classes and rejects oversized TA ids", async () => {
+    const url = "/calendar.ics?semester=11510&semester_11510=a,b&ta_11510=";
+    const body = await (await timetableIcsApp.request(url + "b")).text();
+    expect(body).toContain("SUMMARY:a\r\n");
+    expect(body).toContain("SUMMARY:(TA) b\r\n");
+    expect((await timetableIcsApp.request(url + "x".repeat(101))).status).toBe(
+      400,
+    );
+  });
+
   it("supports HEAD and conditional requests without changing the feed URL", async () => {
     setSystemTime(new Date("2026-10-09T12:00:00Z"));
     try {

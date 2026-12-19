@@ -9,6 +9,7 @@ export const useReviewUnlock = () => {
   const mine = useMyReviews();
   const derived = deriveReviewLock({
     courses: timetable.courses,
+    taCourses: timetable.preferences.taCourses,
     reviews: mine.data?.reviews,
   });
 

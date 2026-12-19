@@ -56,7 +56,10 @@ import {
   reorderStoredCourseIdsByCredits,
 } from "@/helpers/timetable";
 import { groupColorsByDepartment } from "@/helpers/timetableColors";
-import { filterHiddenCourseIds } from "@/helpers/timetableVisibility";
+import {
+  filterHiddenCourseIds,
+  isTaCourse,
+} from "@/helpers/timetableVisibility";
 import { toWebcalCalendarFeedUrl } from "@/lib/calendar-subscription";
 
 const TimetableCustomizationPanelDynamic = lazyWithRetry(
@@ -139,7 +142,12 @@ const TimetableSidebar = ({
     courses[semester] ?? [],
     preferences.hiddenCourses,
   );
-  const icsQuery = `semester=${semester}&semester_${semester}=${visibleCourseIds.map((id) => encodeURI(id)).join(",")}`;
+  const icsQuery = new URLSearchParams({
+    semester,
+    [`semester_${semester}`]: visibleCourseIds.join(","),
+  });
+  const taIds = visibleCourseIds.filter((id) => isTaCourse(id, preferences));
+  if (taIds.length) icsQuery.set(`ta_${semester}`, taIds.join(","));
   const icsfileLink = `${apiBase}/timetable/calendar.ics?${icsQuery}`;
   const webcalLink = toWebcalCalendarFeedUrl(icsfileLink);
 

@@ -50,6 +50,7 @@ type CourseListItemProps = {
   showEnrollment?: boolean;
   showAdditionalTags?: boolean;
   showChevron?: boolean;
+  titlePrefix?: ReactNode;
   compact?: boolean;
   alignSideItemsTop?: boolean;
   syllabusFullWidth?: boolean;
@@ -100,6 +101,7 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
     showEnrollment = true,
     showAdditionalTags = true,
     showChevron = true,
+    titlePrefix,
     compact = false,
     alignSideItemsTop = false,
     syllabusFullWidth = false,
@@ -175,6 +177,7 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
           onMouseEnter={() => course && handleHover(true)}
           onMouseLeave={() => course && handleHover(false)}
         >
+          {titlePrefix}
           {titleName}
         </button>
         {course && titleTeachers.length > 0 && (

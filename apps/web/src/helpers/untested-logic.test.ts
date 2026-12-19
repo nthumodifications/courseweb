@@ -14,8 +14,8 @@ import { toPrettySemester } from "./semester";
 import {
   filterHiddenCourseIds,
   filterHiddenCourses,
-  normalizeHiddenCourses,
-  pruneHiddenCourses,
+  normalizeCourseFlags,
+  pruneCourseFlags,
 } from "./timetableVisibility";
 import type { MinimalCourse } from "@courseweb/shared";
 import fixture from "../lib/local-search/__fixtures__/courses-11510.json";
@@ -126,13 +126,13 @@ describe("timetable visibility persistence", () => {
     [{ first: true, second: false, third: 1 }, { first: true }],
     [["first"], {}],
   ])("normalizes stored hidden courses %j", (value, expected) => {
-    expect(normalizeHiddenCourses(value)).toEqual(expected);
+    expect(normalizeCourseFlags(value)).toEqual(expected);
   });
 
   test("prunes stale ids and preserves only visible course order", () => {
     const hidden = { stale: true, keep: true, falseValue: false };
     expect(
-      pruneHiddenCourses(hidden, { semester: ["keep", "other", "keep"] }),
+      pruneCourseFlags(hidden, { semester: ["keep", "other", "keep"] }),
     ).toEqual({ keep: true });
     expect(filterHiddenCourseIds(["keep", "other", "keep"], hidden)).toEqual([
       "other",

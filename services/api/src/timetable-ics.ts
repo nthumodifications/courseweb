@@ -324,6 +324,7 @@ export function generateTimetableIcs(
   semObj: { begins: Date; ends: Date },
   noClassDates?: Iterable<string>,
   generatedAt = new Date(),
+  taIds: ReadonlySet<string> = new Set(),
 ): string {
   // semObj.begins = new Date(year, month, day) — UTC midnight in a UTC runtime.
   // Subtract 8h to get the UTC equivalent of Taipei midnight, identical to
@@ -388,7 +389,9 @@ export function generateTimetableIcs(
           `DTEND:${formatDateTime(dtEnd)}`,
           `RRULE:FREQ=WEEKLY;BYDAY=${day};INTERVAL=1;UNTIL=${formatDateTime(semEnd)}`,
           ...exdates.map(foldLine),
-          foldLine(`SUMMARY:${escapeIcsText(title)}`),
+          foldLine(
+            `SUMMARY:${taIds.has(row.raw_id) ? "(TA) " : ""}${escapeIcsText(title)}`,
+          ),
           foldLine(`DESCRIPTION:${desc}`),
           foldLine(`LOCATION:${escapeIcsText(ev.venue)}`),
           "END:VEVENT",
@@ -424,8 +427,10 @@ const appHandler = new Hono().on(
     const semObj = semesters.find((s) => s.id === semester);
     // Courses are passed as a comma-separated value under the dynamic key
     // "semester_<id>" (e.g. semester_11420=course1,course2,...)
-    const coursesParam = c.req.query(`semester_${semester}`);
-    const courseIds = coursesParam?.split(",").filter(Boolean) ?? [];
+    const readIds = (key: string) =>
+      c.req.query(`${key}_${semester}`)?.split(",").filter(Boolean) ?? [];
+    const courseIds = readIds("semester");
+    const taIds = readIds("ta");
 
     if (!semObj) {
       // Never echo the raw query value into the log or the response.
@@ -444,7 +449,7 @@ const appHandler = new Hono().on(
       });
     }
 
-    if (courseIds.some((id) => id.length > 100)) {
+    if ([...courseIds, ...taIds].some((id) => id.length > 100)) {
       return new Response("Bad Request: too many or oversized course ids", {
         status: 400,
       });
@@ -494,6 +499,7 @@ const appHandler = new Hono().on(
         semObj,
         noClassDates,
         stableFeedTimestamp(new Date()),
+        new Set(taIds),
       );
 
       return calendarResponse(c, icsContent);

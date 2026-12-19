@@ -1,3 +1,4 @@
+import { enrolledCourses } from "@/helpers/timetableVisibility";
 import { describe, expect, test } from "bun:test";
 import {
   shouldShowReviewPrompt,
@@ -112,4 +113,19 @@ describe("end-of-semester review prompt", () => {
       }),
     ).toBe(false);
   });
+});
+
+test("a TA-only semester has no review prompt", () => {
+  const courses = enrolledCourses(
+    [{ raw_id: "a", moduleKey: "CS:2104", instructors: ["Teacher"] }],
+    { taCourses: { a: true } },
+  );
+  expect(
+    shouldShowReviewPrompt({
+      now: atWeek(15),
+      semesters,
+      timetableCourses: { "11510": courses },
+      myReviews: [],
+    }),
+  ).toBe(false);
 });
