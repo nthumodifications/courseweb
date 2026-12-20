@@ -1,0 +1,301 @@
+{
+  "semester": "11520",
+  "semesterLabel": "115-2",
+  "illustrative": true,
+  "description": "Real 115-2 courses and selection dates. The student and the timetable are illustrative.",
+  "snapshot": "2026-12-21",
+  "source": "https://api.nthumods.com/search and https://api.nthumods.com/acacalendar",
+  "courses": {
+    "ds": {
+      "raw_id": "11520EE  241000",
+      "name": "資料結構",
+      "teacher": "黃錫瑜",
+      "times": "W3W4F4",
+      "venue": "台達217",
+      "credits": 3,
+      "label": "資料結構",
+      "cells": [
+        [
+          2,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          3
+        ]
+      ]
+    },
+    "ds_other": {
+      "raw_id": "11520EECS204000",
+      "name": "資料結構",
+      "teacher": "陳宜欣",
+      "times": "M3M4W2MaMb",
+      "venue": "台達107",
+      "credits": 3,
+      "label": "資料結構",
+      "cells": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          2,
+          1
+        ]
+      ]
+    },
+    "calc": {
+      "raw_id": "11520MATH102002",
+      "name": "微積分Ａ二",
+      "teacher": "李華倫",
+      "times": "T1T2F1F2",
+      "venue": "台達109",
+      "credits": 4,
+      "label": "微積分Ａ二",
+      "cells": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "ca": {
+      "raw_id": "11520CS  410001",
+      "name": "計算機結構",
+      "teacher": "王廷基",
+      "times": "T3T4R3",
+      "venue": "台達108",
+      "credits": 3,
+      "label": "計算機結構",
+      "cells": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          2
+        ]
+      ]
+    },
+    "dm": {
+      "raw_id": "11520EE  206000",
+      "name": "離散數學",
+      "teacher": "翁詠祿",
+      "times": "M1M2R1R2",
+      "venue": "台達215",
+      "credits": 3,
+      "label": "離散數學",
+      "cells": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          3,
+          1
+        ]
+      ]
+    },
+    "psy": {
+      "raw_id": "11520GEC 120305",
+      "name": "探索心智與行為：當代心理學",
+      "teacher": "詹雨臻",
+      "times": "W7W8W9",
+      "venue": "旺宏懷樸",
+      "credits": 3,
+      "label": "當代心理學",
+      "cells": [
+        [
+          2,
+          7
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          2,
+          9
+        ]
+      ]
+    },
+    "pe": {
+      "raw_id": "11520PE  206015",
+      "name": "羽球初學",
+      "teacher": "林國威",
+      "times": "M5M6",
+      "venue": "校友體育館",
+      "credits": 0,
+      "label": "羽球初學",
+      "cells": [
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    },
+    "prob_clash": {
+      "raw_id": "11520CS  333201",
+      "name": "機率",
+      "teacher": "高榮駿",
+      "times": "W3W4F3F4",
+      "venue": "台達109",
+      "credits": 3,
+      "label": "機率",
+      "cells": [
+        [
+          2,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          4,
+          3
+        ]
+      ]
+    },
+    "prob_fit": {
+      "raw_id": "11520EE  306001",
+      "name": "機率",
+      "teacher": "謝欣霖",
+      "times": "T5T6R5R6",
+      "venue": "炯朗105",
+      "credits": 3,
+      "label": "機率",
+      "cells": [
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          6
+        ]
+      ]
+    }
+  },
+  "searchQuery": "資料結構",
+  "searchResults": [
+    "ds",
+    "ds_other"
+  ],
+  "queue": [
+    "ds",
+    "calc",
+    "ca",
+    "dm"
+  ],
+  "later": [
+    "psy",
+    "pe"
+  ],
+  "clash": {
+    "add": "prob_clash",
+    "with": "ds",
+    "swap": "prob_fit",
+    "cells": [
+      [
+        2,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        3
+      ]
+    ]
+  },
+  "totalCredits": 19,
+  "periods": [
+    {
+      "phase": "round-1",
+      "label": "第一次選課",
+      "start": "2026-12-28",
+      "end": "2026-12-30",
+      "date": "12/28"
+    },
+    {
+      "phase": "round-2",
+      "label": "第二次選課",
+      "start": "2027-01-11",
+      "end": "2027-01-13",
+      "date": "1/11"
+    },
+    {
+      "phase": "round-3",
+      "label": "第三次選課",
+      "start": "2027-01-19",
+      "end": "2027-01-21",
+      "date": "1/19"
+    },
+    {
+      "phase": "add-drop",
+      "label": "加退選",
+      "start": "2027-02-12",
+      "end": "2027-03-01",
+      "date": "2/12"
+    }
+  ],
+  "labels": {
+    "conflict": "時間衝堂",
+    "conflict_with": "與「{courses}」衝堂",
+    "credit_count": "{count} 學分",
+    "semester_suffix": "學期"
+  },
+  "route": "/zh/courses"
+}
