@@ -1,3 +1,4 @@
+import { enrolledCourses } from "@/helpers/timetableVisibility";
 import { Info, X } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { useLocalStorage } from "usehooks-ts";
@@ -37,22 +38,23 @@ const ReviewPromptBar = () => {
   const now = new Date();
   const timetableCourses = Object.fromEntries(
     Object.keys(timetable.courses).map((semester) => {
-      const courses: ReviewPromptCourse[] = timetable
-        .getSemesterCourses(semester)
-        .flatMap((course) => {
-          try {
-            return [
-              {
-                moduleKey: createModuleKey(course.department, course.course),
-                instructors: (course.teacher_zh ?? [])
-                  .map(normaliseInstructorName)
-                  .filter(Boolean),
-              },
-            ];
-          } catch {
-            return [];
-          }
-        });
+      const courses: ReviewPromptCourse[] = enrolledCourses(
+        timetable.getSemesterCourses(semester),
+        timetable.preferences,
+      ).flatMap((course) => {
+        try {
+          return [
+            {
+              moduleKey: createModuleKey(course.department, course.course),
+              instructors: (course.teacher_zh ?? [])
+                .map(normaliseInstructorName)
+                .filter(Boolean),
+            },
+          ];
+        } catch {
+          return [];
+        }
+      });
       return [semester, courses];
     }),
   );

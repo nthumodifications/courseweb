@@ -15,7 +15,7 @@ mock.module("./config/supabase_server", () =>
               raw_id,
               name_zh: null,
               name_en: raw_id,
-              times: ["M1"],
+              times: raw_id === "mixed" ? ["M7M8R6"] : ["M1"],
               venues: ["Room 101"],
               teacher_zh: [],
               teacher_en: [],
@@ -30,6 +30,7 @@ mock.module("./config/supabase_server", () =>
 
 const { default: timetableIcsApp } = await import("./timetable-ics");
 import {
+  parseTaSelection,
   generateTimetableIcs,
   courseToEvents,
   escapeIcsText,
@@ -962,6 +963,77 @@ describe("timetable ICS route", () => {
       expect(response.status).toBe(expectedStatus);
     },
   );
+
+  it("splits contiguous periods and preserves plain TA ids", () => {
+    const selection = parseTaSelection("a,b:M7.M8", ["a", "b"]);
+    expect(selection?.get("a")?.size).toBe(0);
+    const body = generateTimetableIcs(
+      [
+        {
+          ...SAMPLE_COURSE,
+          raw_id: "b",
+          name_zh: "Mixed",
+          times: ["M6M7M8R6"],
+        },
+      ],
+      SEMESTER_INFO[0]!,
+      [],
+      new Date(),
+      selection!,
+    );
+    expect(body.match(/^SUMMARY:.*$/gm)).toEqual([
+      "SUMMARY:Mixed",
+      "SUMMARY:(TA) Mixed",
+      "SUMMARY:Mixed",
+    ]);
+    expect(body).toMatch(/DTSTART:\d+T073000Z\r\nDTEND:\d+T092000Z/);
+  });
+
+  it.each([
+    "a:",
+    "a:X1",
+    "a:M0",
+    "a:M1.",
+    "a:M1.M1",
+    "a:M1:R2",
+    "a:M1,b:wrong",
+    "a,a",
+    "other",
+    "a|b",
+    "a:M1&ta_11510=b",
+  ])("rejects invalid TA query %s", async (value) => {
+    expect(
+      (
+        await timetableIcsApp.request(
+          "/calendar.ics?semester=11510&semester_11510=a,b&ta_11510=" + value,
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it("decodes URL-encoded course and period selections in the feed", async () => {
+    const query = new URLSearchParams({
+      semester: "11510",
+      semester_11510: "A  1,mixed",
+      ta_11510: "A  1,mixed:M7.M8",
+    });
+    const response = await timetableIcsApp.request("/calendar.ics?" + query);
+    expect((await response.text()).match(/^SUMMARY:.*$/gm)).toEqual([
+      "SUMMARY:(TA) A  1",
+      "SUMMARY:(TA) mixed",
+      "SUMMARY:mixed",
+    ]);
+  });
+
+  it("marks only selected TA classes and rejects oversized TA ids", async () => {
+    const url = "/calendar.ics?semester=11510&semester_11510=a,b&ta_11510=";
+    const body = await (await timetableIcsApp.request(url + "b")).text();
+    expect(body).toContain("SUMMARY:a\r\n");
+    expect(body).toContain("SUMMARY:(TA) b\r\n");
+    expect((await timetableIcsApp.request(url + "x".repeat(101))).status).toBe(
+      400,
+    );
+  });
 
   it("supports HEAD and conditional requests without changing the feed URL", async () => {
     setSystemTime(new Date("2026-10-09T12:00:00Z"));

@@ -1,3 +1,4 @@
+import { enrolledCourses } from "@/helpers/timetableVisibility";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -57,7 +58,10 @@ export function usePlannerTimetableHistory(
       if (!termInRange && normalized <= current) continue;
 
       const courses = dedupeTimetableCourses(
-        timetable.getSemesterCourses(id),
+        enrolledCourses(
+          timetable.getSemesterCourses(id),
+          timetable.preferences,
+        ),
       ).filter((course) => {
         if (!course.raw_id) return true;
         if (seenRawIds.has(course.raw_id)) return false;
@@ -67,7 +71,13 @@ export function usePlannerTimetableHistory(
       if (courses.length > 0) result.push({ id: normalized, courses });
     }
     return result;
-  }, [current, startYear, timetable.courses, timetable.getSemesterCourses]);
+  }, [
+    current,
+    startYear,
+    timetable.courses,
+    timetable.preferences,
+    timetable.getSemesterCourses,
+  ]);
 
   return {
     terms,

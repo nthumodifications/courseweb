@@ -25,6 +25,7 @@ export interface CalendarEvent {
 }
 
 export interface CalendarEventInternal extends CalendarEvent {
+  isTa?: boolean;
   /** Materialized recurrence bound written by getActualEndDate for storage/query compatibility. */
   actualEnd: Date | null;
 }

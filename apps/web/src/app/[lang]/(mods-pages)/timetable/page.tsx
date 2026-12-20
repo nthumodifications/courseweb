@@ -57,6 +57,7 @@ const TimetablePage = () => {
     ) as MinimalCourse[],
     getSemesterCustomItems(semester),
     colorMap,
+    preferences.taSlots,
   );
 
   // Track semester switches

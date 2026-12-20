@@ -110,6 +110,13 @@
     "course_actions": {
       "course_location": "Course Location",
       "location_unavailable": "This course has no mapped venue",
+      "ta_short": "TA",
+      "ta_label": "I'm a TA for this course",
+      "ta_hint": "Excluded from credits, reviews and graduation planner imports.",
+      "ta_times": "TA times",
+      "ta_times_hint": "Only selected periods will be marked as TA.",
+      "ta_period": "{day}, period {period}",
+      "ta_excluded": "TA courses excluded: {count}",
       "hide_course": "Hide course from timetable",
       "show_course": "Show course"
     },

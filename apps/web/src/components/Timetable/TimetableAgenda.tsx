@@ -1,3 +1,5 @@
+import { TaBadge } from "./TaBadge";
+import { isTaBlock } from "@/helpers/timetableVisibility";
 import { FC } from "react";
 import { addDays, format } from "date-fns";
 import { CourseTimeslotData } from "@/types/timetable";
@@ -166,6 +168,9 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
                       >
                         {slot.customItem && (
                           <CalendarClock className="inline-block h-3 w-3 mr-1" />
+                        )}
+                        {!slot.customItem && isTaBlock(slot, preferences) && (
+                          <TaBadge />
                         )}
                         {name}
                       </span>

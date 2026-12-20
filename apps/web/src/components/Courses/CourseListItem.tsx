@@ -50,6 +50,7 @@ type CourseListItemProps = {
   showEnrollment?: boolean;
   showAdditionalTags?: boolean;
   showChevron?: boolean;
+  isTa?: boolean;
   compact?: boolean;
   alignSideItemsTop?: boolean;
   syllabusFullWidth?: boolean;
@@ -100,6 +101,7 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
     showEnrollment = true,
     showAdditionalTags = true,
     showChevron = true,
+    isTa,
     compact = false,
     alignSideItemsTop = false,
     syllabusFullWidth = false,
@@ -203,6 +205,7 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
   const courseTags = course && (
     <CourseTagList
       course={course}
+      isTa={isTa}
       showCredits={showCredits}
       showEnrollment={showEnrollment}
       showAdditionalTags={showAdditionalTags}

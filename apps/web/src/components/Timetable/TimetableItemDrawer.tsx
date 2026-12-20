@@ -1,3 +1,6 @@
+import { coursePeriods } from "@/helpers/taSlots";
+import { usePersonalTimetable } from "./TaBadge";
+import { isTaCourse, setTaCourse } from "@/helpers/timetableVisibility";
 import {
   CalendarClock,
   Trash,
@@ -17,6 +20,7 @@ import {
 } from "@/helpers/nextCourseMeeting";
 import { useDefaultSemesterId, useSemesters } from "@/hooks/useSemesters";
 import {
+  Switch,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -156,7 +160,14 @@ const WEEKDAY_KEY = {
 } as const;
 
 const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
-  const { deleteCourse, setColor, currentColors } = useUserTimetable();
+  const {
+    courses,
+    preferences,
+    setPreferences,
+    deleteCourse,
+    setColor,
+    currentColors,
+  } = useUserTimetable();
   const { openCourse } = useCourseLink();
   const dict = useDictionary();
   const dialogDict = dict.timetable.item_dialog;
@@ -168,6 +179,12 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
   const currentSemester = semesters.find(
     (semester) => semester.id === defaultSemesterId,
   );
+  const canMarkTa =
+    usePersonalTimetable() && courses[course.semester]?.includes(course.raw_id);
+  const periods = coursePeriods(course.times);
+  const selected = preferences.taSlots[course.raw_id] ?? periods;
+  const actions = dict.timetable.course_actions;
+  const ta = canMarkTa && isTaCourse(course.raw_id, preferences);
   const campusMapHref = getCampusMapHref(lang, course.venues);
   const courseColor = useCourseColor(course.raw_id);
   const hasCustomColor =
@@ -233,6 +250,8 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
             {isEnglishCourseLanguage(course.language)
               ? dict.course.tags.english
               : dict.course.tags.chinese}
+            {ta && dialogDict.metadata_separator}
+            {ta && dict.timetable.course_actions.ta_short}
           </span>
         </div>
         <div className="flex flex-wrap items-baseline gap-1">
@@ -341,69 +360,158 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
             </InformationRow>
           )}
           <ImportantDates courseId={course.raw_id} />
-          <InformationRow
-            label={dialogDict.my_review}
-            action={
-              ownReview ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 shrink-0 px-1"
-                  onClick={openReviews}
-                >
-                  {dialogDict.edit_review}
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
+          {!ta && (
+            <InformationRow
+              label={dialogDict.my_review}
+              action={
+                ownReview ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 px-1"
+                    onClick={openReviews}
+                  >
+                    {dialogDict.edit_review}
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className="h-8 shrink-0 rounded-md bg-primary/10 px-3 text-sm font-medium text-primary hover:bg-primary/15"
+                    onClick={openReviews}
+                  >
+                    <Star className="h-4 w-4" aria-hidden="true" />
+                    {dialogDict.write_review}
+                  </Button>
+                )
+              }
+            >
+              {ownReview ? (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <span>
+                      <span className="text-muted-foreground">
+                        {dialogDict.coolness}
+                      </span>{" "}
+                      <strong className="font-bold">
+                        {ownReview.coolness ?? "—"}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-muted-foreground">
+                        {dialogDict.sweetness}
+                      </span>{" "}
+                      <strong className="font-bold">
+                        {ownReview.sweetness ?? "—"}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-muted-foreground">
+                        {dialogDict.learning}
+                      </span>{" "}
+                      <strong className="font-bold">
+                        {ownReview.learning ?? "—"}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {format(new Date(ownReview.updatedAt), "M/d")}
+                  </div>
+                </>
               ) : (
-                <Button
-                  variant="ghost"
-                  className="h-8 shrink-0 rounded-md bg-primary/10 px-3 text-sm font-medium text-primary hover:bg-primary/15"
-                  onClick={openReviews}
-                >
-                  <Star className="h-4 w-4" aria-hidden="true" />
-                  {dialogDict.write_review}
-                </Button>
-              )
-            }
-          >
-            {ownReview ? (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  <span>
-                    <span className="text-muted-foreground">
-                      {dialogDict.coolness}
-                    </span>{" "}
-                    <strong className="font-bold">
-                      {ownReview.coolness ?? "—"}
-                    </strong>
-                  </span>
-                  <span>
-                    <span className="text-muted-foreground">
-                      {dialogDict.sweetness}
-                    </span>{" "}
-                    <strong className="font-bold">
-                      {ownReview.sweetness ?? "—"}
-                    </strong>
-                  </span>
-                  <span>
-                    <span className="text-muted-foreground">
-                      {dialogDict.learning}
-                    </span>{" "}
-                    <strong className="font-bold">
-                      {ownReview.learning ?? "—"}
-                    </strong>
-                  </span>
+                <span className="text-muted-foreground">
+                  {dialogDict.not_reviewed}
+                </span>
+              )}
+            </InformationRow>
+          )}
+          {canMarkTa && (
+            <div className="flex items-center justify-between gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="ta-course" className="text-sm font-medium">
+                  {dict.timetable.course_actions.ta_label}
+                </label>
+                <p className="text-xs text-muted-foreground" id="ta-hint">
+                  {dict.timetable.course_actions.ta_hint}
+                </p>
+              </div>
+              <Switch
+                id="ta-course"
+                aria-describedby="ta-hint"
+                checked={ta}
+                onCheckedChange={(checked) =>
+                  setPreferences((previous) =>
+                    setTaCourse(course.raw_id, checked, previous),
+                  )
+                }
+              />
+            </div>
+          )}
+          {ta && periods.length > 0 && (
+            <div className="py-2">
+              <fieldset className="min-w-0">
+                <legend className="mb-1 text-sm font-medium">
+                  {actions.ta_times}
+                </legend>
+                <div className="flex flex-wrap items-center gap-3">
+                  {CUSTOM_TIMETABLE_DAYS.map((day) => {
+                    const group = periods.filter((code) =>
+                      code.startsWith(day),
+                    );
+                    if (!group.length) return null;
+                    const label = dict.timetable.custom_items.days[day];
+                    return (
+                      <div
+                        key={day}
+                        className="flex flex-wrap items-center gap-1"
+                      >
+                        <span className="mr-1 text-xs text-muted-foreground">
+                          {label}
+                        </span>
+                        {group.map((code) => {
+                          const pressed = selected.includes(code);
+                          return (
+                            <Button
+                              key={code}
+                              type="button"
+                              size="sm"
+                              className="h-8 min-w-8 px-2 disabled:opacity-100"
+                              variant={pressed ? "default" : "outline"}
+                              aria-label={actions.ta_period
+                                .replace("{day}", label)
+                                .replace("{period}", code.slice(1))}
+                              aria-pressed={pressed}
+                              disabled={pressed && selected.length === 1}
+                              onClick={() =>
+                                setPreferences((prev) => {
+                                  const id = course.raw_id;
+                                  const current = prev.taSlots[id] ?? periods;
+                                  const next = periods.filter(
+                                    (p) => current.includes(p) !== (p === code),
+                                  );
+                                  if (!next.length) return prev;
+                                  const taSlots = { ...prev.taSlots };
+                                  if (next.length === periods.length)
+                                    delete taSlots[id];
+                                  else taSlots[id] = next;
+                                  return { ...prev, taSlots };
+                                })
+                              }
+                            >
+                              {code.slice(1)}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {format(new Date(ownReview.updatedAt), "M/d")}
-                </div>
-              </>
-            ) : (
-              <span className="text-muted-foreground">
-                {dialogDict.not_reviewed}
-              </span>
-            )}
-          </InformationRow>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {actions.ta_times_hint}
+                </p>
+              </fieldset>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2 border-t px-4 pb-4 pt-3">
           <Button

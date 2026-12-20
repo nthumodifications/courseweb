@@ -39,7 +39,7 @@ const CampusBusSuggestion: FC<CampusBusSuggestionProps> = ({
         .filter((event) => event.source === "class" && !event.allDay)
         .map((event) => ({
           id: event.id,
-          title: event.title,
+          title: event.isTa ? `${event.title} · TA` : event.title,
           start: event.start,
           end: event.end,
           venue: event.location,

@@ -10,6 +10,7 @@ import {
 } from "@/components/Calendar/calendar.types";
 import { getRepeatedStartDays } from "@/components/Calendar/calendar_utils";
 import { toAcademicCalendarEvents } from "@/components/Calendar/academicCalendarEvents";
+import { displayTaEvent } from "@/components/Calendar/taEvents";
 import { timetableToCalendarEvent } from "@/components/Calendar/timetableToCalendarEvent";
 import { createTimetableFromCourses } from "@/helpers/timetable";
 import { filterHiddenCourses } from "@/helpers/timetableVisibility";
@@ -65,6 +66,7 @@ export type UpcomingEvent = {
   details?: string;
   color?: string;
   courseId?: string;
+  isTa?: boolean;
   course?: MinimalCourse;
   courseDate?: Pick<CourseDate, "type" | "title">;
   calendarEvent?: DisplayCalendarEvent;
@@ -188,6 +190,7 @@ export const expandCalendarEvent = (
         // Persisted events use null for hand-made entries; the UI type treats
         // an absent courseId as "not a course event".
         courseId: event.courseId ?? undefined,
+        ...(event.isTa ? { isTa: true } : {}),
         ...(course ? { course } : {}),
         ...(courseDate
           ? {
@@ -323,11 +326,16 @@ const useUpcomingEvents = (
   );
   const classEvents = useMemo(
     () =>
-      timetableToCalendarEvent(timetableData, language).map((event) => ({
-        ...event,
-        actualEnd: event.repeat ? new Date(event.repeat.value) : event.end,
-      })),
-    [language, timetableData],
+      timetableToCalendarEvent(timetableData, language).flatMap((event) =>
+        displayTaEvent(
+          {
+            ...event,
+            actualEnd: event.repeat ? new Date(event.repeat.value) : event.end,
+          },
+          preferences,
+        ),
+      ),
+    [language, timetableData, preferences],
   );
   const dayStarts = useMemo(
     () =>

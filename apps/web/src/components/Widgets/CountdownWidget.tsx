@@ -1,3 +1,4 @@
+import { TaBadge } from "@/components/Timetable/TaBadge";
 import { FC, useMemo } from "react";
 import { WidgetShell } from "./WidgetShell";
 import type { SemesterInfo } from "@courseweb/shared";
@@ -66,6 +67,7 @@ export const NextUpLine: FC<{
         {dict.today.upcoming.next_up}
       </span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium">
+        {event.isTa && <TaBadge />}
         {event.title}
       </span>
       <span className="shrink-0 text-xs text-muted-foreground">

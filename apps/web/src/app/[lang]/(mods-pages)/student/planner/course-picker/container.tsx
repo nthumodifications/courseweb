@@ -1,3 +1,4 @@
+import { enrolledCourses } from "@/helpers/timetableVisibility";
 import { createInfiniteHitsSessionStorageCache } from "instantsearch.js/es/lib/infiniteHitsCache";
 import {
   ResizableHandle,
@@ -57,13 +58,16 @@ const TakenCoursesPanel = ({
   onAdd: (course: MinimalCourse, keepSemester?: boolean) => void;
 }) => {
   const dict = useDictionary();
-  const { courses, getSemesterCourses } = useUserTimetable();
+  const { courses, preferences, getSemesterCourses } = useUserTimetable();
 
   return (
     <div className="p-4">
       {Object.keys(courses).length > 0 ? (
         Object.keys(courses).map((sem) => {
-          const semester = getSemesterCourses(sem);
+          const semester = enrolledCourses(
+            getSemesterCourses(sem),
+            preferences,
+          );
           const addableCourses = semester
             .filter(
               (course) => !items.some((item) => item.raw_id === course.raw_id),
