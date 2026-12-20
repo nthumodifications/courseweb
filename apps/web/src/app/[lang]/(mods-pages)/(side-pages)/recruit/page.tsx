@@ -25,6 +25,7 @@ import { z } from "zod";
 import useDictionary from "@/dictionaries/useDictionary";
 import Footer from "@/components/Footer";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { trackEvent } from "@/lib/analytics";
 
 const API_BASE = import.meta.env.VITE_COURSEWEB_API_URL as string;
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
@@ -230,7 +231,17 @@ const RecruitmentPage = () => {
       const data = (await response.json()) as Application;
       setApplication(data);
       setSubmittedNow(true);
+      trackEvent("form_interaction", {
+        form_name: "recruitment",
+        action: "submit",
+        detail: values.role,
+      });
     } catch {
+      trackEvent("form_interaction", {
+        form_name: "recruitment",
+        action: "error",
+        detail: "network",
+      });
       setSubmitError(dict.recruit.form.network_error);
     } finally {
       setIsUploading(false);

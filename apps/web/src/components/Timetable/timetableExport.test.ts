@@ -19,6 +19,8 @@ const preferences: TimetableDisplayPreferences = {
   },
   fieldOrder: ["code", "title", "time", "teacher", "venue", "credits"],
   hiddenCourses: {},
+  taCourses: {},
+  taSlots: {},
 };
 
 describe("timetable export display preferences", () => {

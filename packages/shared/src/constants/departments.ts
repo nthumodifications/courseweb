@@ -868,3 +868,36 @@ export const departments = [
     name_en: "Service Learning",
   },
 ];
+
+/**
+ * Credit-transfer and administrative placeholder departments ("ghost courses")
+ * that are not selectable regular courses and should rank below normal courses
+ * unless explicitly searched for.
+ */
+export const GHOST_COURSE_DEPARTMENTS = ["X", "XA", "XZ", "YZ"] as const;
+
+const GHOST_COURSE_DEPARTMENT_SET = new Set<string>(GHOST_COURSE_DEPARTMENTS);
+
+export const isGhostCourseDepartment = (
+  department: string | null | undefined,
+): boolean =>
+  typeof department === "string" &&
+  GHOST_COURSE_DEPARTMENT_SET.has(
+    department.normalize("NFKC").trim().toLocaleUpperCase("en-US"),
+  );
+
+/**
+ * True when a search query explicitly names a ghost department code (e.g.
+ * "XA", "XZ 1001", "XA:1133", "11320XA 100100") so explicit lookups keep
+ * normal ranking.
+ */
+export const queryTargetsGhostDepartment = (query: string): boolean => {
+  const normalized = query.normalize("NFKC").trim().toLocaleUpperCase("en-US");
+  if (!normalized) return false;
+  const compact = normalized.replace(/[\s:]+/g, "");
+  const codeMatch = /^(?:\d{5})?([A-Z]+)\d{2,}$/.exec(compact);
+  if (codeMatch && GHOST_COURSE_DEPARTMENT_SET.has(codeMatch[1]!)) return true;
+  return normalized
+    .split(/\s+/)
+    .some((token) => GHOST_COURSE_DEPARTMENT_SET.has(token));
+};

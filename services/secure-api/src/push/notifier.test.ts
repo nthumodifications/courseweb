@@ -1,7 +1,8 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, mock, spyOn, test } from "bun:test";
 import {
   buildCourseNotifications,
   createPushNotifier,
+  startPushNotifier,
   selectAnnouncementDigest,
   selectCourseChanges,
   shouldSendAnnouncementDigest,
@@ -224,6 +225,25 @@ test("fetches one announcement response per run and records the digest date", as
   expect(
     updated.every((value) => JSON.stringify(value).includes("2026-10-27")),
   ).toBe(true);
+});
+
+test("logs a rejected immediate notifier run instead of leaving it unhandled", async () => {
+  const error = new Error("database unavailable");
+  const queryRaw = mock(async () => {
+    throw error;
+  });
+  const errorSpy = spyOn(console, "error").mockImplementation(() => undefined);
+  const notifier = startPushNotifier({
+    db: { $queryRaw: queryRaw } as never,
+  });
+
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errorSpy).toHaveBeenCalledWith("Push notifier run failed", error);
+  } finally {
+    notifier.stop();
+    errorSpy.mockRestore();
+  }
 });
 
 test("does not advance a course cursor after a retriable send failure", async () => {

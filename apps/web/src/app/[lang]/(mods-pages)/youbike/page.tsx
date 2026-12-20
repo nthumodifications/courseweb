@@ -19,6 +19,7 @@ import { activateOnKey } from "@/lib/activate-on-key";
 import { contentLanguage } from "@/helpers/contentLanguage";
 import { hasDeepLinkRequestChanged } from "@/lib/deep-links/deep-link";
 import { parseYouBikeDeepLink } from "./deep-link";
+import { trackEvent } from "@/lib/analytics";
 
 export type YouBikeItemProps = {
   station: YouBikeStation;
@@ -182,13 +183,25 @@ const YouBikePage = () => {
   }, [deepLink.tab]);
 
   const handleTogglePin = (id: string) => {
+    const wasPinned = pinnedIds.includes(id);
     const next = togglePinnedStationId(id);
     setPinnedIds(next);
+    trackEvent("campus_service_interaction", {
+      service: "youbike",
+      action: "select",
+      target: id,
+      detail: wasPinned ? "unpin" : "pin",
+    });
   };
 
   const handleTabChange = (value: string) => {
     const nextTab = value as YouBikeTab;
     setTab(nextTab);
+    trackEvent("campus_service_interaction", {
+      service: "youbike",
+      action: "tab_switch",
+      target: nextTab,
+    });
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);

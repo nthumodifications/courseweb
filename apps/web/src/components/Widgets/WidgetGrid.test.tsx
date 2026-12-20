@@ -21,6 +21,8 @@ const stubWidget =
 
 const widgetModules = [
   ["./ScheduleWidget", "schedule"],
+  ["./WeekAgendaWidget", "week-agenda"],
+  ["./NextClassBusWidget", "next-class-bus"],
   ["./WeatherWidget", "weather"],
   ["./PinnedAppsWidget", "pinned-apps"],
   ["./NotepadWidget", "notepad"],
@@ -131,6 +133,12 @@ describe("WidgetGrid management", () => {
         expect(container.querySelector("[data-widget]")).toBeNull();
       } else {
         expect(container.querySelector("[data-widget]")).not.toBeNull();
+        expect(
+          container.querySelector('[data-widget="week-agenda"]'),
+        ).not.toBeNull();
+        expect(
+          container.querySelector('[data-widget="next-class-bus"]'),
+        ).not.toBeNull();
       }
     },
   );

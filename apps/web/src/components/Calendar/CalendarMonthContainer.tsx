@@ -1,3 +1,4 @@
+import { TaBadge } from "@/components/Timetable/TaBadge";
 import {
   differenceInTaipeiCalendarDays,
   endOfTaipeiDay,
@@ -163,6 +164,7 @@ export const CalendarMonthContainer = ({
                   </div>
                 )}
                 <div className="text-xs leading-none whitespace-nowrap overflow-hidden">
+                  {event.isTa && <TaBadge />}
                   {event.title}
                 </div>
               </button>
@@ -227,6 +229,7 @@ export const CalendarMonthContainer = ({
               style={{ background: event.color, color: event.textColor }}
             >
               <div className="text-xs leading-none whitespace-nowrap overflow-hidden">
+                {event.isTa && <TaBadge />}
                 {event.title}
               </div>
             </div>

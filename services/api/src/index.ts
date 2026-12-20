@@ -1,7 +1,8 @@
 import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
 import { cors } from "hono/cors";
 import { allowedCorsOrigin } from "./cors-origins";
-import { logger } from "hono/logger";
+import { logger } from "./utils/request-logger";
 import type { Ai, RateLimit } from "@cloudflare/workers-types";
 
 import acaCalendar from "./aca-calendar";
@@ -45,10 +46,6 @@ export type Bindings = {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   CALENDAR_API_KEY?: string;
-  ALGOLIA_APP_ID: string;
-  ALGOLIA_API_KEY: string;
-  ALGOLIA_BACKUP_APP_ID?: string;
-  ALGOLIA_BACKUP_API_KEY?: string;
   GOOGLE_AI_API_KEY?: string;
   GROQ_API_KEY?: string;
   CEREBRAS_API_KEY?: string;
@@ -67,11 +64,17 @@ export type Bindings = {
   SHORTLINK_RATE_LIMITER?: RateLimit;
   ISSUE_RATE_LIMITER?: RateLimit;
   CONTRIBUTE_RATE_LIMITER?: RateLimit;
+  SHARE_LOOKUP_RATE_LIMITER?: RateLimit;
   TDX_CLIENT_ID?: string;
   TDX_CLIENT_SECRET?: string;
 };
 
 export const app = new Hono<{ Bindings: Bindings }>()
+  // Baseline browser protections on every response: no MIME sniffing, no
+  // cross-site framing, HTTPS only. This is a public API that other origins
+  // are meant to load, so the resource policy is opened up rather than left at
+  // the middleware's same-origin default.
+  .use(secureHeaders({ crossOriginResourcePolicy: "cross-origin" }))
   .use(
     cors({
       origin: (origin) =>

@@ -5,22 +5,11 @@ import TimetableWithSemester from "./TimetableWithSemester";
 import TimetableBottomBar from "./TimetableBottomBar";
 import TimetableCourseListWithSemester from "./TimetableCourseListWithSemester";
 import FavouritesCourseList from "./FavouritesCourseList";
-import useCustomMenu from "./useCustomMenu";
-import { useMemo } from "react";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import useSelectedSemester from "./useSelectedSemester";
 
 const CourseSidePanel = () => {
   const dict = useDictionary();
-  const defaultSemester = useDefaultSemesterId();
-
-  const { items } = useCustomMenu({
-    attribute: "semester",
-  });
-
-  const semester = useMemo(
-    () => items.find((item) => item.isRefined)?.value ?? defaultSemester,
-    [defaultSemester, items],
-  );
+  const semester = useSelectedSemester();
 
   return (
     <Tabs

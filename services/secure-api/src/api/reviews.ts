@@ -10,6 +10,7 @@ import type {
   User,
 } from "@prisma/client";
 import prisma from "../client";
+import { tableSql } from "../db/table";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // New reviews per user in a rolling 24-hour window. Students catch up on a
@@ -404,7 +405,7 @@ export const createReviewsApp = ({
                    "coolness", "sweetness", "learning", "attendance", "examStyle",
                    "body", "source", "sourceUrl", "sourceAuthor", "sourcePostedAt",
                    "status", "createdAt", "updatedAt"
-            FROM "CourseReview"
+            FROM ${tableSql("CourseReview")}
             WHERE "id" = ${existing.id}
             FOR UPDATE
           `;
@@ -455,7 +456,7 @@ export const createReviewsApp = ({
                      "coolness", "sweetness", "learning", "attendance", "examStyle",
                      "body", "source", "sourceUrl", "sourceAuthor", "sourcePostedAt",
                      "status", "createdAt", "updatedAt"
-              FROM "CourseReview"
+              FROM ${tableSql("CourseReview")}
               WHERE "id" = ${reviewId}
               FOR UPDATE
             `;

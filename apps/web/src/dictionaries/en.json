@@ -72,7 +72,7 @@
       "title": "Semester Countdown",
       "until_next_semester": "{days} days until next semester",
       "semester_ended": "Semester ended",
-      "days_left": "days left in semester",
+      "days_left": "{days} days left in semester",
       "no_data": "No semester data"
     },
     "current_semester": {
@@ -104,13 +104,43 @@
       "sync_ccxp": "Sync from CCXP",
       "group_dept": "Group dept. by colors",
       "group_dept_short": "By dept.",
-      "sort_by_credits": "Sort by credits"
+      "sort_by_credits": "Sort by credits",
+      "customize_appearance": "Customize appearance"
     },
     "course_actions": {
       "course_location": "Course Location",
       "location_unavailable": "This course has no mapped venue",
+      "ta_short": "TA",
+      "ta_label": "I'm a TA for this course",
+      "ta_hint": "Excluded from credits, reviews and graduation planner imports.",
+      "ta_times": "TA times",
+      "ta_times_hint": "Only selected periods will be marked as TA.",
+      "ta_period": "{day}, period {period}",
+      "ta_excluded": "TA courses excluded: {count}",
       "hide_course": "Hide course from timetable",
       "show_course": "Show course"
+    },
+    "item_dialog": {
+      "metadata_separator": "·",
+      "meeting_separator": "·",
+      "custom_color": "Custom colour",
+      "color_option": "Select colour {color}",
+      "next_class": "Next class",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "days_later": "In {count} days",
+      "important_dates": "Important dates",
+      "no_dates": "No dates have been added",
+      "add_date": "+ Add",
+      "my_review": "My review",
+      "not_reviewed": "You haven't reviewed this course",
+      "coolness": "Coolness",
+      "sweetness": "Sweetness",
+      "learning": "Learning",
+      "edit_review": "Edit",
+      "write_review": "Write review",
+      "details": "Details",
+      "location": "Location"
     },
     "credits": "credits",
     "course": "courses",
@@ -208,7 +238,12 @@
         "S": "Sat",
         "U": "Sun"
       }
-    }
+    },
+    "conflict_with": "Clashes with {courses}",
+    "courses_heading": "Courses",
+    "course_count": "{count} courses",
+    "credit_count": "{count} credits",
+    "drag_to_reorder": "Drag to reorder"
   },
   "course": {
     "credits": "Credits",
@@ -392,6 +427,12 @@
       "venue_time": "Venue & Time",
       "class": "Class",
       "brief": "Brief",
+      "enrollment_history": "Enrollment over time",
+      "override": {
+        "title": "Override chance",
+        "closed_value": "Not accepted",
+        "basis": "Past semesters over capacity: {over} of {total}"
+      },
       "remarks": "Remarks",
       "description": "Description",
       "restrictions": "Restrictions",
@@ -424,6 +465,34 @@
       "prerequisite_based_on_offering": "Based on the {semester} offering",
       "timetable": "Timetable",
       "course_list": "Course List",
+      "before_enrol": "Before you enrol",
+      "restriction_label": "Rules",
+      "priority": "Priority",
+      "counts_toward": "Counts toward",
+      "syllabus_title": "Syllabus",
+      "syllabus_content": "Content",
+      "keywords": "Keywords",
+      "expand_syllabus": "Show full description",
+      "collapse_syllabus": "Collapse",
+      "grades_title": "Grades",
+      "this_class_scores": "This class",
+      "stale_data": "Data {days} days old",
+      "timetable_fit": "Fits your timetable with no clashes",
+      "timetable_clash": "Clashes with “{name}”",
+      "timetable_added": "Already in your timetable",
+      "show_timetable": "View timetable",
+      "time_venue": "Time / Venue",
+      "no_time": "Time not scheduled",
+      "seats": "Seats",
+      "seats_remaining": "{count} left",
+      "seats_full": "Full",
+      "seats_enrolled": "{count} enrolled",
+      "teaching_language": "Language",
+      "general_education": "General education",
+      "tags_label": "Tags",
+      "no_extra_selection": "No overrides",
+      "percent_score": "Percent",
+      "no_venue": "Venue not provided",
       "no_venues": "No Venues",
       "not_found": "Course not found",
       "view_more": "View more",
@@ -689,6 +758,7 @@
     "module": {
       "title": "Course module",
       "history": "Offering history",
+      "seat_history": "Seats by semester",
       "offering_history": "Offering history",
       "offering_details": "Offerings by semester",
       "variant_count_prefix": "This code has",
@@ -1142,6 +1212,7 @@
     "campus_transfer_no_bus": "Campus transfer: {from} → {to} — no campus bus remains for this transfer.",
     "next_class": "Next class: {name}",
     "next_class_venue": "Venue: {venue}",
+    "no_next_class_suggestion": "No upcoming class needs a campus bus.",
     "service_over": "Service Over",
     "red_line": "Red Line",
     "green_line": "Green Line",
@@ -1248,8 +1319,37 @@
       "no_results": "No settings match “{query}”"
     },
     "move_item": "Move item",
+    "back_to_settings": "Settings",
+    "auto_saved_hint": "Changes save automatically",
+    "general": {
+      "title": "General",
+      "home_campus_description": "Default campus for bus directions and leave-by hints",
+      "navigation": {
+        "title": "Navigation",
+        "description": "Reorder or hide tabs",
+        "count": "{count} items"
+      }
+    },
+    "account_data_title": "Account & data",
+    "status": {
+      "on": "On",
+      "off": "Off",
+      "configured": "Configured",
+      "not_configured": "Not set",
+      "clear": "Clear",
+      "dark": "Dark",
+      "light": "Light"
+    },
     "appearance": {
       "title": "Appearance",
+      "studio": {
+        "title": "Theme & typography",
+        "description": "Presets, fonts, corner radius, density, and background"
+      },
+      "timetable": {
+        "title": "Timetable appearance",
+        "description": "Colors, typography, and cell field order"
+      },
       "preset": {
         "title": "Theme Preset",
         "themes": {
@@ -1522,13 +1622,8 @@
       "academic_calendar": {
         "title": "NTHU Academic Calendar"
       },
-      "experimental_calendar": {
-        "title": "Calendar",
-        "badge": "Experimental"
-      },
       "widget_dashboard": {
         "title": "Widget Dashboard",
-        "description": "Replace Today page with a customizable widget grid",
         "columns": "Columns",
         "widgets": "Widgets",
         "manage_widgets": "Manage widgets",
@@ -1548,6 +1643,12 @@
         "widget_options": {
           "schedule": {
             "title": "Schedule"
+          },
+          "week-agenda": {
+            "title": "Week agenda"
+          },
+          "next-class-bus": {
+            "title": "Bus to next class"
           },
           "weather": {
             "title": "Weather"
@@ -2032,51 +2133,57 @@
   },
   "help": {
     "button": "Help",
-    "intro": {
-      "title": "Welcome to NTHUMods",
-      "description": "A short guide to NTHUMods."
-    },
-    "courses": {
-      "title": "Explore Courses",
-      "description": "Search for courses and add them to your timetable."
-    },
-    "dashboard": {
-      "title": "Personalized Dashboard",
-      "description": "View your courses, assignments, and exams."
-    },
-    "demo": {
-      "date_today": "May 7 Wed",
-      "date_tomorrow": "May 8",
-      "course_programming": "Programming",
-      "course_linear_algebra": "Linear Algebra",
-      "course_data_structures": "Data Structures",
-      "course_computer_networks": "Computer Networks"
-    },
-    "bus": {
-      "title": "Bus Schedules",
-      "description": "View bus routes, schedules, and stops."
-    },
-    "tools": {
-      "title": "More tools",
-      "description": "Connect your NTHU account to use features that require sign-in.",
-      "connect": "Connect now",
-      "image_alt": "Toolbox",
-      "calendar": "Calendar",
-      "bus_schedule": "Bus Schedule",
-      "courses": "Courses",
-      "settings": "Settings"
-    },
-    "dev": {
-      "title": "Send feedback",
-      "description": "Tell us about problems or features you would like to see.",
-      "feedback": "Report a problem"
-    },
-    "prev": "Prev",
+    "prev": "Back",
     "next": "Next",
     "skip": "Skip",
     "jump": "Get started",
-    "continue": "Continue",
-    "login": "Log in"
+    "login": "Sign in",
+    "intro": {
+      "title": "Welcome to NTHUMods",
+      "description": "Plan your week, find your next class and catch the bus. Explore the apps or follow this tour to build your first timetable.",
+      "action": "Explore apps"
+    },
+    "courses": {
+      "title": "Find a course that fits",
+      "description": "Search by course name or code. Filter by department or time, remove filters with the chips, and switch between list, table and grid views.",
+      "action": "Search courses"
+    },
+    "timetable": {
+      "title": "Build your timetable",
+      "description": "Add classes, check for clashes and make room for club meetings with custom entries. Share a link, export an ICS file or subscribe in your calendar.",
+      "action": "Open timetable"
+    },
+    "details": {
+      "title": "Look inside a course",
+      "description": "Open a course to read the syllabus and track enrollment. When past data is available, check estimated override chances and grade distributions.",
+      "action": "View sample course"
+    },
+    "dashboard": {
+      "title": "Make Today your own",
+      "description": "Add schedule, weather and bus widgets to Today. Put your favorites first so you can check your next classroom or departure at a glance.",
+      "action": "Open Today"
+    },
+    "bus": {
+      "title": "Get around campus",
+      "description": "Check campus bus schedules, city bus arrivals and bike availability at nearby YouBike stations. Use the campus map to find your building.",
+      "action": "Check buses"
+    },
+    "sync": {
+      "title": "Take your timetable with you",
+      "description": "Plan on your laptop and check your timetable on your phone. Sign in with the same account on both devices to sync, or get started on this device."
+    },
+    "demo": {
+      "search": "Course search",
+      "schedule": "Timetable",
+      "bus": "Buses",
+      "weather": "Weather",
+      "enrollment": "Enrollment",
+      "syllabus": "Syllabus",
+      "days": ["Mon", "Tue", "Wed"],
+      "club": "Club",
+      "course": "Programming",
+      "math": "Linear algebra"
+    }
   },
   "ccxp": {
     "connected": "Connected",
@@ -2387,38 +2494,16 @@
     }
   },
   "contribute": {
-    "title": "Contributors & Contributing",
-    "subtitle": "Help us build better academic tools for the NTHU community. Every contribution makes a difference.",
-    "sponsors": {
-      "title": "Our Amazing Sponsors",
-      "description": "We're grateful for the incredible support from our sponsors who make NTHUMods possible!",
-      "algolia": "Search Engine",
-      "algolia_name": "Algolia",
-      "cerana": "Infrastructure Sponsor",
-      "cerana_name": "Cerana Technology"
-    },
-    "stats": {
-      "active_users": "Active Users",
-      "active_users_value": "19k+",
-      "open_source": "Open Source",
-      "open_source_value": "100%",
-      "years_running": "Years Running",
-      "years_running_value": "2+",
-      "community": "Community",
-      "community_value": "24/7"
-    },
-    "how_to_contribute": {
-      "title": "How You Can Contribute",
-      "description": "NTHUMods is a 100% student-led, open source project. We rely on the support of our contributors and the NTHU community to keep this platform alive and thriving. Every contribution, no matter how small, makes a real difference in the lives of thousands of students!"
-    },
+    "title": "Help improve NTHUMods",
+    "subtitle": "NTHU students can share course data, suggest changes or help build the site.",
     "course_statistics": {
-      "title": "Share course statistics",
-      "description": "Share the school's course average and standard-deviation table. It says nothing about you.",
+      "title": "Share course grade statistics",
+      "description": "Help students choose courses by sharing the class average and standard deviation. Your own grades stay private.",
       "school_url": "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/",
       "school_name": "NTHU CCXP",
       "copied": "Copied",
       "detected": "Detected ACIXSTORE value: {value}",
-      "open_guide": "How to share course statistics",
+      "open_guide": "See how to share",
       "open_school": "Open the school system",
       "step_indicator": "Guide step",
       "step_label": "Go to step {step}",
@@ -2470,43 +2555,31 @@
         "unknown": "The course statistics could not be shared. Try again later."
       }
     },
-    "financial_support": {
-      "title": "💰 Financial Support",
-      "description": "Help us cover development costs, and other expenses. Every dollar helps us maintain and improve the platform for all students.",
-      "opencollective": "Support on OpenCollective"
+    "feedback": {
+      "title": "Report a problem or suggest a change",
+      "description": "Tell us what you were trying to do and where you got stuck.",
+      "form": "Give feedback",
+      "bug": "Report a bug on GitHub",
+      "feature": "Request a feature on GitHub"
     },
-    "for_everyone": {
-      "title": "For Everyone",
-      "feedback": {
-        "title": "Share your feedback",
-        "description": "We are always open for feedback! If you have any suggestions, ideas, or feedback, or you think this particular shade of purple looks ugly! Let us know using the links below.",
-        "form": "Form",
-        "email": "Email",
-        "instagram": "Instagram"
-      }
+    "development": {
+      "title": "Code, design and translation",
+      "description": "Fix a bug, refine a layout or improve a translation. We’ve marked tasks that are good for first-time contributors.",
+      "repository": "View on GitHub",
+      "first_issues": "Browse beginner tasks"
     },
-    "for_developers": {
-      "title": "For Developers",
-      "bug_reports": {
-        "title": "File Bug Reports and Feature Requests",
-        "description": "Found a bug? Want to see a new feature? File an issue on our GitHub repository!",
-        "bug": "Bug",
-        "bug_description": "Report a bug on Github",
-        "feature": "Feature",
-        "feature_description": "Submit a Feature Idea"
-      },
-      "code_design": {
-        "title": "Contribute Code and Design",
-        "description": "Ready to dive in? We welcome contributors of all skill levels! Whether you're a seasoned developer or just starting out, there's something for everyone. Check out our good first issues to get started, and join our community discussions!",
-        "github_repo": "GitHub Repository",
-        "good_first_issues": "Good First Issues"
-      }
+    "support": {
+      "title": "Support the student team",
+      "description": "Donations through Open Collective help cover running costs. You can also reach us by email or Instagram.",
+      "donate": "Donate to NTHUMods",
+      "email": "Email us",
+      "instagram": "Instagram"
     },
-    "call_to_action": {
-      "title": "Ready to Make a Difference?",
-      "description": "Join our vibrant community of students, developers, and dreamers who are building the future of academic tools at NTHU!",
-      "start_contributing": "Start Contributing",
-      "support_us": "Support Us"
+    "sponsors": {
+      "title": "Sponsors",
+      "description": "Thanks to our sponsors for keeping NTHUMods running.",
+      "cerana_name": "Cerana Technology",
+      "cerana": "Infrastructure sponsor"
     }
   },
   "chat": {
@@ -2631,6 +2704,196 @@
     "not_loaded": "Group not loaded."
   },
   "planner": {
+    "remake": {
+      "viewChecklist": "Categories",
+      "viewBoard": "Semesters",
+      "viewMatrix": "Matrix",
+      "titleFallback": "Graduation Planner",
+      "subtitle": "{department} • {enrollmentYear} enrollment • expected graduation {graduationYear}",
+      "subtitleEnrollment": "{enrollmentYear} enrollment",
+      "subtitleGraduation": "Expected graduation {graduationYear}",
+      "subtitleSeparator": "•",
+      "addCourse": "Add Course",
+      "addCourseCompact": "Add",
+      "settingsMenu": "Planner settings and management",
+      "manageCategories": "Manage Categories",
+      "manageSemesters": "Manage Semesters",
+      "plannerSettings": "Planner Settings",
+      "requiredProgress": "{done} / {required} credits completed",
+      "doneLegend": "Completed {count}",
+      "inProgressLegend": "In progress {count}",
+      "plannedLegend": "Planned {count}",
+      "remainingPlan": "{count} credits remain to be planned",
+      "remainingShort": "Remaining {count}",
+      "satisfied": "Completed",
+      "unsetRequirementProgress": "{done} credits",
+      "unsetCredits": "Credits not set",
+      "plannedCoverage": "Planned",
+      "requirement": "{covered} / {range} {unit}",
+      "missingCount": "Remaining {count}",
+      "addCategoryCourses": "Add courses to {category}",
+      "noCourses": "No courses in this category yet",
+      "noCategories": "No categories have been created yet",
+      "pendingNotice": "{count} courses need attention",
+      "pendingDescription": "{unscheduled} not scheduled • {unsorted} uncategorized",
+      "pendingUnscheduled": "{count} unscheduled",
+      "pendingUnsorted": "{count} uncategorized",
+      "clearPendingFilter": "Show all courses",
+      "courseCode": "Course code",
+      "credits": "{count} credits",
+      "statusCompleted": "Completed",
+      "statusInProgress": "In progress",
+      "statusPlanned": "Planned",
+      "statusFailed": "Failed",
+      "unscheduled": "Unscheduled",
+      "unsorted": "Uncategorized",
+      "dragHint": "Drag course",
+      "yearLabels": [
+        "First year",
+        "Second year",
+        "Third year",
+        "Fourth year",
+        "Extended"
+      ],
+      "yearSummary": "Completed {credits} credits • {courses} courses",
+      "failedCount": "{count} failed",
+      "currentTerm": "Current",
+      "pastTerm": "Completed",
+      "addToTerm": "Add to this term",
+      "termCourses": "Courses for {term}",
+      "emptyTitle": "Start your graduation plan",
+      "emptyDescription": "Create categories, import a template, or add a course to begin.",
+      "importTemplate": "Import a template",
+      "searchCourses": "Search courses",
+      "createCourse": "Create a course manually",
+      "viewDetails": "Details",
+      "editCourse": "Edit",
+      "moveCategory": "Move to Category",
+      "changeTerm": "Change Term",
+      "markFailed": "Mark as Failed",
+      "clearFailed": "Clear Failed Status",
+      "deleteCourse": "Delete",
+      "deleteConfirmTitle": "Delete this course?",
+      "deleteConfirmDescription": "This action cannot be undone.",
+      "noneCategory": "Uncategorized",
+      "noneTerm": "Unscheduled",
+      "searchTitle": "Add Course",
+      "searchPlaceholder": "Search all courses and terms",
+      "searchHint": "Search by course title, code, or teacher. All terms are included.",
+      "addTo": "Add to",
+      "categoryLabel": "Category",
+      "termLabel": "Term",
+      "offeredTermLabel": "Offered term",
+      "termListSeparator": ", ",
+      "rowAssignmentHint": "Each result can use a different category and term.",
+      "searching": "Searching courses…",
+      "noResults": "No matching courses",
+      "resultAdd": "Add",
+      "resultAdded": "Added",
+      "alreadyPlanned": "Already in planner",
+      "alreadyTaken": "{semester} already taken",
+      "recentTerms": "Recently offered: {terms}",
+      "createCourseLink": "Can't find it? Create a course",
+      "emptyTermTotal": "Credits per term",
+      "uncategorizedCourses": "Uncategorized courses",
+      "settingsAriaLabel": "Planner menu",
+      "importFromTimetable": "Import from timetable",
+      "useTutorial": "Planner tour",
+      "startSetup": "Start setup"
+    },
+    "setup": {
+      "stepBasic": "Basic information",
+      "stepCategories": "Graduation requirements",
+      "stepCourses": "Courses already taken",
+      "stepView": "Choose a view",
+      "stepIndicator": "{current} / {total}  {name}",
+      "later": "Later",
+      "basicDescription": "Set your department and expected graduation details.",
+      "categoriesDescription": "Start with a structure, then fill in credit requirements from your official rules.",
+      "coursesDescription": "Select terms from your timetable. You can review and change course categories.",
+      "viewDescription": "Choose the view that best fits how you plan.",
+      "departmentLabel": "Department",
+      "departmentPlaceholder": "Search for a department",
+      "enrollmentYearLabel": "Enrollment year",
+      "graduationYearLabel": "Expected graduation",
+      "requiredCreditsLabel": "Required credits",
+      "studentIdHint": "Prefilled from your student ID",
+      "requirementsPdf": "View {year} graduation requirements (PDF)",
+      "categoryPdf": "Compare with graduation requirements and fill in credits",
+      "coreCategory": "Common requirements",
+      "chineseCategory": "College Chinese",
+      "englishCategory": "English",
+      "peCategory": "Physical education",
+      "generalEducationCategory": "General education",
+      "majorRequiredCategory": "Major required",
+      "majorElectiveCategory": "Major elective",
+      "freeElectiveCategory": "Free electives",
+      "categoryChoice_default": "Use a basic structure (recommended)",
+      "categoryChoice_default_description": "Edit category names and add credit minimums when you have your requirements.",
+      "categoryChoice_hosted": "Use a student or department template",
+      "categoryChoice_hosted_description": "Choose a shared plan for this department and entrance year.",
+      "categoryChoice_template": "Import a template file",
+      "categoryChoice_template_description": "Use a folder template JSON file you exported or received.",
+      "categoryChoice_none": "Skip categories for now",
+      "categoryChoice_none_description": "All imported courses will be placed in Uncategorized.",
+      "categoryNameLabel": "Category name",
+      "minimumCreditsLabel": "Minimum credits",
+      "minimumCreditsPlaceholder": "Unset",
+      "removeCategory": "Remove category",
+      "addCategory": "Add category",
+      "newCategory": "New category",
+      "chooseTemplateFile": "Choose template file",
+      "chooseHostedTemplate": "Browse templates",
+      "changeHostedTemplate": "Change template",
+      "hostedTemplateSelected": "Selected: {name}",
+      "hostedTemplateNotSelected": "Choose a shared template to continue.",
+      "hostedTemplateRequired": "Choose a template before continuing.",
+      "templateLoaded": "Loaded {name} ({count} categories)",
+      "templateError": "This template file could not be read. Choose a valid folder template JSON file.",
+      "loadingHistory": "Loading timetable history…",
+      "historyLoadError": "Timetable history could not be loaded. You can skip this step and add courses later.",
+      "noTimetableHistory": "No timetable courses were found in these terms.",
+      "openTimetable": "Go to timetable and add courses",
+      "importSummary": "Will add {courses} courses, {credits} credits",
+      "termSummary": "{courses} courses · {credits} credits",
+      "creditUnit": "credits",
+      "categoryForCourse": "Course category",
+      "departmentTagHint": "Major courses are identified by “{tag}”.",
+      "importFromTimetableTitle": "Import from timetable",
+      "importFromTimetableDescription": "Add courses from your timetable history that are not already in this planner.",
+      "importSelected": "Import {count} courses",
+      "importAddedToast": "Imported {count} courses",
+      "importFailedToast": "Could not import timetable courses.",
+      "importNoNewCourses": "All timetable courses are already in this planner.",
+      "status_completed": "Completed",
+      "status_in-progress": "In progress",
+      "status_planned": "Planned",
+      "status_failed": "Failed",
+      "viewChecklistDescription": "Check requirements and see progress by category.",
+      "viewBoardDescription": "Plan courses across terms and academic years.",
+      "viewMatrixDescription": "Compare categories across all terms in one grid.",
+      "defaultPlannerTitle": "Graduation Planner",
+      "skipStep": "Skip",
+      "nextStep": "Next",
+      "finish": "Finish",
+      "createdToast": "Your planner is ready",
+      "createFailed": "Could not create the planner. Please try again."
+    },
+    "tour": {
+      "progressTitle": "Your progress",
+      "progressDescription": "Completed means a past term, in progress means the current term, and planned means a future term or a course you still need to schedule.",
+      "pendingTitle": "Courses to review",
+      "pendingDescription": "Courses without a term or category appear here. Select this notice to find and sort them.",
+      "viewsTitle": "Switch views",
+      "viewsDescription": "Use Categories for requirements, Semesters for scheduling, or Matrix to compare both.",
+      "addTitle": "Add a course",
+      "addDescription": "Search courses from any term, choose a category and term, or create your own course.",
+      "counter": "{current} / {total}",
+      "skip": "Skip tour",
+      "previous": "Previous",
+      "next": "Next",
+      "finish": "Finish"
+    },
     "status": {
       "completed": "Completed",
       "inProgress": "In Progress",
@@ -2969,6 +3232,99 @@
       "changeSemester": "Change Semester",
       "delete": "Delete",
       "clearSelection": "Clear Selection"
+    },
+    "templates": {
+      "title": "Planner templates",
+      "description": "Browse plans shared by students and apply one to your planner.",
+      "back": "Back",
+      "previewTitle": "Template preview",
+      "previewDescription": "Review the folders and courses before using this template.",
+      "loading": "Loading templates…",
+      "loadFailed": "Could not load templates.",
+      "departmentFilter": "Department",
+      "allDepartments": "All departments",
+      "yearFilter": "Entrance year",
+      "allYears": "All years",
+      "searchPlaceholder": "Search templates",
+      "noResults": "No templates match these filters.",
+      "showAllDepartments": "Show all departments",
+      "metadata": "{department} · Entrance year {year} · {credits} credits · {folders} folders · {courses} courses · used {uses} times",
+      "officialBadge": "Official",
+      "creditsLabel": "credits",
+      "coursesLabel": "courses",
+      "termLabel": "Term",
+      "noTerm": "No term",
+      "moreActions": "More actions",
+      "report": "Report",
+      "reportReasons": {
+        "wrongInfo": "Incorrect information",
+        "spam": "Spam",
+        "offensive": "Offensive content",
+        "other": "Other"
+      },
+      "reportReason": "Report reason",
+      "reportNote": "Additional details (optional)",
+      "submitReport": "Submit report",
+      "reportSuccess": "Report submitted.",
+      "reportFailed": "Could not submit report.",
+      "signInToReport": "Sign in to report this template.",
+      "signIn": "Sign in",
+      "useTemplate": "Use this template",
+      "applyConfirmTitle": "Add this template to your planner?",
+      "applyConfirmDescription": "Add the template next to your current plan, or replace your folders and planned courses with it. Completed and in-progress courses, semesters and planner information are kept.",
+      "addToPlan": "Add to my plan",
+      "replacePlan": "Replace my plan",
+      "applySuccess": "Template applied.",
+      "applyFailed": "Could not apply this template.",
+      "officialRequirements": "Official graduation requirements (PDF)",
+      "publishTitle": "Publish your plan",
+      "publishDescription": "Share a copy of your current planner as a template.",
+      "publishTemplate": "Publish as template",
+      "titleLabel": "Template title",
+      "descriptionLabel": "Description",
+      "departmentLabel": "Department",
+      "yearLabel": "Entrance year",
+      "signInPrompt": "Sign in to publish and manage your templates.",
+      "myTemplates": "My templates",
+      "myTemplatesEmpty": "You have not published any templates.",
+      "usedCount": "Used {count} times",
+      "hidden": "Hidden",
+      "updateCurrentPlan": "Update from my current plan",
+      "delete": "Delete",
+      "deleteConfirmTitle": "Delete this template?",
+      "deleteConfirmDescription": "This template will be deleted permanently.",
+      "publishSuccess": "Template published.",
+      "publishFailed": "Could not publish this template.",
+      "updateSuccess": "Template updated.",
+      "updateFailed": "Could not update this template.",
+      "deleteSuccess": "Template deleted.",
+      "deleteFailed": "Could not delete this template.",
+      "admin": {
+        "title": "Planner templates",
+        "empty": "No planner templates.",
+        "openReports": "Open reports",
+        "reason": "Moderation reason (required)",
+        "visible": "Visible",
+        "hidden": "Hidden",
+        "official": "Official",
+        "hide": "Hide",
+        "unhide": "Unhide",
+        "markOfficial": "Mark official",
+        "removeOfficial": "Remove official status",
+        "resolve": "Resolve report",
+        "actionFailed": "Could not update planner template.",
+        "reportResolved": "Report resolved.",
+        "rowMetadata": "{department} · Entrance year {year} · {credits} credits · {folders} folders · {courses} courses · used {uses} times · {author}",
+        "reportReasons": {
+          "wrong_info": "Incorrect information",
+          "spam": "Spam",
+          "offensive": "Offensive content",
+          "other": "Other"
+        }
+      },
+      "startText": "Start with a plan shared by another student.",
+      "startButton": "Start from a template",
+      "navLabel": "Templates"
     }
   },
   "issues": {
@@ -3095,7 +3451,8 @@
   },
   "proxy_login": {
     "title": "NTHUMods Proxy Login Explained",
-    "updated_at": "Last updated: 2025/03/04",
+    "updated_at": "Last updated: 2026/11/23",
+    "retired_notice": "NTHUMods no longer offers proxy login. Our servers do not sign in to CCXP on your behalf and never receive your CCXP password. The rest of this page describes how it used to work and is kept for reference.",
     "what_is": {
       "title": "What is NTHUMods Proxy Login",
       "before_link": "NTHUMods Proxy Login is a tool that helps users securely log into the NTHU Academic Information System (CCXP) through the NTHUMods platform. It uses encryption technology to protect users' accounts and passwords, ensuring information security. This is an essential component of our",

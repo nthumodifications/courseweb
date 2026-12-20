@@ -20,3 +20,4 @@ export * from "./prerequisites";
 export * from "./prerequisite-graph";
 export * from "./ptt";
 export * from "./course-audience-tags";
+export * from "./course-text";

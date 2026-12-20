@@ -7,6 +7,12 @@
     "paths": {
       "@/*": ["./src/*"],
       "@courseweb/ui": ["../../packages/ui/src"],
+      "@courseweb/shared/course-text": [
+        "../../packages/shared/src/utils/course-text"
+      ],
+      "@courseweb/shared/departments": [
+        "../../packages/shared/src/constants/departments"
+      ],
       "@courseweb/shared": ["../../packages/shared/src"],
       "@courseweb/database": ["../../packages/database/src"]
     },

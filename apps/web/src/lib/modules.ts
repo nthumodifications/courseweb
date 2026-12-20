@@ -1,4 +1,8 @@
 import { cleanSyllabusFields } from "@/lib/syllabus-text";
+import {
+  isGhostCourseDepartment,
+  queryTargetsGhostDepartment,
+} from "@courseweb/shared";
 import type { CourseDefinition } from "@/config/supabase";
 import {
   aggregateModuleHistoryRows,
@@ -24,6 +28,14 @@ export {
   getSemesterTerm,
   normalizeCourseTitle,
 } from "../../../../services/api/src/module-search-index";
+
+export const safeCreateModuleKey = (department: string, course: string) => {
+  try {
+    return createModuleKey(department, course);
+  } catch {
+    return "";
+  }
+};
 export type {
   ModuleLanguage,
   ModuleSearchResult,
@@ -412,6 +424,21 @@ export const getModuleOfferings = async (moduleKey: string) => {
   );
 };
 
+/** Seat numbers of every section of a course, across all semesters. */
+export const getModuleSeatHistory = async (moduleKey: string) => {
+  const parsed = parseModuleKey(moduleKey);
+  if (!parsed) throw new Error("Invalid module key");
+
+  const { data, error } = await (await loadSupabase())
+    .from("courses")
+    .select("semester, name_zh, capacity, enrolled")
+    .eq("department", parsed.department)
+    .eq("course", parsed.course);
+
+  if (error) throw error;
+  return data ?? [];
+};
+
 export const getInstructorOfferings = async (name: string) => {
   return (await getInstructorRows(name, MODULE_OFFERING_SELECT))
     .map((row) => normalizeOffering(row as unknown as ModuleOfferingRow))
@@ -611,7 +638,15 @@ export const rankModuleSearchResults = (
   const exactCode = parsedQuery
     ? createModuleKey(parsedQuery.department, parsedQuery.course)
     : null;
+  const demoteGhosts = !queryTargetsGhostDepartment(keyword);
   return [...results].sort((left, right) => {
+    if (demoteGhosts) {
+      const ghostDifference =
+        Number(isGhostCourseDepartment(left.department)) -
+        Number(isGhostCourseDepartment(right.department));
+      if (ghostDifference !== 0) return ghostDifference;
+    }
+
     const tierDifference =
       getSearchMatchTier(left, keyword, exactCode) -
       getSearchMatchTier(right, keyword, exactCode);
@@ -717,7 +752,14 @@ export const filterAndSortModuleSearchResults = (
     return rankModuleSearchResults(matched, keyword);
   }
 
+  const demoteGhosts = !queryTargetsGhostDepartment(keyword);
   return [...matched].sort((left, right) => {
+    if (demoteGhosts) {
+      const ghostDifference =
+        Number(isGhostCourseDepartment(left.department)) -
+        Number(isGhostCourseDepartment(right.department));
+      if (ghostDifference !== 0) return ghostDifference;
+    }
     if (sort === "recent") {
       const recentDifference =
         semesterSortValue(right.latestSemester) -

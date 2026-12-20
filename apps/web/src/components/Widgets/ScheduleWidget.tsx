@@ -1,7 +1,7 @@
+import { TaBadge } from "@/components/Timetable/TaBadge";
 import { FC, useMemo } from "react";
 import { WidgetShell } from "./WidgetShell";
 import useTime from "@/hooks/useTime";
-import { Calendar } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
 import useDictionary from "@/dictionaries/useDictionary";
 import UpcomingEventList from "@/components/Calendar/UpcomingEventList";
@@ -51,18 +51,14 @@ const ScheduleWidget: FC<ScheduleWidgetProps> = ({
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
     >
-      <div className="p-4">
+      <div className="px-3 py-2">
         {todayCourses.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 text-center">
-            <Calendar className="h-8 w-8 text-muted-foreground/40 mb-2" />
-            <p className="text-sm text-muted-foreground">
-              {dict.today.noclass}
-            </p>
+          <div className="py-2 text-sm text-muted-foreground">
+            {dict.today.noclass}
           </div>
         ) : (
           <div className="flex flex-col gap-2">
             {todayCourses.map((slot, i) => {
-              const name = slot.title;
               return (
                 <div
                   key={slot.id || i}
@@ -73,7 +69,10 @@ const ScheduleWidget: FC<ScheduleWidgetProps> = ({
                     style={{ backgroundColor: slot.color ?? "#555555" }}
                   />
                   <div className="py-2 flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate">{name}</div>
+                    <div className="text-sm font-medium truncate">
+                      {slot.isTa && <TaBadge />}
+                      {slot.title}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       {formatInTimeZone(
                         slot.start,

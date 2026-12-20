@@ -13,6 +13,7 @@ import {
 import { useAdminIdentity } from "@/app/[lang]/admin/api";
 import { hasReleaseActionForHref } from "./Changelog/changelogLogic";
 import { useUnseenRelease } from "./Changelog/useUnseenRelease";
+import { trackEvent } from "@/lib/analytics";
 
 const SideNav: FC = () => {
   const location = useLocation();
@@ -76,7 +77,12 @@ const SideNav: FC = () => {
   const adminHref = `/${language}/admin`;
   const isAdminRoute = pathname.startsWith(adminHref);
 
-  const handleLinkClick = (href: string) => () => {
+  const handleLinkClick = (href: string, itemId: string) => () => {
+    trackEvent("navigation_select", {
+      nav_surface: "sidebar",
+      destination: href,
+      item_id: itemId,
+    });
     if (isMobile) setOpenMobile(false);
     navigate(href);
   };
@@ -89,7 +95,7 @@ const SideNav: FC = () => {
           aria-label={link.title}
           className={`w-full flex flex-row items-center justify-start gap-2 text-left rounded-md cursor-pointer transition font-medium px-3 py-1.5 ${link.href === pathname ? "bg-primary text-primary-foreground" : "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground"}`}
           key={link.id}
-          onClick={handleLinkClick(link.href)}
+          onClick={handleLinkClick(link.href, link.id)}
         >
           <span className="w-6 h-6">{link.icon}</span>
           <span className="flex-1 font-medium">{link.title}</span>
@@ -114,7 +120,7 @@ const SideNav: FC = () => {
               ? "bg-primary text-primary-foreground"
               : "text-sidebar-foreground hover:bg-accent hover:text-accent-foreground",
           )}
-          onClick={handleLinkClick(adminHref)}
+          onClick={handleLinkClick(adminHref, "admin")}
         >
           <span className="w-6 h-6">
             <I.ShieldCheck strokeWidth="2" />

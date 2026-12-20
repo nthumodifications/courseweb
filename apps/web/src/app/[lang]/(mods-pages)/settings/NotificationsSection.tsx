@@ -6,7 +6,11 @@ import { usePushNotifications } from "@/lib/push/usePushNotifications";
 import { SettingItem } from "./SettingItem";
 import { SettingsSection } from "./SettingsSection";
 
-export const NotificationsSection = () => {
+export const NotificationsSection = ({
+  hideHeader = false,
+}: {
+  hideHeader?: boolean;
+} = {}) => {
   const dict = useDictionary();
   const { language } = useSettings();
   const { handleLogin } = useAccountActions();
@@ -70,7 +74,11 @@ export const NotificationsSection = () => {
     );
 
   return (
-    <SettingsSection id="notifications" title={copy.title}>
+    <SettingsSection
+      id="notifications"
+      title={copy.title}
+      hideHeader={hideHeader}
+    >
       <SettingItem
         id="setting-notifications-device"
         title={copy.device.title}

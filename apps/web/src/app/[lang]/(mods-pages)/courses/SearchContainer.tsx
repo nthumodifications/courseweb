@@ -25,17 +25,16 @@ import { Calendar } from "lucide-react";
 import CourseSidePanel from "./CourseSidePanel";
 import SearchBox from "@/components/SearchBox/SearchBox";
 import SemesterSelector from "./SemesterSelector";
-import useCustomMenu from "@/app/[lang]/(mods-pages)/courses/useCustomMenu";
+import useSelectedSemester from "./useSelectedSemester";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { MinimalCourse } from "@/types/courses";
-import { courseEvents } from "@/lib/trackingEvents";
+import { trackEvent } from "@/lib/analytics";
 import SearchDegradationBanner from "@/components/Search/SearchDegradationBanner";
 import LocalSearchLifecycle from "@/components/Search/LocalSearchLifecycle";
 import type { ResilientSearchClient } from "@/lib/search-client";
 import { useCourseTextHits } from "@/hooks/useCourseTextHits";
 import type { CourseSyllabusView } from "@/config/supabase";
 import { SearchResultCount } from "@/components/Search/SearchResultCount";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
 import { useMediaQuery } from "usehooks-ts";
 import CourseSearchViewSwitch, {
   useCourseSearchView,
@@ -66,6 +65,8 @@ type InfiniteHitsProps = Omit<CourseInfiniteHitsOptions, "cache"> & {
   cache?: InfiniteHitsCache;
   searchClient: SearchClient;
   view: CourseSearchView;
+  /** Scroll inside the list on phones too, for a fixed-height host such as a dialog. */
+  contained?: boolean;
 };
 
 const GridSkeleton = () => (
@@ -85,6 +86,7 @@ export function InfiniteHits({
   searchClient,
   cache,
   view,
+  contained = false,
   ...props
 }: InfiniteHitsProps) {
   const dict = useDictionary();
@@ -98,6 +100,9 @@ export function InfiniteHits({
   const sentinelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isLoading = status === "loading" || status === "stalled";
+  // On the /courses page phones scroll the window; a dialog locks the window,
+  // so the list has to be its own scroll container there.
+  const scrollsInside = isMdUp || contained;
 
   useEffect(() => {
     if (!sentinelRef.current || isLastPage) return;
@@ -107,16 +112,16 @@ export function InfiniteHits({
         if (entries[0].isIntersecting) showMore();
       },
       {
-        root: isMdUp ? scrollRef.current : null,
+        root: scrollsInside ? scrollRef.current : null,
         rootMargin: "200px",
       },
     );
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [isLastPage, isMdUp, showMore]);
+  }, [isLastPage, scrollsInside, showMore]);
 
-  const scrollClassName = isMdUp
+  const scrollClassName = scrollsInside
     ? view === "table"
       ? "min-h-0 flex-1 overflow-auto"
       : "min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
@@ -195,43 +200,155 @@ export function InfiniteHits({
   );
 }
 
+const collectCourseFilters = (
+  refinementList: Record<string, string[]> | undefined,
+  toggle: Record<string, boolean> | undefined,
+): Record<string, string[]> => {
+  const filters: Record<string, string[]> = {};
+  for (const [key, values] of Object.entries(refinementList ?? {})) {
+    if (Array.isArray(values) && values.length > 0) {
+      filters[key] = [...values].sort((a, b) => a.localeCompare(b));
+    }
+  }
+  for (const [key, enabled] of Object.entries(toggle ?? {})) {
+    if (enabled) filters[`toggle_${key}`] = ["true"];
+  }
+  return filters;
+};
+
+const emitCourseFilterDiffs = (
+  previousFilters: Record<string, string[]>,
+  currentFilters: Record<string, string[]>,
+  activeFilterCount: number,
+  semester: string,
+) => {
+  const allKeys = new Set([
+    ...Object.keys(previousFilters),
+    ...Object.keys(currentFilters),
+  ]);
+  for (const key of allKeys) {
+    const prevList = previousFilters[key] ?? [];
+    const nextList = currentFilters[key] ?? [];
+    if (prevList.join("|") === nextList.join("|")) continue;
+    const added = nextList.filter((item) => !prevList.includes(item));
+    const removed = prevList.filter((item) => !nextList.includes(item));
+    if (added.length > 0) {
+      trackEvent("course_filter_change", {
+        filter_type: key,
+        filter_value: added.join(","),
+        action: "apply",
+        active_filter_count: activeFilterCount,
+        semester,
+        search_scope: "courses",
+      });
+    } else if (removed.length > 0) {
+      trackEvent("course_filter_change", {
+        filter_type: key,
+        filter_value: removed.join(","),
+        action: nextList.length === 0 ? "clear" : "remove",
+        active_filter_count: activeFilterCount,
+        semester,
+        search_scope: "courses",
+      });
+    }
+  }
+};
+
 const SearchContainer = memo(
   ({
     searchClient,
     sessionStorageCache,
+    contained = false,
   }: {
     searchClient: SearchClient;
     sessionStorageCache: InfiniteHitsCache;
+    contained?: boolean;
   }) => {
     const dict = useDictionary();
-    const defaultSemester = useDefaultSemesterId();
     const { nbHits, processingTimeMS } = useStats();
     const { status, indexUiState } = useInstantSearch();
     const hasFilters = hasCourseSearchRefinements(indexUiState);
     const { query } = useSearchBox();
-    const previousNbHitsRef = useRef<number>(0);
+    const lastTrackedSearchRef = useRef<string>("");
     const { view, setView } = useCourseSearchView();
 
-    const { items } = useCustomMenu({ attribute: "semester" });
-    const semester = useMemo(
-      () => items.find((item) => item.isRefined)?.value ?? defaultSemester,
-      [defaultSemester, items],
-    );
+    const semester = useSelectedSemester();
     const { getSemesterCourses } = useUserTimetable();
     const courses = getSemesterCourses(semester);
 
+    const activeFilterCount = useMemo(() => {
+      const refinementCount = Object.values(
+        indexUiState.refinementList ?? {},
+      ).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0);
+      const toggleCount = Object.values(indexUiState.toggle ?? {}).filter(
+        Boolean,
+      ).length;
+      return refinementCount + toggleCount;
+    }, [indexUiState.refinementList, indexUiState.toggle]);
+
+    const lastTrackedFiltersRef = useRef<Record<string, string[]>>({});
+
     useEffect(() => {
-      if (nbHits !== previousNbHitsRef.current && nbHits > 0) {
-        courseEvents.search(query || "all", nbHits);
-        previousNbHitsRef.current = nbHits;
-      }
-    }, [nbHits, query]);
+      const currentFilters = collectCourseFilters(
+        indexUiState.refinementList,
+        indexUiState.toggle,
+      );
+      emitCourseFilterDiffs(
+        lastTrackedFiltersRef.current,
+        currentFilters,
+        activeFilterCount,
+        semester,
+      );
+      lastTrackedFiltersRef.current = currentFilters;
+    }, [
+      activeFilterCount,
+      indexUiState.refinementList,
+      indexUiState.toggle,
+      semester,
+    ]);
+
+    useEffect(() => {
+      const trimmed = query.trim();
+      if (!trimmed || status !== "idle") return;
+      const signature = `${semester}|${trimmed}|${activeFilterCount}|${nbHits}`;
+      if (signature === lastTrackedSearchRef.current) return;
+      const timer = window.setTimeout(() => {
+        lastTrackedSearchRef.current = signature;
+        trackEvent("search", {
+          search_term: trimmed,
+          search_scope: "courses",
+          results_count: nbHits,
+          has_results: nbHits > 0,
+          semester,
+          active_filter_count: activeFilterCount,
+        });
+      }, 600);
+      return () => window.clearTimeout(timer);
+    }, [activeFilterCount, nbHits, query, semester, status]);
+
+    const handleViewChange = (nextView: typeof view) => {
+      setView(nextView);
+      trackEvent("course_view_mode_change", {
+        view_mode: nextView,
+        search_scope: "courses",
+      });
+    };
 
     return (
-      <div className="flex min-h-0 min-w-0 w-full md:h-full">
+      <div
+        className={cn(
+          "flex min-h-0 min-w-0 w-full md:h-full",
+          contained && "h-full",
+        )}
+      >
         <LocalSearchLifecycle searchClient={searchClient} semester={semester} />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-2 md:h-full">
+        <div
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-2 md:h-full",
+            contained && "h-full",
+          )}
+        >
           <div className="flex min-w-0 w-full flex-wrap items-center gap-1 sm:flex-nowrap">
             <div className="order-1 shrink-0">
               <SemesterSelector />
@@ -245,7 +362,10 @@ const SearchContainer = memo(
                   filled
                 />
               </div>
-              <CourseSearchViewSwitch view={view} onViewChange={setView} />
+              <CourseSearchViewSwitch
+                view={view}
+                onViewChange={handleViewChange}
+              />
             </div>
             <div className="order-2 shrink-0 sm:order-3 @[62rem]/courses:hidden">
               <Drawer>
@@ -302,6 +422,7 @@ const SearchContainer = memo(
             cache={sessionStorageCache}
             searchClient={searchClient}
             view={view}
+            contained={contained}
           />
         </div>
       </div>

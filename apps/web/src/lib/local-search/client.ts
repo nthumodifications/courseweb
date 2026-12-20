@@ -38,16 +38,25 @@ export type LocalSearchClient = {
   clear: (semester?: string) => Promise<void>;
 };
 
+/**
+ * The one semester a multi-query targets. InstantSearch's semester menu adds a
+ * query without the semester filter (to count the menu's values); it follows
+ * the semester the filtered queries ask for, and only falls back to the
+ * default semester when no query names one. Otherwise any semester other than
+ * the default never reached the local index.
+ */
 const uniqueSemester = (
   requests: readonly LocalSearchRequest[],
   defaultSemester?: string,
 ) => {
-  const semesters = requests.map((request) =>
-    semesterFromRequest(request, defaultSemester),
-  );
-  if (semesters.some((semester) => !semester)) return undefined;
-  const first = semesters[0];
-  return semesters.every((semester) => semester === first) ? first : undefined;
+  const explicit = new Set<string>();
+  for (const request of requests) {
+    const semester = semesterFromRequest(request);
+    if (semester === null) return undefined;
+    if (semester) explicit.add(semester);
+  }
+  if (explicit.size > 1) return undefined;
+  return explicit.size === 1 ? [...explicit][0] : defaultSemester;
 };
 
 /**

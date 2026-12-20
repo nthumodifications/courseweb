@@ -39,7 +39,9 @@ import authClient from "@/config/auth";
 import { RxCollection, WithDeleted } from "rxdb";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
+import { displayTaEvent } from "./taEvents";
 import { isCourseHidden } from "@/helpers/timetableVisibility";
+import { trackEvent } from "@/lib/analytics";
 
 export type CalendarReplicationStatus =
   | "idle"
@@ -100,6 +102,7 @@ export const calendarContext = createContext<
   ReturnType<typeof useCalendarProvider>
 >({
   events: [],
+  persistedEvents: [],
   addEvent: async () => {},
   removeEvents: async () => {},
   removeEvent: async () => {},
@@ -452,6 +455,12 @@ export const useCalendarProvider = () => {
       });
     }, [eventStore, preferences.hiddenCourses]) ?? [];
 
+  // Reconciliation compares stored titles, so keep personal labels display-only.
+  const displayEvents = useMemo(
+    () => events.flatMap((event) => displayTaEvent(event, preferences)),
+    [events, preferences],
+  );
+
   const displayContainer = useRef<HTMLDivElement>(null);
 
   const addEvent = async (event: CalendarEvent) => {
@@ -461,6 +470,12 @@ export const useCalendarProvider = () => {
       courseId: event.courseId ?? null,
       actualEnd: getActualEndDate(event),
     });
+    if (!event.courseId) {
+      trackEvent("calendar_action", {
+        action: "event_create",
+        detail: event.repeat ? "recurring" : "single",
+      });
+    }
   };
 
   /**
@@ -482,6 +497,10 @@ export const useCalendarProvider = () => {
     event: DisplayCalendarEvent,
     type?: UpdateType,
   ) => {
+    trackEvent("calendar_action", {
+      action: "event_delete",
+      detail: type ?? "single",
+    });
     if (!event.repeat) {
       await eventsCol!.findOne(event.id).remove();
       return;
@@ -537,6 +556,10 @@ export const useCalendarProvider = () => {
   ) => {
     const oldEvent = events.find((e) => e.id === newEvent.id);
     if (!oldEvent) return;
+    trackEvent("calendar_action", {
+      action: "event_update",
+      detail: type ?? "single",
+    });
     if (!oldEvent.repeat && !newEvent.repeat) {
       await eventsCol!.findOne(newEvent.id).update({
         $set: {
@@ -659,7 +682,8 @@ export const useCalendarProvider = () => {
   };
 
   return {
-    events,
+    events: displayEvents,
+    persistedEvents: events,
     addEvent,
     eventSyncReady,
     removeEvents,

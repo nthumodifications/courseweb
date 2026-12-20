@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  estimateOverride,
+  getCapacityHistory,
   getCommonTimes,
   getDemandSeries,
   getInstructorInsights,
@@ -133,5 +135,71 @@ describe("module insights", () => {
       { type: "percent", count: 1, average: 69.35 },
     ]);
     expect(insights[0].scores).toEqual([]);
+  });
+});
+
+describe("estimateOverride", () => {
+  const row = (semester: string, capacity: number, enrolled: number) => ({
+    semester,
+    capacity,
+    enrolled,
+  });
+  const over = (...semesters: string[]) =>
+    semesters.map((semester) => row(semester, 50, 60));
+
+  test("shrinks small samples toward the base rate", () => {
+    const chance = (rows: ReturnType<typeof row>[]) =>
+      estimateOverride(rows, "11510")?.probability;
+    expect(chance(over("11410"))).toBeCloseTo(0.625);
+    expect(chance([row("11410", 50, 50)])).toBeCloseTo(0.125);
+    expect(chance(over("11310", "11320", "11410", "11420"))).toBeCloseTo(0.85);
+  });
+
+  test("a semester is over when any section is", () => {
+    expect(
+      estimateOverride(
+        [row("11310", 50, 60), row("11310", 50, 20), row("11410", 50, 40)],
+        "11510",
+      ),
+    ).toMatchObject({ semesters: 2, overSemesters: 1 });
+  });
+
+  test("ignores current and later semesters and unrecorded numbers", () => {
+    expect(
+      estimateOverride(
+        [...over("11510", "11520"), row("11410", 50, 0), row("11310", 0, 10)],
+        "11510",
+      ),
+    ).toBeNull();
+  });
+
+  test("a no-override note leaves no probability", () => {
+    expect(estimateOverride([], "11510", true)?.probability).toBeNull();
+    expect(
+      estimateOverride(over("11410"), "11510", true)?.probability,
+    ).toBeNull();
+  });
+});
+
+describe("getCapacityHistory", () => {
+  const seats = (semester: string, capacity: number | null) => ({
+    semester,
+    capacity,
+    enrolled: null,
+  });
+
+  test("sums sections, skips partly unknown semesters, keeps the latest", () => {
+    const rows = [
+      seats("11310", 10),
+      seats("11320", 20),
+      seats("11410", 30),
+      seats("11410", null),
+      seats("11420", 40),
+      seats("11420", 5),
+    ];
+    expect(getCapacityHistory(rows, 2)).toEqual([
+      { semester: "11320", capacity: 20, sections: 1 },
+      { semester: "11420", capacity: 45, sections: 2 },
+    ]);
   });
 });

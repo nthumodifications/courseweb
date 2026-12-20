@@ -221,3 +221,91 @@ export const getInstructorInsights = (
         left.key.localeCompare(right.key),
     );
 };
+
+export interface OverrideOffering {
+  semester: string;
+  capacity: number | null;
+  enrolled: number | null;
+}
+
+export interface OverrideEstimate {
+  /** Past semesters with usable numbers. */
+  semesters: number;
+  /** Of those, how many ended over capacity. */
+  overSemesters: number;
+  /**
+   * Chance in 0..1 that this semester ends over capacity: the past share,
+   * pulled toward the base rate so one semester never reads as certainty.
+   * Null when the course notes rule overrides out.
+   */
+  probability: number | null;
+}
+
+const OVERRIDE_BASE_RATE = 0.25;
+
+/**
+ * Whether a 加簽 request has a realistic chance, inferred from how past
+ * semesters of the same course ended. Enrolled above capacity is the signal:
+ * it is a proxy, since individual approvals are not published. Returns null when
+ * there is no past data to infer from.
+ */
+export const estimateOverride = (
+  offerings: readonly OverrideOffering[],
+  currentSemester: string,
+  noExtraSelection = false,
+): OverrideEstimate | null => {
+  const overBySemester = new Map<string, boolean>();
+  for (const { semester, capacity, enrolled } of offerings) {
+    if (semester >= currentSemester) continue;
+    // Same rule as the demand chart: 0 enrolled means "never recorded".
+    if (!capacity || !enrolled) continue;
+    overBySemester.set(
+      semester,
+      (overBySemester.get(semester) ?? false) || enrolled > capacity,
+    );
+  }
+  const semesters = overBySemester.size;
+  const overSemesters = [...overBySemester.values()].filter(Boolean).length;
+
+  if (noExtraSelection) return { semesters, overSemesters, probability: null };
+  if (semesters === 0) return null;
+  const probability = (overSemesters + OVERRIDE_BASE_RATE) / (semesters + 1);
+  return { semesters, overSemesters, probability };
+};
+
+export interface CapacityPoint {
+  semester: string;
+  capacity: number;
+  sections: number;
+}
+
+/**
+ * Total seats per semester, most recent `limit`.
+ * A semester with any section of unknown capacity is left out, because its
+ * total would look like a cut.
+ */
+export const getCapacityHistory = (
+  offerings: readonly OverrideOffering[],
+  limit = 8,
+): CapacityPoint[] => {
+  const bySemester = new Map<string, CapacityPoint>();
+  const incomplete = new Set<string>();
+  for (const { semester, capacity } of offerings) {
+    if (!capacity) {
+      incomplete.add(semester);
+      continue;
+    }
+    const point = bySemester.get(semester) ?? {
+      semester,
+      capacity: 0,
+      sections: 0,
+    };
+    point.capacity += capacity;
+    point.sections += 1;
+    bySemester.set(semester, point);
+  }
+  return [...bySemester.values()]
+    .filter((point) => !incomplete.has(point.semester))
+    .sort((left, right) => left.semester.localeCompare(right.semester))
+    .slice(-limit);
+};

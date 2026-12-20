@@ -22,7 +22,6 @@ process.env.VITE_NTHUMODS_AUTH_URL ??= "https://auth.example.test";
 const actualOidcContext = await import("react-oidc-context");
 const actualApi = await import("@/config/api");
 const actualAuth = await import("@/config/auth");
-const actualGtag = await import("@/lib/gtag");
 const actualSettings = await import("@/hooks/contexts/settings");
 const actualDictionary = await import("@/dictionaries/useDictionary");
 const actualRouter = await import("react-router-dom");
@@ -51,7 +50,6 @@ mock.module("@/config/api", () => ({
   },
 }));
 mock.module("@/config/auth", () => ({ default: {} }));
-mock.module("@/lib/gtag", () => ({ event: () => {} }));
 mock.module("@/hooks/contexts/settings", () => ({
   useSettings: () => ({ language: "en" }),
 }));
@@ -85,7 +83,12 @@ mock.module("@/dictionaries/useDictionary", () => ({
     timetable: {
       all_courses: "All courses",
       conflict: "Conflict",
+      conflict_with: "Clashes with {courses}",
       course: "course",
+      course_count: "{count} courses",
+      courses_heading: "Courses",
+      credit_count: "{count} credits",
+      drag_to_reorder: "Drag to reorder",
       course_actions: {
         hide_course: "Hide course",
         show_course: "Show course",
@@ -175,7 +178,6 @@ afterAll(() => {
   mock.module("react-oidc-context", () => actualOidcContext);
   mock.module("@/config/api", () => actualApi);
   mock.module("@/config/auth", () => actualAuth);
-  mock.module("@/lib/gtag", () => actualGtag);
   mock.module("@/hooks/contexts/settings", () => actualSettings);
   mock.module("@/dictionaries/useDictionary", () => actualDictionary);
   mock.module("usehooks-ts", () => actualUsehooksTs);
@@ -470,7 +472,8 @@ describe("timetable provider render stability", () => {
     expect(text).toContain("Discrete Mathematics - Alice Chen");
     expect(text).toContain("DELTA台達217 M9MaMb / M1M2");
     expect(text).toContain("2 credits");
-    expect(text).toContain("Chinese");
+    // Compact rows only tag English-taught courses.
+    expect(text).not.toContain("Chinese");
     expect(text).not.toContain("30 people");
     expect(text).not.toContain("20 enrolled");
     expect(text).not.toContain("Note that should be hidden");
@@ -514,7 +517,9 @@ describe("timetable provider render stability", () => {
         fixture.container.textContent?.includes(secondCourse.name_zh) ?? false,
     );
 
-    const rows = [...fixture.container.querySelectorAll("div.max-w-3xl")];
+    const rows = [
+      ...fixture.container.querySelectorAll('[class*="group/row"]'),
+    ];
     expect(rows).toHaveLength(2);
 
     const listContainer = rows[0]?.parentElement;
@@ -579,7 +584,10 @@ describe("timetable provider render stability", () => {
       () => fixture.container.textContent?.includes(course.name_zh) ?? false,
     );
 
-    const text = fixture.container.textContent ?? "";
+    // The list header shows the semester total; check only the course row.
+    const row = fixture.container.querySelector('[class*="group/row"]');
+    expect(row).not.toBeNull();
+    const text = row?.textContent ?? "";
     expect(text).not.toContain("DELTA台達217 M9MaMb");
     expect(text).not.toContain("2 credits");
     await fixture.cleanup();
@@ -615,15 +623,27 @@ describe("timetable provider render stability", () => {
     await fixture.cleanup();
   });
 
-  test("does not prune hidden courses on load, but removes deleted ones", async () => {
+  test("preserves flags on load and prunes both flags when a course is deleted", async () => {
     const fixture = await renderTimetable(<TimetableStateProbe />, {
       [COURSES_KEY]: { "11410": ["11410-A", "11410-B"] },
-      [PREFERENCES_KEY]: { hiddenCourses: { "11410-A": true } },
+      [PREFERENCES_KEY]: {
+        hiddenCourses: { "11410-A": true },
+        taCourses: { "11410-A": true, "11410-B": true, invalid: "yes" },
+        taSlots: { "11410-A": ["M1"], "11410-B": ["M2"], invalid: ["M2"] },
+      },
     });
     await fixture.waitFor(
       () => fixture.readState().hiddenCourses?.["11410-A"] === true,
     );
 
+    expect(fixture.readState().taCourses).toEqual({
+      "11410-A": true,
+      "11410-B": true,
+    });
+    expect(fixture.readState().taSlots).toEqual({
+      "11410-A": ["M1"],
+      "11410-B": ["M2"],
+    });
     expect(fixture.readState().hiddenCourses).toEqual({ "11410-A": true });
     expect(
       JSON.parse(window.localStorage.getItem(PREFERENCES_KEY)!).value
@@ -638,6 +658,8 @@ describe("timetable provider render stability", () => {
     await fixture.waitFor(
       () => Object.keys(fixture.readState().hiddenCourses ?? {}).length === 0,
     );
+    expect(fixture.readState().taCourses).toEqual({ "11410-B": true });
+    expect(fixture.readState().taSlots).toEqual({ "11410-B": ["M2"] });
     expect(fixture.readState().hiddenCourses).toEqual({});
     expect(
       JSON.parse(window.localStorage.getItem(PREFERENCES_KEY)!).value
@@ -704,6 +726,8 @@ const TimetableStateProbe = () => {
         {JSON.stringify({
           courses,
           hiddenCourses: preferences.hiddenCourses,
+          taCourses: preferences.taCourses,
+          taSlots: preferences.taSlots,
           timetableTheme,
         })}
       </output>

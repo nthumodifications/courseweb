@@ -6,7 +6,7 @@ import { contentLanguage } from "@/helpers/contentLanguage";
 import { useTheme } from "@/hooks/contexts/theme";
 import { THEME_PRESETS } from "@/config/themePresets";
 import { apps } from "@/const/apps";
-import { event } from "@/lib/gtag";
+import { trackEvent } from "@/lib/analytics";
 import {
   LayoutList,
   Calendar,
@@ -37,7 +37,12 @@ const CommandPalette = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
-        setOpen((prev) => !prev);
+        setOpen((prev) => {
+          trackEvent("command_palette_action", {
+            action: prev ? "close" : "open",
+          });
+          return !prev;
+        });
       }
       if (e.key === "Escape") {
         setOpen(false);
@@ -58,12 +63,17 @@ const CommandPalette = () => {
   }, []);
 
   const launchApp = (app: (typeof apps)[number]) => {
-    event({
-      action: "open_app" + app.id,
-      category: "app",
-      label: "open_app_" + app.id,
+    const isExternal = app.href.startsWith("http");
+    trackEvent("command_palette_action", {
+      action: "app_launch",
+      target: app.id,
     });
-    if (app.href.startsWith("http")) {
+    trackEvent("app_launch", {
+      app_id: app.id,
+      launch_source: "command_palette",
+      is_external: isExternal,
+    });
+    if (isExternal) {
       window.open(app.href, "_blank");
     } else {
       navigate(`/${language}${app.href}`);
@@ -156,7 +166,19 @@ const CommandPalette = () => {
                 <Command.Item
                   key={link.href}
                   value={`navigate ${link.label}`}
-                  onSelect={() => runCommand(() => navigate(link.href))}
+                  onSelect={() =>
+                    runCommand(() => {
+                      trackEvent("command_palette_action", {
+                        action: "navigate",
+                        target: link.href,
+                      });
+                      trackEvent("navigation_select", {
+                        nav_surface: "command_palette",
+                        destination: link.href,
+                      });
+                      navigate(link.href);
+                    })
+                  }
                   className={cn(
                     "flex items-center gap-2 rounded-lg px-2 py-2 cursor-pointer text-sm",
                     "hover:bg-accent hover:text-accent-foreground transition-colors",
@@ -210,7 +232,15 @@ const CommandPalette = () => {
             >
               <Command.Item
                 value={darkMode ? labels.light_mode : labels.dark_mode}
-                onSelect={() => runCommand(() => setDarkMode(!darkMode))}
+                onSelect={() =>
+                  runCommand(() => {
+                    trackEvent("command_palette_action", {
+                      action: "dark_mode_toggle",
+                      target: darkMode ? "light" : "dark",
+                    });
+                    setDarkMode(!darkMode);
+                  })
+                }
                 className={cn(
                   "flex items-center gap-2 rounded-lg px-2 py-2 cursor-pointer text-sm",
                   "hover:bg-accent hover:text-accent-foreground transition-colors",
@@ -226,7 +256,15 @@ const CommandPalette = () => {
               </Command.Item>
               <Command.Item
                 value={`${labels.enter_zen} ${labels.exit_zen}`}
-                onSelect={() => runCommand(toggleZenMode)}
+                onSelect={() =>
+                  runCommand(() => {
+                    trackEvent("command_palette_action", {
+                      action: "zen_mode_toggle",
+                      target: zenMode ? "off" : "on",
+                    });
+                    toggleZenMode();
+                  })
+                }
                 className={cn(
                   "flex items-center gap-2 rounded-lg px-2 py-2 cursor-pointer text-sm",
                   "hover:bg-accent hover:text-accent-foreground transition-colors",
@@ -250,7 +288,15 @@ const CommandPalette = () => {
                 <Command.Item
                   key={preset.id}
                   value={`theme ${preset.label} ${preset.labelZh}`}
-                  onSelect={() => runCommand(() => setPreset(preset.id))}
+                  onSelect={() =>
+                    runCommand(() => {
+                      trackEvent("command_palette_action", {
+                        action: "theme_change",
+                        target: preset.id,
+                      });
+                      setPreset(preset.id);
+                    })
+                  }
                   className={cn(
                     "flex items-center gap-2 rounded-lg px-2 py-2 cursor-pointer text-sm",
                     "hover:bg-accent hover:text-accent-foreground transition-colors",

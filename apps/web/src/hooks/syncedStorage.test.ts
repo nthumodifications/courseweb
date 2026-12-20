@@ -4,6 +4,9 @@ import {
   getSyncedStorageKey,
   getSyncedStorageNamespace,
   mergeCourseStorage,
+  deriveCourseItemOperations,
+  applyCourseItemChanges,
+  applyCourseItemOperations,
   mergeStringArray,
   migrateLegacySyncedData,
   normalizeCustomTimetableStorage,
@@ -113,6 +116,59 @@ const expectMergedClear = (
   expect(reconciliation.persistLocal).toBe(persistLocal);
   expect(reconciliation.upload).toEqual({ merge: false });
 };
+
+describe("courses per-item sync operations", () => {
+  test("derives add, delete, and reorder operations from a local edit", () => {
+    expect(
+      deriveCourseItemOperations(
+        { "11410": ["A", "B"], "11310": ["C"] },
+        { "11410": ["B", "D"], "11310": ["C"] },
+      ),
+    ).toEqual([
+      { type: "delete", semester: "11410", courseId: "A" },
+      { type: "put", semester: "11410", courseId: "B", position: 0 },
+      { type: "put", semester: "11410", courseId: "D", position: 1 },
+    ]);
+  });
+
+  test("applies server adds and tombstones to the last stored base value", () => {
+    expect(
+      applyCourseItemChanges({ "11410": ["A", "B"] }, [
+        {
+          semester: "11410",
+          courseId: "C",
+          position: 1,
+          rev: 4,
+          deletedAt: null,
+        },
+        {
+          semester: "11410",
+          courseId: "A",
+          position: 0,
+          rev: 5,
+          deletedAt: 500,
+        },
+      ]),
+    ).toEqual({ "11410": ["B", "C"] });
+  });
+
+  test("keeps a remote change while applying a later local item edit", () => {
+    const remote = applyCourseItemChanges({ "11410": ["A"] }, [
+      {
+        semester: "11410",
+        courseId: "remote-add",
+        position: 1,
+        rev: 2,
+        deletedAt: null,
+      },
+    ]);
+    expect(
+      applyCourseItemOperations(remote, [
+        { type: "put", semester: "11410", courseId: "local-add", position: 1 },
+      ]),
+    ).toEqual({ "11410": ["A", "remote-add", "local-add"] });
+  });
+});
 
 describe("synced storage value equality", () => {
   test("ignores object key order at every nesting level", () => {

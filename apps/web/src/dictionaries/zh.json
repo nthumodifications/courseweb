@@ -72,7 +72,7 @@
       "title": "學期倒數",
       "until_next_semester": "距離下學期還有 {days} 天",
       "semester_ended": "學期已結束",
-      "days_left": "距離學期結束還有",
+      "days_left": "距離學期結束還有 {days} 天",
       "no_data": "無法取得學期資訊"
     },
     "current_semester": {
@@ -104,13 +104,43 @@
       "sync_ccxp": "同步校務系統",
       "group_dept": "依系所分顏色",
       "group_dept_short": "系所配色",
-      "sort_by_credits": "依學分排序"
+      "sort_by_credits": "依學分排序",
+      "customize_appearance": "自訂課表外觀"
     },
     "course_actions": {
       "course_location": "開課地點",
       "location_unavailable": "這門課沒有可定位的開課地點",
+      "ta_short": "助教",
+      "ta_label": "我是這門課的助教 (TA)",
+      "ta_hint": "不計入學分，也不會出現在評價與畢業規劃匯入",
+      "ta_times": "助教時段",
+      "ta_times_hint": "只有選取的時段會標示為助教",
+      "ta_period": "{day}第{period}節",
+      "ta_excluded": "不含 {count} 門助教課程",
       "hide_course": "從課表隱藏課程",
       "show_course": "顯示課程"
+    },
+    "item_dialog": {
+      "metadata_separator": "・",
+      "meeting_separator": "・",
+      "custom_color": "自訂顏色",
+      "color_option": "選擇顏色 {color}",
+      "next_class": "下次上課",
+      "today": "今天",
+      "tomorrow": "明天",
+      "days_later": "{count} 天後",
+      "important_dates": "重要日期",
+      "no_dates": "還沒有人新增",
+      "add_date": "+ 新增",
+      "my_review": "我的評價",
+      "not_reviewed": "你還沒評價這門課",
+      "coolness": "涼度",
+      "sweetness": "甜度",
+      "learning": "收穫",
+      "edit_review": "編輯",
+      "write_review": "寫評價",
+      "details": "詳細資訊",
+      "location": "地點"
     },
     "credits": "總學分",
     "course": "課",
@@ -208,7 +238,12 @@
         "S": "週六",
         "U": "週日"
       }
-    }
+    },
+    "conflict_with": "與「{courses}」衝堂",
+    "courses_heading": "課程",
+    "course_count": "{count} 課",
+    "credit_count": "{count} 學分",
+    "drag_to_reorder": "拖曳排序"
   },
   "course": {
     "credits": "學分",
@@ -392,6 +427,12 @@
       "venue_time": "時間地點",
       "class": "系班",
       "brief": "簡介",
+      "enrollment_history": "選課人數變化",
+      "override": {
+        "title": "加簽機率",
+        "closed_value": "不接受",
+        "basis": "過去 {total} 個學期中，{over} 個學期超過名額"
+      },
       "remarks": "備註",
       "description": "課程大綱",
       "restrictions": "課程限制",
@@ -424,6 +465,34 @@
       "prerequisite_based_on_offering": "依 {semester} 開課資料",
       "timetable": "時間表",
       "course_list": "課程清單",
+      "before_enrol": "選課須知",
+      "restriction_label": "限制",
+      "priority": "優先",
+      "counts_toward": "適用對象",
+      "syllabus_title": "課程大綱",
+      "syllabus_content": "內容",
+      "keywords": "關鍵字",
+      "expand_syllabus": "展開全部",
+      "collapse_syllabus": "收合",
+      "grades_title": "成績",
+      "this_class_scores": "本班成績",
+      "stale_data": "資料 {days} 天前更新",
+      "timetable_fit": "放得進你的課表，沒有衝堂",
+      "timetable_clash": "與「{name}」衝堂",
+      "timetable_added": "已在你的課表中",
+      "show_timetable": "看課表",
+      "time_venue": "時間 / 地點",
+      "no_time": "未排時間",
+      "seats": "人數",
+      "seats_remaining": "剩 {count}",
+      "seats_full": "已滿",
+      "seats_enrolled": "選上 {count}",
+      "teaching_language": "授課語言",
+      "general_education": "通識",
+      "tags_label": "標籤",
+      "no_extra_selection": "不可加簽",
+      "percent_score": "百分制",
+      "no_venue": "未提供地點",
       "no_venues": "無上課地點",
       "not_found": "找不到課程",
       "view_more": "檢視更多",
@@ -689,6 +758,7 @@
     "module": {
       "title": "課程模組",
       "history": "開課紀錄",
+      "seat_history": "歷年名額",
       "offering_history": "歷年開課",
       "offering_details": "各學期開課",
       "variant_count_prefix": "這個課號有",
@@ -1142,6 +1212,7 @@
     "campus_transfer_no_bus": "校區轉乘：{from} → {to} — 這段轉乘已沒有可用的校園公車班次。",
     "next_class": "下堂課：{name}",
     "next_class_venue": "上課地點：{venue}",
+    "no_next_class_suggestion": "接下來沒有需要搭乘校園公車的課程。",
     "service_over": "末班車已過",
     "red_line": "紅線",
     "green_line": "綠線",
@@ -1248,8 +1319,37 @@
       "no_results": "找不到符合「{query}」的設定"
     },
     "move_item": "移動項目",
+    "back_to_settings": "設定",
+    "auto_saved_hint": "變更會即時自動儲存",
+    "general": {
+      "title": "一般",
+      "home_campus_description": "調整校車與出發提醒的預設方向",
+      "navigation": {
+        "title": "導覽列",
+        "description": "調整順序或隱藏不常用的分頁",
+        "count": "{count} 個項目"
+      }
+    },
+    "account_data_title": "帳號與資料",
+    "status": {
+      "on": "已開啟",
+      "off": "已關閉",
+      "configured": "已設定",
+      "not_configured": "未設定",
+      "clear": "清除",
+      "dark": "深色",
+      "light": "淺色"
+    },
     "appearance": {
       "title": "外觀",
+      "studio": {
+        "title": "主題與字型",
+        "description": "主題色票、中英文字型、圓角、密度與背景樣式"
+      },
+      "timetable": {
+        "title": "課表外觀",
+        "description": "課表色票、字體大小與顯示欄位順序"
+      },
       "preset": {
         "title": "主題預設",
         "themes": {
@@ -1522,13 +1622,8 @@
       "academic_calendar": {
         "title": "清大校曆"
       },
-      "experimental_calendar": {
-        "title": "行事曆",
-        "badge": "實驗"
-      },
       "widget_dashboard": {
         "title": "小工具儀表板",
-        "description": "用可自訂的小工具格取代今日頁面",
         "columns": "欄數",
         "widgets": "小工具",
         "manage_widgets": "管理小工具",
@@ -1548,6 +1643,12 @@
         "widget_options": {
           "schedule": {
             "title": "課程表"
+          },
+          "week-agenda": {
+            "title": "五日課程行程"
+          },
+          "next-class-bus": {
+            "title": "下一堂課的校車"
           },
           "weather": {
             "title": "天氣"
@@ -2032,51 +2133,57 @@
   },
   "help": {
     "button": "說明",
+    "prev": "上一步",
+    "next": "下一步",
+    "skip": "跳過",
+    "jump": "開始使用",
+    "login": "登入",
     "intro": {
-      "title": "歡迎來到 NTHUMods",
-      "description": "這是一份 NTHUMods 功能簡介。"
+      "title": "歡迎使用 NTHUMods",
+      "description": "從選課到趕校車，這裡都能幫上忙。先逛逛功能清單，或跟著導覽試排第一張課表。",
+      "action": "瀏覽功能清單"
     },
     "courses": {
-      "title": "課程探索",
-      "description": "搜尋課程並加入你的課表。"
+      "title": "找出適合你的課",
+      "description": "輸入課名或課號就能快速搜尋。用系所、上課時間縮小範圍，點選標籤移除條件，也能切換清單、表格或格狀檢視。",
+      "action": "搜尋課程"
+    },
+    "timetable": {
+      "title": "排出一週課表",
+      "description": "把課程加入課表，檢查有沒有衝堂，再加上社團活動等自訂行程。排好後可以分享連結、匯出行事曆檔案或訂閱課表。",
+      "action": "開啟課表"
+    },
+    "details": {
+      "title": "選課前，先看課綱",
+      "description": "點開課程，先讀課綱，再看選課人數變化。有歷年資料時，還能參考加簽機率估算和成績分布。",
+      "action": "查看範例課程"
     },
     "dashboard": {
-      "title": "個人化儀表板",
-      "description": "查看你的課程、作業與考試。"
-    },
-    "demo": {
-      "date_today": "5 月 7 日 星期三",
-      "date_tomorrow": "5 月 8 日",
-      "course_programming": "程式設計",
-      "course_linear_algebra": "線性代數",
-      "course_data_structures": "資料結構",
-      "course_computer_networks": "電腦網路"
+      "title": "把常用資訊放在「今日」",
+      "description": "下一堂課在哪裡？校車幾點發車？在「今日」新增或排列課表、天氣和校車小工具，把最常看的資訊放在前面。",
+      "action": "前往今日"
     },
     "bus": {
-      "title": "校車路線",
-      "description": "查看校車路線、班次與站點。"
+      "title": "找路、搭車或借單車",
+      "description": "查校車時刻和市區公車到站時間，或看看附近的 YouBike 站還有幾輛車。第一次去上課？打開校園地圖找教室所在的大樓。",
+      "action": "查看公車"
     },
-    "tools": {
-      "title": "其他工具",
-      "description": "連結清大帳戶以使用需要登入的功能。",
-      "connect": "現在連線",
-      "image_alt": "工具箱",
-      "calendar": "行事曆",
-      "bus_schedule": "校車時刻表",
-      "courses": "課程",
-      "settings": "設定"
+    "sync": {
+      "title": "換裝置，課表也跟著你",
+      "description": "在電腦上排好課，手機上也能看。用同一個帳號登入就能同步課表，也可以先從這台裝置開始使用。"
     },
-    "dev": {
-      "title": "提供回饋",
-      "description": "如果你發現問題或有功能建議，請告訴我們。",
-      "feedback": "回報問題"
-    },
-    "prev": "上一頁",
-    "next": "下一頁",
-    "skip": "跳過",
-    "jump": "開始",
-    "continue": "繼續",
-    "login": "登入"
+    "demo": {
+      "search": "課程搜尋",
+      "schedule": "課表",
+      "bus": "公車",
+      "weather": "天氣",
+      "enrollment": "選課人數",
+      "syllabus": "課綱",
+      "days": ["一", "二", "三"],
+      "club": "社團",
+      "course": "程式設計",
+      "math": "線性代數"
+    }
   },
   "ccxp": {
     "connected": "已連線",
@@ -2387,38 +2494,16 @@
     }
   },
   "contribute": {
-    "title": "貢獻者與貢獻",
-    "subtitle": "幫助我們為清華大學社群建立更好的學術工具。每一個貢獻都很重要。",
-    "sponsors": {
-      "title": "我們的贊助商",
-      "description": "我們感謝這些贊助者的支援，讓 NTHUMods 得以運作。",
-      "algolia": "搜尋引擎",
-      "algolia_name": "Algolia",
-      "cerana": "基礎設施贊助商",
-      "cerana_name": "東蜂科技"
-    },
-    "stats": {
-      "active_users": "活躍使用者",
-      "active_users_value": "19k+",
-      "open_source": "開放原始碼",
-      "open_source_value": "100%",
-      "years_running": "運作年數",
-      "years_running_value": "2+",
-      "community": "社群",
-      "community_value": "24/7"
-    },
-    "how_to_contribute": {
-      "title": "如何貢獻",
-      "description": "NTHUMods 是一個 100% 由學生主導的開放原始碼專案。我們依靠貢獻者和清華大學社群的支援，讓這個平台持續發展。每一個貢獻，無論多小，都能為數以千計的學生生活帶來真正的改變！"
-    },
+    "title": "一起改善 NTHUMods",
+    "subtitle": "清華同學可以分享課程統計，也能一起改進網站。",
     "course_statistics": {
-      "title": "分享課程統計",
-      "description": "分享學校的課程平均值與標準差表。內容不包含任何你的資料。",
+      "title": "分享課程成績統計",
+      "description": "分享班上的平均成績和標準差，讓同學選課時有個參考。統計資料不含你的個人成績。",
       "school_url": "https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/",
       "school_name": "NTHU CCXP",
       "copied": "已複製",
       "detected": "已偵測到 ACIXSTORE 值：{value}",
-      "open_guide": "瞭解如何分享課程統計",
+      "open_guide": "查看分享步驟",
       "open_school": "開啟校務系統",
       "step_indicator": "導覽步驟",
       "step_label": "前往第 {step} 步",
@@ -2470,43 +2555,31 @@
         "unknown": "課程統計無法分享，請稍後再試。"
       }
     },
-    "financial_support": {
-      "title": "財務支援",
-      "description": "協助我們支付開發成本和其他費用。每一分錢都有助於維護平台。",
-      "opencollective": "在 OpenCollective 上支援"
+    "feedback": {
+      "title": "回報問題或提建議",
+      "description": "哪裡用起來不順手？告訴我們你想做什麼、在哪一步卡住了。",
+      "form": "填寫回饋表單",
+      "bug": "在 GitHub 回報錯誤",
+      "feature": "在 GitHub 提議新功能"
     },
-    "for_everyone": {
-      "title": "給所有人",
-      "feedback": {
-        "title": "分享你的回饋",
-        "description": "歡迎提供建議、想法或回饋，請使用以下連結告訴我們。",
-        "form": "表單",
-        "email": "電子郵件",
-        "instagram": "Instagram"
-      }
+    "development": {
+      "title": "參與開發、設計與翻譯",
+      "description": "你可以修正程式、調整介面或改善翻譯。第一次參與，可以從適合新手的任務開始。",
+      "repository": "查看 GitHub 專案",
+      "first_issues": "瀏覽新手任務"
     },
-    "for_developers": {
-      "title": "給開發者",
-      "bug_reports": {
-        "title": "提交錯誤報告和功能請求",
-        "description": "發現錯誤或想提出新功能，請在 GitHub 儲存庫提交問題。",
-        "bug": "錯誤",
-        "bug_description": "在 Github 上報告錯誤",
-        "feature": "功能",
-        "feature_description": "提交功能想法"
-      },
-      "code_design": {
-        "title": "貢獻程式碼和設計",
-        "description": "歡迎各種技能程度的貢獻者，檢視適合新手的問題並加入社群討論。",
-        "github_repo": "GitHub 儲存庫",
-        "good_first_issues": "新手入門問題"
-      }
+    "support": {
+      "title": "支持學生團隊",
+      "description": "透過 Open Collective 贊助網站維運，也歡迎寫信或私訊我們。",
+      "donate": "贊助 NTHUMods",
+      "email": "寫信給我們",
+      "instagram": "Instagram"
     },
-    "call_to_action": {
-      "title": "一起改善校園工具",
-      "description": "加入學生與開發者社群，一起為清華大學建立學術工具。",
-      "start_contributing": "開始貢獻",
-      "support_us": "支援我們"
+    "sponsors": {
+      "title": "贊助商",
+      "description": "感謝贊助商支持 NTHUMods 的運作。",
+      "cerana_name": "東蜂科技",
+      "cerana": "基礎設施贊助商"
     }
   },
   "chat": {
@@ -2631,6 +2704,190 @@
     "not_loaded": "群組尚未載入。"
   },
   "planner": {
+    "remake": {
+      "viewChecklist": "類別",
+      "viewBoard": "學期",
+      "viewMatrix": "矩陣",
+      "titleFallback": "畢業規劃",
+      "subtitle": "{department} • {enrollmentYear} 入學 • 預計 {graduationYear} 畢業",
+      "subtitleEnrollment": "{enrollmentYear} 入學",
+      "subtitleGraduation": "預計 {graduationYear} 畢業",
+      "subtitleSeparator": "•",
+      "addCourse": "加入課程",
+      "addCourseCompact": "加入",
+      "settingsMenu": "規劃設定與管理",
+      "manageCategories": "類別管理",
+      "manageSemesters": "學期管理",
+      "plannerSettings": "規劃設定",
+      "requiredProgress": "{done} / {required} 學分已修",
+      "doneLegend": "已修 {count}",
+      "inProgressLegend": "修習中 {count}",
+      "plannedLegend": "規劃 {count}",
+      "remainingPlan": "還差 {count} 學分還沒排進計畫",
+      "remainingShort": "還差 {count}",
+      "satisfied": "已修畢",
+      "unsetRequirementProgress": "{done} 學分",
+      "unsetCredits": "未設定學分",
+      "plannedCoverage": "已排滿",
+      "requirement": "{covered} / {range} {unit}",
+      "missingCount": "還差 {count}",
+      "addCategoryCourses": "加入{category}課程",
+      "noCourses": "這個類別還沒有課程",
+      "noCategories": "尚未建立類別",
+      "pendingNotice": "{count} 門課待處理",
+      "pendingDescription": "{unscheduled} 門還沒排學期 • {unsorted} 門還沒分類",
+      "pendingUnscheduled": "{count} 門還沒排學期",
+      "pendingUnsorted": "{count} 門還沒分類",
+      "clearPendingFilter": "顯示所有課程",
+      "courseCode": "課號",
+      "credits": "{count} 學分",
+      "statusCompleted": "已修",
+      "statusInProgress": "修習中",
+      "statusPlanned": "規劃中",
+      "statusFailed": "未通過",
+      "unscheduled": "還沒排學期",
+      "unsorted": "還沒分類",
+      "dragHint": "拖曳課程",
+      "yearLabels": ["大一", "大二", "大三", "大四", "延畢"],
+      "yearSummary": "已修 {credits} 學分 • {courses} 門",
+      "failedCount": "{count} 門未通過",
+      "currentTerm": "現在",
+      "pastTerm": "已修",
+      "addToTerm": "加入到這個學期",
+      "termCourses": "{term} 課程",
+      "emptyTitle": "開始規劃畢業課程",
+      "emptyDescription": "建立類別、匯入範本，或加入課程以開始規劃。",
+      "importTemplate": "匯入範本",
+      "searchCourses": "搜尋課程",
+      "createCourse": "自行建立一門課",
+      "viewDetails": "詳細資料",
+      "editCourse": "編輯",
+      "moveCategory": "移到類別",
+      "changeTerm": "改學期",
+      "markFailed": "標記未通過",
+      "clearFailed": "取消未通過",
+      "deleteCourse": "刪除",
+      "deleteConfirmTitle": "刪除這門課程？",
+      "deleteConfirmDescription": "此操作無法復原。",
+      "noneCategory": "未分類",
+      "noneTerm": "未排",
+      "searchTitle": "加入課程",
+      "searchPlaceholder": "搜尋所有學期開過的課",
+      "searchHint": "輸入課名、課號或老師搜尋，所有學期都會找",
+      "addTo": "加入到",
+      "categoryLabel": "類別",
+      "termLabel": "學期",
+      "offeredTermLabel": "開課學期",
+      "termListSeparator": "、",
+      "rowAssignmentHint": "每一列也能各自改類別與學期。",
+      "searching": "正在搜尋課程…",
+      "noResults": "找不到符合的課程",
+      "resultAdd": "加入",
+      "resultAdded": "已加入",
+      "alreadyPlanned": "已在規劃中",
+      "alreadyTaken": "{semester} 已修過",
+      "recentTerms": "最近開課：{terms}",
+      "createCourseLink": "找不到？自己建立一門課",
+      "emptyTermTotal": "每學期學分",
+      "uncategorizedCourses": "未分類課程",
+      "settingsAriaLabel": "規劃選單",
+      "importFromTimetable": "從課表匯入",
+      "useTutorial": "使用教學",
+      "startSetup": "開始設定"
+    },
+    "setup": {
+      "stepBasic": "基本資料",
+      "stepCategories": "畢業要求",
+      "stepCourses": "已修的課",
+      "stepView": "選擇檢視",
+      "stepIndicator": "{current} / {total}  {name}",
+      "later": "稍後再說",
+      "basicDescription": "填寫系所與預計畢業資訊。",
+      "categoriesDescription": "先建立類別，學分要求可依畢業規定再補上。",
+      "coursesDescription": "選擇課表中的學期，並檢查或調整每門課的類別。",
+      "viewDescription": "選擇最符合你規劃方式的檢視。",
+      "departmentLabel": "系所",
+      "departmentPlaceholder": "搜尋系所",
+      "enrollmentYearLabel": "入學年",
+      "graduationYearLabel": "預計畢業年",
+      "requiredCreditsLabel": "畢業學分",
+      "studentIdHint": "從學號帶入",
+      "requirementsPdf": "查看 {year} 學年度畢業規定 (PDF)",
+      "categoryPdf": "對照畢業規定填學分",
+      "coreCategory": "共同必修",
+      "chineseCategory": "大學中文",
+      "englishCategory": "英文",
+      "peCategory": "體育",
+      "generalEducationCategory": "通識",
+      "majorRequiredCategory": "系必修",
+      "majorElectiveCategory": "系選修",
+      "freeElectiveCategory": "自由選修",
+      "categoryChoice_default": "用基本架構（推薦）",
+      "categoryChoice_default_description": "可編輯類別名稱，並依畢業規定填入最低學分。",
+      "categoryChoice_hosted": "用學長姐/系上的範本",
+      "categoryChoice_hosted_description": "依照所選系所與入學年挑選分享的規劃。",
+      "categoryChoice_template": "匯入範本檔",
+      "categoryChoice_template_description": "使用先前匯出或收到的資料夾範本 JSON 檔。",
+      "categoryChoice_none": "先不要分類",
+      "categoryChoice_none_description": "匯入的課程都會放在未分類。",
+      "categoryNameLabel": "類別名稱",
+      "minimumCreditsLabel": "最低學分",
+      "minimumCreditsPlaceholder": "未設定",
+      "removeCategory": "刪除類別",
+      "addCategory": "新增類別",
+      "newCategory": "新類別",
+      "chooseTemplateFile": "選擇範本檔",
+      "chooseHostedTemplate": "瀏覽範本",
+      "changeHostedTemplate": "更換範本",
+      "hostedTemplateSelected": "已選擇：{name}",
+      "hostedTemplateNotSelected": "請選擇一份範本以繼續。",
+      "hostedTemplateRequired": "請先選擇一份範本。",
+      "templateLoaded": "已載入 {name}（{count} 個類別）",
+      "templateError": "無法讀取此範本檔，請選擇有效的資料夾範本 JSON 檔。",
+      "loadingHistory": "正在載入課表紀錄…",
+      "historyLoadError": "無法載入課表紀錄。你可以跳過這個步驟，之後再加入課程。",
+      "noTimetableHistory": "這些學期沒有找到課表課程。",
+      "openTimetable": "前往課表加課",
+      "importSummary": "會加入 {courses} 門課，共 {credits} 學分",
+      "termSummary": "{courses} 門 · {credits} 學分",
+      "creditUnit": "學分",
+      "categoryForCourse": "課程類別",
+      "departmentTagHint": "系上課程以「{tag}」辨識",
+      "importFromTimetableTitle": "從課表匯入",
+      "importFromTimetableDescription": "匯入課表紀錄中尚未加入這份規劃的課程。",
+      "importSelected": "匯入 {count} 門課",
+      "importAddedToast": "已匯入 {count} 門課",
+      "importFailedToast": "無法匯入課表課程。",
+      "importNoNewCourses": "課表中的課程都已經在這份規劃裡。",
+      "status_completed": "已修",
+      "status_in-progress": "修習中",
+      "status_planned": "規劃中",
+      "status_failed": "未通過",
+      "viewChecklistDescription": "依類別查看畢業要求與完成進度。",
+      "viewBoardDescription": "將課程安排到各學期與學年。",
+      "viewMatrixDescription": "在同一個表格比較各類別與學期。",
+      "defaultPlannerTitle": "畢業規劃",
+      "skipStep": "跳過",
+      "nextStep": "下一步",
+      "finish": "完成",
+      "createdToast": "規劃已建立",
+      "createFailed": "無法建立規劃，請再試一次。"
+    },
+    "tour": {
+      "progressTitle": "查看進度",
+      "progressDescription": "已修代表過去學期，修習中代表目前學期，規劃中代表未來學期或尚待安排的課程。",
+      "pendingTitle": "待處理課程",
+      "pendingDescription": "尚未安排學期或尚未分類的課程會顯示在這裡，點選即可找到並整理。",
+      "viewsTitle": "切換檢視",
+      "viewsDescription": "用「類別」查看要求、「學期」安排課程，或用「矩陣」比較類別與學期。",
+      "addTitle": "加入課程",
+      "addDescription": "搜尋各學期開過的課程、選擇類別與學期，也可以自行建立課程。",
+      "counter": "{current} / {total}",
+      "skip": "跳過教學",
+      "previous": "上一步",
+      "next": "下一步",
+      "finish": "完成"
+    },
     "status": {
       "completed": "已完成",
       "inProgress": "進行中",
@@ -2969,6 +3226,99 @@
       "changeSemester": "變更學期",
       "delete": "刪除",
       "clearSelection": "清除選取"
+    },
+    "templates": {
+      "title": "規劃範本",
+      "description": "瀏覽學生分享的規劃，並套用到你的畢業規劃。",
+      "back": "返回",
+      "previewTitle": "範本預覽",
+      "previewDescription": "套用前先查看資料夾與課程。",
+      "loading": "正在載入範本…",
+      "loadFailed": "無法載入範本。",
+      "departmentFilter": "系所",
+      "allDepartments": "所有系所",
+      "yearFilter": "入學年",
+      "allYears": "所有入學年",
+      "searchPlaceholder": "搜尋範本",
+      "noResults": "找不到符合條件的範本。",
+      "showAllDepartments": "顯示所有系所",
+      "metadata": "{department} · 入學年 {year} · {credits} 學分 · {folders} 個資料夾 · {courses} 門課程 · 使用 {uses} 次",
+      "officialBadge": "官方",
+      "creditsLabel": "學分",
+      "coursesLabel": "門課",
+      "termLabel": "學期",
+      "noTerm": "未指定學期",
+      "moreActions": "更多操作",
+      "report": "檢舉",
+      "reportReasons": {
+        "wrongInfo": "資訊錯誤",
+        "spam": "垃圾內容",
+        "offensive": "冒犯內容",
+        "other": "其他"
+      },
+      "reportReason": "檢舉原因",
+      "reportNote": "補充說明（選填）",
+      "submitReport": "送出檢舉",
+      "reportSuccess": "已送出檢舉。",
+      "reportFailed": "無法送出檢舉。",
+      "signInToReport": "登入後即可檢舉此範本。",
+      "signIn": "登入",
+      "useTemplate": "使用此範本",
+      "applyConfirmTitle": "將範本套用到規劃？",
+      "applyConfirmDescription": "將範本加到現有規劃旁，或以範本取代資料夾與預計修習的課程。已修畢與修習中的課程、學期和規劃資訊都會保留。",
+      "addToPlan": "附加到我的規劃",
+      "replacePlan": "取代我的規劃",
+      "applySuccess": "已套用範本。",
+      "applyFailed": "無法套用此範本。",
+      "officialRequirements": "官方畢業要求（PDF）",
+      "publishTitle": "發布你的規劃",
+      "publishDescription": "將目前的規劃複製並分享為範本。",
+      "publishTemplate": "發布為範本",
+      "titleLabel": "範本標題",
+      "descriptionLabel": "說明",
+      "departmentLabel": "系所",
+      "yearLabel": "入學年",
+      "signInPrompt": "登入以發布及管理你的範本。",
+      "myTemplates": "我的範本",
+      "myTemplatesEmpty": "你尚未發布任何範本。",
+      "usedCount": "使用 {count} 次",
+      "hidden": "已隱藏",
+      "updateCurrentPlan": "使用目前規劃更新",
+      "delete": "刪除",
+      "deleteConfirmTitle": "刪除此範本？",
+      "deleteConfirmDescription": "此範本將永久刪除。",
+      "publishSuccess": "範本已發布。",
+      "publishFailed": "無法發布範本。",
+      "updateSuccess": "範本已更新。",
+      "updateFailed": "無法更新範本。",
+      "deleteSuccess": "範本已刪除。",
+      "deleteFailed": "無法刪除範本。",
+      "admin": {
+        "title": "畢業規劃範本",
+        "empty": "目前沒有規劃範本。",
+        "openReports": "未處理檢舉",
+        "reason": "管理原因（必填）",
+        "visible": "顯示中",
+        "hidden": "已隱藏",
+        "official": "官方",
+        "hide": "隱藏",
+        "unhide": "取消隱藏",
+        "markOfficial": "標記為官方",
+        "removeOfficial": "取消官方標記",
+        "resolve": "處理檢舉",
+        "actionFailed": "無法更新規劃範本。",
+        "reportResolved": "檢舉已處理。",
+        "rowMetadata": "{department} · 入學年 {year} · {credits} 學分 · {folders} 個資料夾 · {courses} 門課程 · 使用 {uses} 次 · {author}",
+        "reportReasons": {
+          "wrong_info": "資訊錯誤",
+          "spam": "垃圾內容",
+          "offensive": "冒犯內容",
+          "other": "其他"
+        }
+      },
+      "startText": "使用其他學生分享的規劃開始。",
+      "startButton": "從範本開始",
+      "navLabel": "範本"
     }
   },
   "issues": {
@@ -3095,7 +3445,8 @@
   },
   "proxy_login": {
     "title": "NTHUMods 代理登入說明",
-    "updated_at": "更新時間：2025/03/04",
+    "updated_at": "更新時間：2026/11/23",
+    "retired_notice": "NTHUMods 已停用代理登入。我們的伺服器不會再代替你登入校務資訊系統，也不會收到你的校務系統密碼。以下內容說明的是先前的運作方式，僅供參考。",
     "what_is": {
       "title": "什麼是 NTHUMods 代理登入",
       "before_link": "NTHUMods 代理登入是一個幫助用戶在 NTHUMods 平台上安全登入清華大學校務資訊系統（CCXP）的工具。它使用加密技術來保護用戶的帳戶和密碼，確保用戶的資訊安全。這是使用",

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "react-oidc-context";
+import { trackEvent } from "@/lib/analytics";
 import { parsePttPostedAt } from "@courseweb/shared";
 
 export type Attendance = "none" | "sometimes" | "every_class";
@@ -294,7 +295,14 @@ export const useCreateReview = () => {
       if (!token) throw new ReviewApiError(401, "unauthorized");
       return createReview(values, token);
     },
-    onSuccess: invalidate,
+    onSuccess: (_result, values) => {
+      trackEvent("course_review_action", {
+        action: "submit",
+        course_id: values.moduleKey,
+        has_comment: Boolean(values.body?.trim()),
+      });
+      return invalidate();
+    },
   });
 };
 
@@ -306,7 +314,13 @@ export const useUpdateReview = () => {
       if (!token) throw new ReviewApiError(401, "unauthorized");
       return updateReview(id, values, token);
     },
-    onSuccess: invalidate,
+    onSuccess: (_result, { values }) => {
+      trackEvent("course_review_action", {
+        action: "edit",
+        has_comment: Boolean(values.body?.trim()),
+      });
+      return invalidate();
+    },
   });
 };
 
@@ -318,7 +332,10 @@ export const useDeleteReview = () => {
       if (!token) throw new ReviewApiError(401, "unauthorized");
       return deleteReview(id, token);
     },
-    onSuccess: invalidate,
+    onSuccess: () => {
+      trackEvent("course_review_action", { action: "delete" });
+      return invalidate();
+    },
   });
 };
 
@@ -336,6 +353,12 @@ export const useReportReview = () => {
       if (!token) throw new ReviewApiError(401, "unauthorized");
       return reportReview(id, values, token);
     },
-    onSuccess: invalidate,
+    onSuccess: (_result, { values }) => {
+      trackEvent("course_review_action", {
+        action: "report",
+        detail: values.reason,
+      });
+      return invalidate();
+    },
   });
 };

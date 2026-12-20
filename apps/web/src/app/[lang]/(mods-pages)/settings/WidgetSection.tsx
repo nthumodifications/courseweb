@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { useCallback } from "react";
 import useDictionary from "@/dictionaries/useDictionary";
+import { trackEvent } from "@/lib/analytics";
 
 const SortableWidgetRow = ({
   widget,
@@ -82,10 +83,22 @@ export const WidgetSection = ({
 
   const handleToggle = useCallback(
     (id: string, enabled: boolean) => {
-      setConfig((prev) => ({
-        ...prev,
-        widgets: prev.widgets.map((w) => (w.id === id ? { ...w, enabled } : w)),
-      }));
+      setConfig((prev) => {
+        const target = prev.widgets.find((w) => w.id === id);
+        if (target) {
+          trackEvent("widget_interaction", {
+            widget_id: target.type,
+            action: "toggle",
+            detail: enabled ? "on" : "off",
+          });
+        }
+        return {
+          ...prev,
+          widgets: prev.widgets.map((w) =>
+            w.id === id ? { ...w, enabled } : w,
+          ),
+        };
+      });
     },
     [setConfig],
   );
@@ -98,6 +111,11 @@ export const WidgetSection = ({
         const oldIndex = prev.widgets.findIndex((w) => w.id === active.id);
         const newIndex = prev.widgets.findIndex((w) => w.id === over.id);
         if (oldIndex === -1 || newIndex === -1) return prev;
+        trackEvent("widget_interaction", {
+          widget_id: prev.widgets[oldIndex].type,
+          action: "reorder",
+          detail: `${oldIndex}->${newIndex}`,
+        });
         const reordered = arrayMove(prev.widgets, oldIndex, newIndex).map(
           (w, i) => ({ ...w, order: i }),
         );
@@ -108,6 +126,11 @@ export const WidgetSection = ({
   );
 
   const handleColumnChange = (cols: 1 | 2 | 3) => {
+    trackEvent("widget_interaction", {
+      widget_id: "dashboard_layout",
+      action: "configure",
+      detail: `columns_${cols}`,
+    });
     setConfig((prev) => ({ ...prev, columns: cols }));
   };
 

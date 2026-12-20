@@ -25,7 +25,7 @@ import {
 import {
   filterHiddenCourseIds,
   filterHiddenCourses,
-  normalizeHiddenCourses,
+  normalizeCourseFlags,
 } from "./timetableVisibility";
 import { CourseTimeslotData, CustomTimetableItem } from "@/types/timetable";
 import { MinimalCourse } from "@/types/courses";
@@ -429,9 +429,9 @@ describe("course timetable slot parsing", () => {
 
 describe("hidden timetable courses", () => {
   test("keeps old preference data visible and normalizes only true flags", () => {
-    expect(normalizeHiddenCourses(undefined)).toEqual({});
+    expect(normalizeCourseFlags(undefined)).toEqual({});
     expect(
-      normalizeHiddenCourses({ hidden: true, visible: false, invalid: "yes" }),
+      normalizeCourseFlags({ hidden: true, visible: false, invalid: "yes" }),
     ).toEqual({ hidden: true });
   });
 
@@ -462,4 +462,25 @@ describe("legacy semester_1121 migration", () => {
       "11510": ["11510-B"],
     });
   });
+});
+
+test("mixed TA periods split at each boundary without losing rooms or merging days", () => {
+  const courses = [{ raw_id: "a", times: ["M8M7M6M9R6"], venues: ["lab"] }];
+  const build = (slots: string[]) =>
+    createTimetableFromCourses(courses, {}, { a: slots }).map((s) => [
+      s.dayOfWeek,
+      s.startTime,
+      s.endTime,
+      s.venue,
+    ]);
+  expect(build(["M7", "M8"])).toEqual([
+    [0, 6, 6, "lab"],
+    [0, 7, 8, "lab"],
+    [0, 9, 9, "lab"],
+    [3, 6, 6, "lab"],
+  ]);
+  expect(build([])).toEqual([
+    [0, 6, 9, "lab"],
+    [3, 6, 6, "lab"],
+  ]);
 });

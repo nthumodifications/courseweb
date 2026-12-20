@@ -1,4 +1,8 @@
 import {
+  isGhostCourseDepartment,
+  queryTargetsGhostDepartment,
+} from "@courseweb/shared";
+import {
   searchableFieldValues,
   type SearchProjectionRecord,
 } from "./projection";
@@ -120,14 +124,38 @@ export const remoteRankScore = (
   return Math.max(codeScore, ...fieldScores);
 };
 
+const demoteGhostDepartments = (
+  records: readonly SearchProjectionRecord[],
+  ids: readonly number[],
+  query: string,
+): readonly number[] => {
+  if (queryTargetsGhostDepartment(query)) return ids;
+  let hasGhost = false;
+  for (const id of ids) {
+    if (isGhostCourseDepartment(records[id]?.department)) {
+      hasGhost = true;
+      break;
+    }
+  }
+  if (!hasGhost) return ids;
+  const regular: number[] = [];
+  const ghost: number[] = [];
+  for (const id of ids) {
+    if (isGhostCourseDepartment(records[id]?.department)) ghost.push(id);
+    else regular.push(id);
+  }
+  return [...regular, ...ghost];
+};
+
 /** Sort only accepted local hits; this never expands recall or adds fuzzy matching. */
 export const rankLocalIdsByTerms = (
   records: readonly SearchProjectionRecord[],
   ids: readonly number[],
   terms: readonly string[],
 ): readonly number[] => {
-  if (!terms.length) return ids;
+  if (!terms.length) return demoteGhostDepartments(records, ids, "");
 
+  const query = terms.join(" ");
   const scores = new Map<number, number>();
   const ranked = ids
     .map((id) => {
@@ -144,16 +172,19 @@ export const rankLocalIdsByTerms = (
     })
     .map(({ id }) => id);
 
-  if (parseCourseCodeQuery(terms.join(" "))) return ranked;
+  if (parseCourseCodeQuery(query)) {
+    return demoteGhostDepartments(records, ranked, query);
+  }
 
   // Restriction-only matches score 0; keep them after every ranked hit
   // (including later sections of ranked courses).
   const scored = ranked.filter((id) => scores.get(id)! > 0);
   const unscored = ranked.filter((id) => scores.get(id)! <= 0);
-  return [
-    ...groupSections(records, scored),
-    ...groupSections(records, unscored),
-  ];
+  return demoteGhostDepartments(
+    records,
+    [...groupSections(records, scored), ...groupSections(records, unscored)],
+    query,
+  );
 };
 
 /** First section of each course, then the remaining sections, keeping order. */

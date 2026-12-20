@@ -43,6 +43,44 @@ export type CourseRow = {
 
 const COURSE_QUERY_CHUNK_SIZE = 100;
 
+const DAYS = "MTWRFSU";
+type TaSelection = Map<string, Set<string>>;
+
+// Plain IDs cover the whole course. A colon restricts the mark to listed periods.
+export function parseTaSelection(
+  value: string | undefined,
+  courseIds: readonly string[],
+) {
+  const result: TaSelection = new Map();
+  if (value === undefined) return result;
+  const allowed = new Set(courseIds);
+  for (const entry of value.split(",")) {
+    const [id, list, ...extra] = entry.split(":");
+    if (
+      !id ||
+      id.length > 100 ||
+      !/^[A-Za-z0-9 _-]+$/.test(id) ||
+      !allowed.has(id) ||
+      result.has(id) ||
+      extra.length
+    )
+      return null;
+    const slots = new Set<string>();
+    for (const code of list?.split(".") ?? []) {
+      if (
+        code.length !== 2 ||
+        !DAYS.includes(code.charAt(0)) ||
+        !Object.hasOwn(SLOT_INDEX, code.charAt(1)) ||
+        slots.has(code)
+      )
+        return null;
+      slots.add(code);
+    }
+    result.set(id, slots);
+  }
+  return result;
+}
+
 type TimeslotEvent = {
   course: CourseRow;
   venue: string;
@@ -52,17 +90,23 @@ type TimeslotEvent = {
 };
 
 /** Parse a course's times strings into discrete calendar timeslot events. */
-export function courseToEvents(course: CourseRow): TimeslotEvent[] {
+export function courseToEvents(
+  course: CourseRow,
+  selected?: ReadonlySet<string>,
+): TimeslotEvent[] {
   const events: TimeslotEvent[] = [];
   if (!course.times) return events;
 
   course.times.forEach((timeStr, venueIndex) => {
     if (!timeStr.trim()) return;
     // Each 2-char chunk is "<day><slot>", e.g. "M1", "T3", "Ra"
-    const slots = timeStr.match(/.{1,2}/g)?.map((chunk) => ({
-      day: chunk[0] as string,
-      time: chunk[1] as string,
-    }));
+    const slots = timeStr
+      .replace(/\s/g, "")
+      .match(/.{1,2}/g)
+      ?.map((chunk) => ({
+        day: chunk[0] as string,
+        time: chunk[1] as string,
+      }));
     if (!slots) return;
 
     // Group consecutive slots on the same day into single events
@@ -74,6 +118,8 @@ export function courseToEvents(course: CourseRow): TimeslotEvent[] {
         last &&
         lastSlot &&
         lastSlot.day === slot.day &&
+        selected?.has(lastSlot.day + lastSlot.time) ===
+          selected?.has(slot.day + slot.time) &&
         SLOT_INDEX[lastSlot.time] !== undefined &&
         SLOT_INDEX[slot.time] !== undefined &&
         SLOT_INDEX[lastSlot.time]! + 1 === SLOT_INDEX[slot.time]
@@ -94,7 +140,7 @@ export function courseToEvents(course: CourseRow): TimeslotEvent[] {
       events.push({
         course,
         venue: course.venues?.[venueIndex] ?? "",
-        dayOfWeek: "MTWRFS".indexOf(firstDay.day),
+        dayOfWeek: DAYS.indexOf(firstDay.day),
         startTime,
         endTime,
       });
@@ -324,6 +370,7 @@ export function generateTimetableIcs(
   semObj: { begins: Date; ends: Date },
   noClassDates?: Iterable<string>,
   generatedAt = new Date(),
+  taSelection: TaSelection = new Map(),
 ): string {
   // semObj.begins = new Date(year, month, day) — UTC midnight in a UTC runtime.
   // Subtract 8h to get the UTC equivalent of Taipei midnight, identical to
@@ -335,7 +382,8 @@ export function generateTimetableIcs(
 
   const eventBlocks: string[] = [];
   for (const row of courses) {
-    for (const ev of courseToEvents(row)) {
+    const selected = taSelection.get(row.raw_id);
+    for (const ev of courseToEvents(row, selected)) {
       const startSlot = SCHEDULE_TIME_SLOTS[ev.startTime];
       const endSlot = SCHEDULE_TIME_SLOTS[ev.endTime];
       if (!startSlot || !endSlot) continue;
@@ -364,6 +412,10 @@ export function generateTimetableIcs(
         exdates.push(`EXDATE:${formatDateTime(excludedStart)}`);
       }
 
+      const isTa =
+        selected &&
+        (!selected.size ||
+          selected.has(DAYS.charAt(ev.dayOfWeek) + startSlot.time));
       const title = row.name_zh ?? row.name_en ?? "Course";
       const desc = [
         row.name_en,
@@ -388,7 +440,7 @@ export function generateTimetableIcs(
           `DTEND:${formatDateTime(dtEnd)}`,
           `RRULE:FREQ=WEEKLY;BYDAY=${day};INTERVAL=1;UNTIL=${formatDateTime(semEnd)}`,
           ...exdates.map(foldLine),
-          foldLine(`SUMMARY:${escapeIcsText(title)}`),
+          foldLine(`SUMMARY:${isTa ? "(TA) " : ""}${escapeIcsText(title)}`),
           foldLine(`DESCRIPTION:${desc}`),
           foldLine(`LOCATION:${escapeIcsText(ev.venue)}`),
           "END:VEVENT",
@@ -424,8 +476,13 @@ const appHandler = new Hono().on(
     const semObj = semesters.find((s) => s.id === semester);
     // Courses are passed as a comma-separated value under the dynamic key
     // "semester_<id>" (e.g. semester_11420=course1,course2,...)
-    const coursesParam = c.req.query(`semester_${semester}`);
-    const courseIds = coursesParam?.split(",").filter(Boolean) ?? [];
+    const readIds = (key: string) =>
+      c.req.query(`${key}_${semester}`)?.split(",").filter(Boolean) ?? [];
+    const courseIds = readIds("semester");
+    const taParams = c.req.queries(`ta_${semester}`);
+    const taSelection = parseTaSelection(taParams?.[0], courseIds);
+    if (!taSelection || (taParams?.length ?? 0) > 1)
+      return c.text("Bad Request: invalid TA selection", 400);
 
     if (!semObj) {
       // Never echo the raw query value into the log or the response.
@@ -494,6 +551,7 @@ const appHandler = new Hono().on(
         semObj,
         noClassDates,
         stableFeedTimestamp(new Date()),
+        taSelection,
       );
 
       return calendarResponse(c, icsContent);

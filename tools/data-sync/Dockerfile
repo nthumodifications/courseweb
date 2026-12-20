@@ -16,10 +16,16 @@ COPY package.json bun.lock ./
 
 # Copy only the workspace package.json that data-sync depends on
 COPY packages/eslint-config/package.json ./packages/eslint-config/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
 COPY tools/data-sync/package.json ./tools/data-sync/package.json
 
 # Install dependencies (can't use --frozen-lockfile in Docker with partial monorepo)
 RUN bun install --ignore-scripts
+
+# Build the shared runtime utilities used by the scraper.
+COPY tsconfig.json ./tsconfig.json
+COPY packages/shared ./packages/shared
+RUN bun run --cwd packages/shared build
 
 # Production image
 FROM base AS runner
@@ -34,6 +40,9 @@ USER bunuser
 
 # Copy installed node_modules with correct ownership
 COPY --from=deps --chown=bunuser:nodejs /app/node_modules ./node_modules
+
+# Keep the workspace dependency at the target of its node_modules symlink.
+COPY --from=deps --chown=bunuser:nodejs /app/packages/shared ./packages/shared
 
 # Copy only the data-sync source code with correct ownership
 COPY --chown=bunuser:nodejs tools/data-sync/src ./src

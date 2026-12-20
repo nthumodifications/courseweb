@@ -27,6 +27,7 @@ import CityBusCatalogue, {
 import { useBusPins, type CampusBusPin } from "@/features/bus/busPins";
 import { selectedCampusBus } from "@/features/bus/selectedCampusBus";
 import { getSingleSearchParam } from "@/lib/deep-links/search-params";
+import { trackEvent } from "@/lib/analytics";
 
 const BusPage = () => {
   const { language } = useSettings();
@@ -348,6 +349,11 @@ const BusPage = () => {
   const handleTabChange = (nextTab: string) => {
     const validTab = normalizeBusTab(nextTab);
     setTab(validTab);
+    trackEvent("bus_interaction", {
+      action: "tab_switch",
+      bus_system: validTab === "city" ? "city" : "campus",
+      detail: validTab,
+    });
     const nextParams = new URLSearchParams({ tab: validTab });
     const currentStop = getSingleSearchParam(searchParams, "stop");
     if (currentStop !== null) {

@@ -9,6 +9,7 @@ import {
   parseHTML,
 } from "linkedom/worker";
 import { z } from "zod";
+import { acixStoreSchema } from "./session-params";
 
 const app = new Hono()
   .post(
@@ -16,7 +17,7 @@ const app = new Hono()
     zValidator(
       "form",
       z.object({
-        ACIXSTORE: z.string(),
+        ACIXSTORE: acixStoreSchema,
       }),
     ),
     async (c) => {
@@ -81,7 +82,7 @@ const app = new Hono()
     zValidator(
       "form",
       z.object({
-        ACIXSTORE: z.string(),
+        ACIXSTORE: acixStoreSchema,
       }),
     ),
     async (c) => {
@@ -129,7 +130,6 @@ const app = new Hono()
       const stu_no = (
         doc1.querySelector("input[name=stu_no]") as HTMLInputElement
       ).value;
-      console.log(semester, phase, stu_no);
 
       const html = await fetch(
         "https://www.ccxp.nthu.edu.tw/ccxp/COURSE/JH/7/7.2/7.2.1/JH721003.php",
@@ -181,7 +181,7 @@ const app = new Hono()
     zValidator(
       "form",
       z.object({
-        ACIXSTORE: z.string(),
+        ACIXSTORE: acixStoreSchema,
         dept: z.string(),
       }),
     ),
@@ -206,7 +206,7 @@ const app = new Hono()
             "sec-fetch-user": "?1",
             "upgrade-insecure-requests": "1",
           },
-          body: `ACIXSTORE=${ACIXSTORE}&select=${dept}&act=1&Submit=%BDT%A9w+go`,
+          body: `ACIXSTORE=${ACIXSTORE}&select=${encodeURIComponent(dept)}&act=1&Submit=%BDT%A9w+go`,
           method: "POST",
           mode: "cors",
           credentials: "include",
@@ -260,7 +260,7 @@ const app = new Hono()
     zValidator(
       "form",
       z.object({
-        ACIXSTORE: z.string(),
+        ACIXSTORE: acixStoreSchema,
         dept: z.string(),
       }),
     ),
@@ -285,7 +285,7 @@ const app = new Hono()
             "sec-fetch-user": "?1",
             "upgrade-insecure-requests": "1",
           },
-          body: `ACIXSTORE=${ACIXSTORE}&toChk=1&new_dept=${dept}&new_class=EECS111B++&chks=%A5%B2%BF%EF%AD%D7&aspr=&ckey=&code=&div=&real=&cred=&ctime=&num=&glimit=&type=&pre=&range=&chkbtn=`,
+          body: `ACIXSTORE=${ACIXSTORE}&toChk=1&new_dept=${encodeURIComponent(dept)}&new_class=EECS111B++&chks=%A5%B2%BF%EF%AD%D7&aspr=&ckey=&code=&div=&real=&cred=&ctime=&num=&glimit=&type=&pre=&range=&chkbtn=`,
           method: "POST",
           mode: "cors",
           credentials: "include",
@@ -295,7 +295,6 @@ const app = new Hono()
         .then((arrayBuffer) =>
           new TextDecoder("big5").decode(new Uint8Array(arrayBuffer)),
         );
-      console.log(html);
       const window = parseHTML(html);
       const doc = window.document;
       const buttons = doc.querySelectorAll(
@@ -351,7 +350,7 @@ const app = new Hono()
     zValidator(
       "form",
       z.object({
-        ACIXSTORE: z.string(),
+        ACIXSTORE: acixStoreSchema,
       }),
     ),
     async (c) => {
@@ -391,7 +390,6 @@ const app = new Hono()
         'td[height="30"] font[color="#0180FE"]',
       );
       const targetText = targetElement?.textContent?.trim() ?? "Text not found";
-      console.log(doc.documentElement.innerHTML);
       let degreeType = "";
       let year = "";
       let department = "";

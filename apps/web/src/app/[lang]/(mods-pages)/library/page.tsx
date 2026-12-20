@@ -62,6 +62,7 @@ import {
 } from "@/lib/usage-forecast";
 import { getLibraryDeepLinkKey, parseLibraryDeepLink } from "./deep-link";
 import { reconcileSearchState } from "@/lib/deep-links/reconcile-search-state";
+import { trackEvent } from "@/lib/analytics";
 
 function getCategoryIcon(category: SpaceCategory) {
   switch (category) {
@@ -593,6 +594,12 @@ const LibraryPage = () => {
               onChange={(e) => {
                 const value = e.target.value as LibraryBranch;
                 setSelectedBranch(value);
+                trackEvent("campus_service_interaction", {
+                  service: "library",
+                  action: "filter",
+                  target: "branch",
+                  detail: value,
+                });
                 const nextParams = new URLSearchParams(searchParams);
                 if (value === "all") nextParams.delete("branch");
                 else nextParams.set("branch", value);
@@ -616,6 +623,12 @@ const LibraryPage = () => {
               onChange={(e) => {
                 const value = e.target.value as SpaceCategory;
                 setSelectedCategory(value);
+                trackEvent("campus_service_interaction", {
+                  service: "library",
+                  action: "filter",
+                  target: "category",
+                  detail: value,
+                });
                 const nextParams = new URLSearchParams(searchParams);
                 if (value === "all") nextParams.delete("category");
                 else nextParams.set("category", value);

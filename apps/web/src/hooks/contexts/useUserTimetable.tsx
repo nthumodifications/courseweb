@@ -1,3 +1,4 @@
+import { normalizeTaSlots, type TaSlots } from "@/helpers/taSlots";
 import {
   useState,
   useEffect,
@@ -16,7 +17,11 @@ import {
   getUnresolvedCourseIds,
   migrateLegacySemesterCourses,
 } from "@/helpers/timetable";
-import { event } from "@/lib/gtag";
+import {
+  bucketCount,
+  setAnalyticsUserProperties,
+  trackEvent,
+} from "@/lib/analytics";
 
 import { useQuery } from "@tanstack/react-query";
 import useSyncedStorage from "../useSyncedStorage";
@@ -31,8 +36,8 @@ import client from "@/config/api";
 import { CustomTimetableItem, CustomTimetableStorage } from "@/types/timetable";
 import {
   HiddenCourseMap,
-  normalizeHiddenCourses,
-  pruneHiddenCourses,
+  normalizeCourseFlags,
+  pruneCourseFlags,
 } from "@/helpers/timetableVisibility";
 import { useDefaultSemesterId } from "@/hooks/useSemesters";
 
@@ -114,6 +119,8 @@ export interface TimetableDisplayPreferences {
   };
   fieldOrder: TimetableFieldKey[];
   hiddenCourses: HiddenCourseMap;
+  taCourses: Record<string, true>;
+  taSlots: TaSlots;
 }
 
 export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences =
@@ -134,6 +141,8 @@ export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences 
     },
     fieldOrder: DEFAULT_FIELD_ORDER,
     hiddenCourses: {},
+    taCourses: {},
+    taSlots: {},
   };
 
 export const normalizeTimetableDisplayPreferences = (
@@ -157,7 +166,9 @@ export const normalizeTimetableDisplayPreferences = (
       .length === DEFAULT_FIELD_ORDER.length
       ? value.fieldOrder
       : DEFAULT_FIELD_ORDER,
-  hiddenCourses: normalizeHiddenCourses(value?.hiddenCourses),
+  taCourses: normalizeCourseFlags(value?.taCourses),
+  taSlots: normalizeTaSlots(value?.taSlots, value?.taCourses ?? {}),
+  hiddenCourses: normalizeCourseFlags(value?.hiddenCourses),
 });
 
 export type CourseLocalStorage = { [sem: string]: RawCourseID[] };
@@ -226,6 +237,8 @@ const userTimetableContext = createContext<
     },
     fieldOrder: DEFAULT_FIELD_ORDER,
     hiddenCourses: {},
+    taCourses: {},
+    taSlots: {},
   },
   setPreferences: () => {},
   favourites: [],
@@ -280,14 +293,26 @@ const useUserTimetableProvider = (loadCourse = true) => {
         setStoredPreferences((previousPreferences) => {
           const normalized =
             normalizeTimetableDisplayPreferences(previousPreferences);
-          const hiddenCourses = pruneHiddenCourses(
+          const hiddenCourses = pruneCourseFlags(
             normalized.hiddenCourses,
             updatedCourses,
           );
-          if (valuesEqual(hiddenCourses, normalized.hiddenCourses)) {
+          const taCourses = pruneCourseFlags(
+            normalized.taCourses,
+            updatedCourses,
+          );
+          if (
+            valuesEqual(taCourses, normalized.taCourses) &&
+            valuesEqual(hiddenCourses, normalized.hiddenCourses)
+          ) {
             return previousPreferences;
           }
-          return { ...normalized, hiddenCourses };
+          return {
+            ...normalized,
+            hiddenCourses,
+            taCourses,
+            taSlots: normalizeTaSlots(normalized.taSlots, taCourses),
+          };
         });
         return updatedCourses;
       });
@@ -374,6 +399,12 @@ const useUserTimetableProvider = (loadCourse = true) => {
       // Persist the selection even before a course has been added. The
       // settings row is also responsible for healing the old default key.
       _setTimetableTheme(theme);
+      if (theme !== timetableTheme) {
+        trackEvent("timetable_customize", {
+          setting_name: "theme",
+          setting_value: theme,
+        });
+      }
 
       // Check and confirm if coursesCopy is traversable
       if (Object.keys(coursesCopy).length === 0) return;
@@ -404,11 +435,6 @@ const useUserTimetableProvider = (loadCourse = true) => {
     if (!themes.includes(timetableTheme)) {
       setTimetableTheme(themes[0]);
     }
-    event({
-      action: "selected_theme",
-      category: "theme",
-      label: !themes.includes(timetableTheme) ? themes[0] : timetableTheme,
-    });
   }, [timetableTheme, Object.keys(userDefinedColors).length]);
 
   const {
@@ -442,6 +468,19 @@ const useUserTimetableProvider = (loadCourse = true) => {
         Object.values(courses).flat().includes(c.raw_id),
       ),
   });
+
+  useEffect(() => {
+    if (
+      isFetching ||
+      !user_courses_data.length ||
+      !Object.keys(preferences.taSlots).length
+    )
+      return;
+    const prune = (prefs: TimetableDisplayPreferences) =>
+      normalizeTaSlots(prefs.taSlots, prefs.taCourses, user_courses_data);
+    if (!valuesEqual(prune(preferences), preferences.taSlots))
+      setPreferences((prev) => ({ ...prev, taSlots: prune(prev) }));
+  }, [isFetching, user_courses_data, preferences, setPreferences]);
 
   const getSemesterCourses = useCallback(
     (semester: keyof CourseLocalStorage | undefined) => {
@@ -499,10 +538,11 @@ const useUserTimetableProvider = (loadCourse = true) => {
           ...oldCourses,
           [semester]: [...oldSemesterCourses, courseID],
         };
-        event({
-          action: "add_course",
-          category: "timetable",
-          label: courseID,
+        trackEvent("timetable_course_change", {
+          action: "add",
+          course_id: courseID,
+          semester,
+          course_count: oldSemesterCourses.length + 1,
         });
       });
       return oldCourses;
@@ -552,10 +592,11 @@ const useUserTimetableProvider = (loadCourse = true) => {
           ...oldCourses,
           [semester]: oldSemesterCourses.filter((c) => c != courseID),
         };
-        event({
-          action: "delete_course",
-          category: "timetable",
-          label: courseID,
+        trackEvent("timetable_course_change", {
+          action: "remove",
+          course_id: courseID,
+          semester,
+          course_count: Math.max(0, oldSemesterCourses.length - 1),
         });
       });
 
@@ -590,6 +631,12 @@ const useUserTimetableProvider = (loadCourse = true) => {
     ? customItems[semester]
     : [];
 
+  useEffect(() => {
+    setAnalyticsUserProperties({
+      timetable_courses_bucket: bucketCount(semesterCourses.length),
+    });
+  }, [semesterCourses.length]);
+
   const getSemesterCustomItems = useCallback(
     (semesterId: string | undefined) =>
       semesterId && Array.isArray(customItems[semesterId])
@@ -607,10 +654,9 @@ const useUserTimetableProvider = (loadCourse = true) => {
           item,
         ],
       }));
-      event({
-        action: "add_custom_timetable_item",
-        category: "timetable",
-        label: item.id,
+      trackEvent("timetable_custom_item", {
+        action: "add",
+        semester,
       });
     },
     [semester, setCustomItems],
@@ -624,6 +670,10 @@ const useUserTimetableProvider = (loadCourse = true) => {
           (current) => (current.id === item.id ? item : current),
         ),
       }));
+      trackEvent("timetable_custom_item", {
+        action: "update",
+        semester,
+      });
     },
     [semester, setCustomItems],
   );
@@ -637,10 +687,9 @@ const useUserTimetableProvider = (loadCourse = true) => {
           : []
         ).filter((item) => item.id !== itemId),
       }));
-      event({
-        action: "delete_custom_timetable_item",
-        category: "timetable",
-        label: itemId,
+      trackEvent("timetable_custom_item", {
+        action: "delete",
+        semester,
       });
     },
     [semester, setCustomItems],

@@ -1,18 +1,8 @@
-import { useMemo } from "react";
 import TimetableCourseList from "@/components/Timetable/TimetableCourseList";
-import useCustomMenu from "./useCustomMenu";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import useSelectedSemester from "./useSelectedSemester";
 
 const TimetableCourseListWithSemester = () => {
-  const defaultSemester = useDefaultSemesterId();
-  const { items } = useCustomMenu({
-    attribute: "semester",
-  });
-
-  const semester = useMemo(
-    () => items.find((item) => item.isRefined)?.value ?? defaultSemester,
-    [defaultSemester, items],
-  );
+  const semester = useSelectedSemester();
 
   return <TimetableCourseList semester={semester} vertical={true} />;
 };

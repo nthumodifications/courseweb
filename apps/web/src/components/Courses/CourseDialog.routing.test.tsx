@@ -2,6 +2,7 @@ import { afterEach, describe, expect, jest, test } from "bun:test";
 import { installTestDom } from "@/testDom";
 import {
   createCourseDialogHistoryState,
+  getCourseDialogBackground,
   getCourseDialogCloseNavigation,
   getPreviousCourseDialogDelta,
   parseCourseDialogPath,
@@ -100,6 +101,66 @@ describe("course search history routing", () => {
     router = undefined;
     active?.restore();
     active = undefined;
+  });
+
+  const pushDepartmentFilter = () => {
+    active = installTestDom("/en/courses#results");
+    window.history.replaceState({ usr: null, key: "a", idx: 3 }, "");
+    jest.useFakeTimers();
+    router = createCourseSearchRouter(active.dom.window);
+    router.write({ nthu_courses: { menu: { department: "CS" } } });
+    jest.runAllTimers();
+    jest.useRealTimers();
+    return router;
+  };
+
+  test("increments the React Router history index when writing filters", () => {
+    pushDepartmentFilter();
+    expect(window.history.state).toMatchObject({ idx: 4, usr: null });
+  });
+
+  test("returns to the filtered list after closing two successive courses", async () => {
+    const searchRouter = pushDepartmentFilter();
+    const filteredUrl = window.location.href;
+    const staleLocation = {
+      pathname: "/en/courses",
+      search: "",
+      hash: "#results",
+      key: "a",
+    };
+
+    for (const courseId of ["A", "B"]) {
+      const originIdx = window.history.state?.idx;
+      const background = getCourseDialogBackground(staleLocation);
+      expect(background).toEqual({
+        ...staleLocation,
+        search: new URL(filteredUrl).search,
+      });
+      const usr = createCourseDialogHistoryState(background, originIdx);
+      const currentIdx = originIdx + 1;
+      window.history.pushState(
+        { usr, key: courseId, idx: currentIdx },
+        "",
+        `/en/courses/${courseId}`,
+      );
+      expect(searchRouter.read()).toEqual({
+        nthu_courses: { menu: { department: "CS" } },
+      });
+
+      const navigation = getCourseDialogCloseNavigation({
+        ...usr.dialog!,
+        currentIdx,
+      });
+      expect(navigation).toEqual({ type: "delta", delta: -1 });
+      if (navigation.type !== "delta") {
+        throw new Error("Expected back navigation");
+      }
+      await new Promise<void>((resolve) => {
+        window.addEventListener("popstate", () => resolve(), { once: true });
+        window.history.go(navigation.delta);
+      });
+      expect(window.location.href).toBe(filteredUrl);
+    }
   });
 
   test("cannot replace an open dialog entry, then writes after it closes", () => {

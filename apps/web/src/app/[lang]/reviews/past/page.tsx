@@ -1,3 +1,4 @@
+import { enrolledCourses } from "@/helpers/timetableVisibility";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { Button, Checkbox, Label, Textarea } from "@courseweb/ui";
@@ -113,7 +114,10 @@ const PastReviewPage = () => {
   const rows = useMemo<PastRow[]>(() => {
     const reviews = mine.data?.reviews ?? [];
     return pastSemesters.flatMap((semester) =>
-      timetable.getSemesterCourses(semester).flatMap((course) => {
+      enrolledCourses(
+        timetable.getSemesterCourses(semester),
+        timetable.preferences,
+      ).flatMap((course) => {
         let moduleKey = "";
         try {
           moduleKey = createModuleKey(course.department, course.course);
@@ -147,6 +151,7 @@ const PastReviewPage = () => {
     mine.data?.reviews,
     pastSemesters,
     timetable.courses,
+    timetable.preferences,
     timetable.getSemesterCourses,
   ]);
 

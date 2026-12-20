@@ -22,6 +22,7 @@ import {
   getCampusFeatureLabelKey,
   isCampusBuilding,
 } from "./sceneLogic";
+import { trackEvent } from "@/lib/analytics";
 
 function supportsWebGL(): boolean {
   try {
@@ -136,6 +137,15 @@ export default function CampusMapPage() {
     : undefined;
 
   const selectIdentity = (identityId: string) => {
+    trackEvent("campus_map_interaction", {
+      action: "search_select",
+      building_id: identityId,
+    });
+    trackEvent("view_item", {
+      item_id: identityId,
+      item_category: "building",
+      open_mode: "panel",
+    });
     const next = new URLSearchParams();
     next.set("building", identityId);
     setSearchParams(next);
@@ -143,6 +153,19 @@ export default function CampusMapPage() {
 
   const selectFeature = (feature: CampusMapFeature) => {
     const next = new URLSearchParams();
+    const targetId =
+      isCampusBuilding(feature) && feature.identityId
+        ? feature.identityId
+        : feature.id;
+    trackEvent("campus_map_interaction", {
+      action: "building_select",
+      building_id: targetId,
+    });
+    trackEvent("view_item", {
+      item_id: targetId,
+      item_category: "building",
+      open_mode: "panel",
+    });
     if (isCampusBuilding(feature) && feature.identityId) {
       next.set("building", feature.identityId);
     } else {
@@ -153,6 +176,7 @@ export default function CampusMapPage() {
 
   const clearSelection = () => setSearchParams(new URLSearchParams());
   const resetCamera = () => {
+    trackEvent("campus_map_interaction", { action: "camera_reset" });
     clearSelection();
     setResetNonce((value) => value + 1);
   };

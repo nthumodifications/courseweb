@@ -11,6 +11,7 @@ interface SettingsSectionProps {
   title: string;
   children: ReactNode;
   className?: string;
+  hideHeader?: boolean;
 }
 
 export const SettingsSection = ({
@@ -18,6 +19,7 @@ export const SettingsSection = ({
   title,
   children,
   className,
+  hideHeader = false,
 }: SettingsSectionProps) => {
   const { query, isActive } = useSettingsSearch();
   const titleMatches = isActive && matchesSettingsSearch(query, { title });
@@ -31,9 +33,11 @@ export const SettingsSection = ({
         className,
       )}
     >
-      <div className="sticky top-[--header-height] z-10 border-b border-border bg-background/95 px-2 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <h2 className="text-base font-bold">{title}</h2>
-      </div>
+      {(!hideHeader || isActive) && (
+        <div className="border-b border-border py-2">
+          <h2 className="text-base font-bold">{title}</h2>
+        </div>
+      )}
       <SettingsSearchSectionProvider titleMatches={titleMatches}>
         <div className="divide-y divide-border">{children}</div>
       </SettingsSearchSectionProvider>

@@ -2,6 +2,8 @@ import * as Sentry from "@sentry/browser";
 import { useEffect } from "react";
 import { AlertOctagon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Button } from "@courseweb/ui";
+import { normalizeClientErrorName } from "@/lib/client-diagnostics";
+import { trackEvent } from "@/lib/analytics";
 import useDictionary from "@/dictionaries/useDictionary";
 export default function ErrorPage({
   error,
@@ -12,6 +14,13 @@ export default function ErrorPage({
 }>) {
   useEffect(() => {
     Sentry.captureException(error);
+    const errorType = normalizeClientErrorName(error);
+    trackEvent("exception", {
+      description: `route_boundary_${errorType.toLowerCase()}`,
+      fatal: false,
+      error_type: errorType,
+      error_source: "error_boundary",
+    });
     console.error(error);
   }, [error]);
   const dict = useDictionary();

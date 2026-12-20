@@ -2,7 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTimetableShare } from "@/hooks/useTimetableShare";
 import { useAuth } from "react-oidc-context";
-import Timetable from "@/components/Timetable/Timetable";
+import { SharedTimetable } from "@/components/Timetable/Timetable";
 import { createTimetableFromCoursesAndCustomItems } from "@/helpers/timetable";
 import { MinimalCourse } from "@/types/courses";
 import { renderTimetableSlot } from "@/helpers/timetable_course";
@@ -202,7 +202,7 @@ const ShareViewPage = () => {
             </div>
           ) : (
             <div className="flex min-w-0 flex-col gap-4">
-              <Timetable
+              <SharedTimetable
                 timetableData={timetableData}
                 renderTimetableSlot={(course, tableDim, vertical) =>
                   renderTimetableSlot(course, tableDim, vertical, false)

@@ -1,3 +1,5 @@
+import { TaBadge, usePersonalTimetable } from "./TaBadge";
+import { isTaBlock } from "@/helpers/timetableVisibility";
 import { useSettings } from "@/hooks/contexts/settings";
 import useUserTimetable, {
   DEFAULT_FIELD_ORDER,
@@ -13,6 +15,7 @@ import {
   timetableGridStart,
 } from "@/helpers/timetable";
 import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
+import { decodeCourseText } from "@/lib/course-text";
 import { CourseTimeslotData } from "@/types/timetable";
 import { scheduleTimeSlots } from "@courseweb/shared";
 import { cn } from "@courseweb/ui";
@@ -76,11 +79,14 @@ export const useTimetableSlotFields = ({
           WebkitLineClamp: Number(titleBehavior),
           overflow: "hidden",
         };
-  const fullTitle = customItem
+  const ta =
+    usePersonalTimetable() && !customItem && isTaBlock(course, preferences);
+  const title = customItem
     ? customItem.title
     : displayLang == "zh"
-      ? localizeData(course.course.name_zh)
-      : course.course.name_en;
+      ? localizeData(decodeCourseText(course.course.name_zh))
+      : decodeCourseText(course.course.name_en);
+  const [initial, ...rest] = ta ? Array.from(title.trimStart()) : [];
   const baseFontSize = TIMETABLE_FONT_SIZE_PIXELS[preferences.fontSize ?? "sm"];
   const fontFamily =
     TIMETABLE_FONT_FAMILIES[preferences.fontFamily ?? "system"];
@@ -93,8 +99,12 @@ export const useTimetableSlotFields = ({
       customRange.end > timetableGridEnd);
   const teacherName =
     displayLang == "zh"
-      ? course.course.teacher_zh?.map(localizeData).join(", ")
-      : course.course.teacher_en?.join(", ");
+      ? course.course.teacher_zh
+          ?.map((name) => localizeData(decodeCourseText(name)))
+          .join(", ")
+      : course.course.teacher_en
+          ?.map((text) => decodeCourseText(text))
+          .join(", ");
 
   const {
     containerRef: fitTextRef,
@@ -107,6 +117,7 @@ export const useTimetableSlotFields = ({
     fieldOrder,
     fontFamily,
     showCustomTime,
+    ta,
     slot: course,
     titleBehavior,
   });
@@ -133,9 +144,17 @@ export const useTimetableSlotFields = ({
               data-fit-text-title
               style={titleLineClamp}
             >
-              {displayLang == "zh"
-                ? localizeData(course.course.name_zh)
-                : course.course.name_en}
+              {ta ? (
+                <>
+                  <span className="whitespace-nowrap">
+                    <TaBadge />
+                    {initial}
+                  </span>
+                  {rest.join("")}
+                </>
+              ) : (
+                title
+              )}
             </span>
           ) : null,
         );
@@ -239,7 +258,7 @@ export const useTimetableSlotFields = ({
 
   return {
     fields,
-    fullTitle,
+    fullTitle: ta ? `(TA) ${title}` : title,
     flexAlign,
     fontFamily,
     fitTextRef,

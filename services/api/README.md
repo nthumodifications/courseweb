@@ -69,10 +69,6 @@ SUPABASE_URL=your_supabase_url
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_key
 
 # Search and external APIs (production values are maintainer-only)
-ALGOLIA_APP_ID=your_algolia_app_id
-ALGOLIA_API_KEY=your_algolia_admin_key
-ALGOLIA_BACKUP_APP_ID=optional_backup_app_id
-ALGOLIA_BACKUP_API_KEY=optional_backup_admin_key
 CALENDAR_API_KEY=optional_google_calendar_api_key
 CWA_API_KEY=optional_taiwan_weather_api_key
 
@@ -92,7 +88,6 @@ TURNSTILE_SECRET_KEY=cloudflare_turnstile_secret
 CLOUDFLARE_WORKER_ACCOUNT_ID=cf_account_id
 CLOUDFLARE_KV_SHORTLINKS_NAMESPACE=kv_namespace_id
 CLOUDFLARE_KV_API_TOKEN=kv_api_token
-NTHUMODS_OCR_BASE_URL=https://ocr.nthumods.com
 ```
 
 `DB`, `AI`, `VENUE_RATE_LIMITER`, and `AI_RATE_LIMITER` are Wrangler bindings
@@ -272,7 +267,7 @@ GET /venue/{venueId}/courses?semester=11420
 
 ### Search
 
-The website searches locally through `/search/chunk` with Supabase `/search/fallback` as the remote tier. The public `/search` API, MCP, and chat search use Supabase. The scraper still writes the Algolia index, but no runtime search path reads it.
+The website searches locally through `/search/chunk` with Supabase `/search/fallback` as the remote tier. The public `/search` API, MCP, and chat search use Supabase. Course and syllabus sync writes the search data to Supabase.
 
 #### Search Courses (GET)
 
@@ -423,14 +418,8 @@ GET /issue?tag=bug
 
 CCXP (Course and Curriculum eXchange Platform) integration provides access to official NTHU systems.
 
-#### Authentication
-
-```http
-POST /ccxp/auth/login
-Content-Type: application/x-www-form-urlencoded
-
-studentid=your_student_id&password=your_password
-```
+These endpoints act on a school session the caller already holds
+(`ACIXSTORE`). The API does not accept a student ID and password.
 
 #### Get Student Courses
 
@@ -460,7 +449,6 @@ Returns comprehensive grade information including GPA, rankings, and course grad
 - `POST /ccxp/courses/latest-enrollment` - Current enrollment data
 - `POST /ccxp/courses/hidden-course-selection` - Hidden course selection data
 - `POST /ccxp/courses/class-detailed` - Detailed class information
-- `POST /ccxp/eeclass/login` - EEClass OAuth login
 - `POST /ccxp/inthu/code` - iNTHU service code generation
 - `POST /ccxp/inthu/token` - iNTHU token management
 - `POST /ccxp/inthu/door-access-qr` - Door access QR code
@@ -607,7 +595,7 @@ bun run prisma:migration:apply:local
 
 ```
 src/
-├── config/           # Configuration files (Supabase, Algolia write/sync)
+├── config/           # Configuration files (Supabase)
 ├── headless-ais/     # CCXP system integration
 ├── scheduled/        # Scheduled tasks (syllabus scraping)
 ├── types/            # TypeScript type definitions
@@ -673,11 +661,12 @@ The API uses Prisma with SQLite/D1 for data persistence. Key models include:
 
 The API includes automated tasks for:
 
-- Course data scraping from CCXP
-- Syllabus PDF downloads
-- Algolia search index synchronization
+- PEO opening-time refreshes
+- Selection-date and semester-date refreshes
+- Usage metrics collection
 
-These run via Cloudflare Workers Cron Triggers.
+These run via Cloudflare Workers Cron Triggers. Course and syllabus scraping is
+handled by `tools/data-sync` and writes to Supabase.
 
 ## OpenAPI Documentation
 

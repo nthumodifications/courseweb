@@ -1,3 +1,4 @@
+import { timetableDayCodes, splitPeriods, type TaSlots } from "./taSlots";
 import { scheduleTimeSlots, timetableColors } from "@courseweb/shared";
 import {
   CourseTimeslotData,
@@ -374,18 +375,37 @@ export const addTimetableFractions = (data: CourseTimeslotData[]) => {
   }));
 };
 
-const timetableDayCodes = "MTWRFSU";
 const getScheduleTimeIndex = ({ time }: { time: string }) =>
   scheduleTimeSlots.findIndex((period) => period.time === time);
 
-export const createTimetableFromCourses = (
+export type TimetabledCourse = Pick<
+  MinimalCourse,
+  "raw_id" | "times" | "venues"
+>;
+
+type TimetableCourseSlot<Course> = Omit<CourseTimeslotData, "course"> & {
+  course: Course;
+};
+
+export function createTimetableFromCourses(
   data: MinimalCourse[],
-  colorMap: { [courseId: string]: string } = colorMapFromCourses(
+  colorMap?: Record<string, string>,
+  taSlots?: TaSlots,
+): CourseTimeslotData[];
+export function createTimetableFromCourses<Course extends TimetabledCourse>(
+  data: Course[],
+  colorMap?: Record<string, string>,
+  taSlots?: TaSlots,
+): TimetableCourseSlot<Course>[];
+export function createTimetableFromCourses<Course extends TimetabledCourse>(
+  data: Course[],
+  colorMap: Record<string, string> = colorMapFromCourses(
     data.map((i) => i.raw_id),
     timetableColors[Object.keys(timetableColors)[0]],
   ),
-) => {
-  const newTimetableData: CourseTimeslotData[] = [];
+  taSlots: TaSlots = {},
+): TimetableCourseSlot<Course>[] {
+  const newTimetableData: TimetableCourseSlot<Course>[] = [];
 
   data!.forEach((course) => {
     if (!hasTimes(course)) return;
@@ -441,7 +461,7 @@ export const createTimetableFromCourses = (
         const startTime = Math.min(...times);
         const endTime = Math.max(...times);
         const color = colorMap[course.raw_id] || "#555555";
-        newTimetableData.push({
+        const block = {
           course,
           venue: course.venues?.[index] ?? "",
           dayOfWeek: timetableDayCodes.indexOf(day),
@@ -449,12 +469,23 @@ export const createTimetableFromCourses = (
           endTime,
           color,
           textColor: getContrastColor(color),
-        });
+        };
+        const selected = taSlots[course.raw_id];
+        if (selected?.length) {
+          for (const { startTime, endTime } of splitPeriods(
+            block.dayOfWeek,
+            block.startTime,
+            block.endTime,
+            selected,
+          )) {
+            newTimetableData.push({ ...block, startTime, endTime });
+          }
+        } else newTimetableData.push(block);
       });
     });
   });
   return newTimetableData;
-};
+}
 
 export const colorMapFromCourses = (courseIds: string[], colors?: string[]) => {
   const colorMap: { [id: string]: string } = {};
@@ -526,7 +557,8 @@ export const createTimetableFromCoursesAndCustomItems = (
     courses.map((course) => course.raw_id),
     timetableColors[Object.keys(timetableColors)[0]],
   ),
+  taSlots?: TaSlots,
 ) => [
-  ...createTimetableFromCourses(courses, colorMap),
+  ...createTimetableFromCourses(courses, colorMap, taSlots),
   ...createTimetableFromCustomItems(customItems),
 ];

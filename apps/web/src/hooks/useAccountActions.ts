@@ -12,6 +12,7 @@ import {
   rememberPostSigninRedirect,
 } from "@/lib/credentialStorage";
 import { cleanupPushSubscriptionOnLogout } from "@/lib/push/push";
+import { trackEvent } from "@/lib/analytics";
 
 export const useAccountActions = () => {
   const {
@@ -30,11 +31,13 @@ export const useAccountActions = () => {
   const timetableSyncCol = useRxCollection("timetablesync");
 
   const handleLogin = () => {
+    trackEvent("auth_action", { action: "login_start", method: "oidc" });
     rememberPostSigninRedirect(window.location.pathname);
     signinRedirect();
   };
 
   const handleLogout = async () => {
+    trackEvent("auth_action", { action: "logout", method: "oidc" });
     const idTokenHint = user?.id_token;
     await cleanupPushSubscriptionOnLogout(user?.access_token);
     clearCredentialStorage();
@@ -54,7 +57,6 @@ export const useAccountActions = () => {
       const localStorageKeys = [
         "hasVisitedBefore",
         "theme_changable_alert",
-        "use_new_calendar",
         "timetable_vertical",
         "courses",
         "timetable_custom_items",

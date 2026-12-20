@@ -1,3 +1,5 @@
+import { cleanCourseText } from "./utils/course-text";
+
 /**
  * The course system's restrictions are a small, regular grammar. Keep this
  * module dependency-free so it can be used by the Worker and by tests without
@@ -257,7 +259,7 @@ type ParsedRestriction = {
 const parseCourseRestrictionsInternal = (
   input: string | null | undefined,
 ): ParsedRestriction => {
-  const source = typeof input === "string" ? input.trim() : "";
+  const source = typeof input === "string" ? cleanCourseText(input).trim() : "";
   if (!source)
     return {
       eligibility: { clauses: [], unparsed: [] },

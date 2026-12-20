@@ -1,7 +1,7 @@
 /**
  * @fileoverview
  * Course data scraping functions adapted from API service
- * These functions scrape course data, syllabus information, and sync to Algolia
+ * These functions scrape course data and syllabus information, then sync them to Supabase
  */
 
 import {
@@ -10,7 +10,10 @@ import {
   HTMLTableElement,
   parseHTML,
 } from "linkedom/worker";
-import { courseAudienceFacetValues } from "./course-audience-tags";
+import {
+  parseSyllabusDocument,
+  type SyllabusSections,
+} from "@courseweb/shared/course-text";
 import type { Course, Department, SyncEnvironment } from "./types";
 import {
   diffCourseRows,
@@ -20,13 +23,16 @@ import {
 } from "./course-diff";
 import {
   retryWithBackoff,
-  fullWidthToHalfWidth,
+  parseArchivedCourseRow,
   createSupabaseClient,
-  createAlgoliaClient,
   SCRAPER_USER_AGENT,
+  sleep,
 } from "./utils";
 
 const baseUrl = `https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/JH/6/6.2/6.2.9/JH629002.php`;
+
+export const isWrongCheckCode = (html: string): boolean =>
+  html.includes("驗證碼錯誤") || html.includes("Wrong check code");
 
 export const ccxpListingHasCourses = (html: string): boolean | undefined => {
   const doc = parseHTML(html).document;
@@ -287,14 +293,7 @@ export const syncCourseRows = async (
   await upsertCourses(supabase, normalizedCourses);
 };
 
-/**
- * Scrape archived courses from CCXP system
- */
-export const scrapeArchivedCourses = async (
-  env: SyncEnvironment,
-  semester: string,
-  options: { skipIfEmpty?: boolean } = {},
-): Promise<Course[]> => {
+const openCourseSession = async () => {
   // Fetch landing page with retry
   const landingPageRes = await retryWithBackoff(
     async () => {
@@ -325,7 +324,11 @@ export const scrapeArchivedCourses = async (
   const acixStore = acixStoreMatch[1];
   // Fetch OCR results with retry
   const ocrResults = await fetchOcrResult(acixStore);
-  const webLanding = parseHTML(landingPageRes).document;
+  return { landingPageRes, acixStore, ocrResults };
+};
+
+const parseDepartments = (html: string): Department[] => {
+  const webLanding = parseHTML(html).document;
 
   // Extract department options from the select element
   const selectElement = webLanding.querySelector('select[name="cou_code"]');
@@ -405,52 +408,96 @@ export const scrapeArchivedCourses = async (
 
   console.log(`Found ${departments.length} departments`);
 
-  const fetchCourses = async (
-    department: Department,
-    yearSemester: string,
-  ): Promise<string> => {
-    return await retryWithBackoff(
-      async () => {
-        const response = await fetch(baseUrl, {
-          headers: { "User-Agent": SCRAPER_USER_AGENT },
-          body: new URLSearchParams({
-            "cache-control": "max-age=0",
-            ACIXSTORE: `${acixStore}`,
-            YS: `${yearSemester.slice(0, 3)}|${yearSemester.slice(3, 5)}`,
-            cond: "a",
-            cou_code: `${department.code}`,
-            auth_num: `${ocrResults}`,
-          }),
-          method: "POST",
-        });
+  return departments;
+};
 
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
+class WrongCheckCodeError extends Error {
+  constructor() {
+    super("CCXP rejected the check code");
+  }
+}
 
-        return response
-          .arrayBuffer()
-          .then((arrayBuffer) =>
-            new TextDecoder("big5").decode(new Uint8Array(arrayBuffer)),
-          );
-      },
-      3,
-      1500,
-      `${department.code} courses`,
-    );
-  };
+const fetchCourses = async (
+  department: Department,
+  yearSemester: string,
+  { acixStore, ocrResults }: Awaited<ReturnType<typeof openCourseSession>>,
+): Promise<string> => {
+  const html = await retryWithBackoff(
+    async () => {
+      const response = await fetch(baseUrl, {
+        headers: { "User-Agent": SCRAPER_USER_AGENT },
+        body: new URLSearchParams({
+          "cache-control": "max-age=0",
+          ACIXSTORE: acixStore,
+          YS: `${yearSemester.slice(0, 3)}|${yearSemester.slice(3, 5)}`,
+          cond: "a",
+          cou_code: department.code,
+          auth_num: ocrResults,
+        }),
+        method: "POST",
+      });
 
-  let probedDepartment: { code: string; html: string } | undefined;
-  if (options.skipIfEmpty && departments.length > 0) {
-    const department = departments[0]!;
-    const html = await fetchCourses(department, semester);
-    if (shouldSkipUpcomingSemesterScrape(html)) {
-      console.log(
-        `⏭️ CCXP probe found no ${semester} courses in ${department.code}`,
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const arrayBuffer = await response.arrayBuffer();
+      return new TextDecoder("big5").decode(new Uint8Array(arrayBuffer));
+    },
+    3,
+    1500,
+    `${department.code} courses`,
+  );
+
+  if (isWrongCheckCode(html)) throw new WrongCheckCodeError();
+  return html;
+};
+
+/**
+ * Scrape archived courses from CCXP system
+ */
+export const scrapeArchivedCourses = async (
+  env: SyncEnvironment,
+  semester: string,
+  options: { skipIfEmpty?: boolean; sessionRetryDelayMs?: number } = {},
+): Promise<Course[]> => {
+  let session = await openCourseSession();
+  const departments = parseDepartments(session.landingPageRes);
+  const firstDepartment = departments[0];
+  if (!firstDepartment) {
+    throw new Error(`No CCXP departments found for ${semester}`);
+  }
+
+  const maxSessions = 5;
+  let firstDepartmentHtml: string;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      firstDepartmentHtml = await fetchCourses(
+        firstDepartment,
+        semester,
+        session,
       );
-      return [];
+      break;
+    } catch (error) {
+      if (!(error instanceof WrongCheckCodeError)) throw error;
+      if (attempt === maxSessions) {
+        throw new Error(
+          `CCXP rejected the check code after ${maxSessions} sessions for ${semester}`,
+        );
+      }
+      await sleep(options.sessionRetryDelayMs ?? 500);
+      session = await openCourseSession();
     }
-    probedDepartment = { code: department.code, html };
+  }
+
+  if (
+    options.skipIfEmpty &&
+    shouldSkipUpcomingSemesterScrape(firstDepartmentHtml)
+  ) {
+    console.log(
+      `⏭️ CCXP probe found no ${semester} courses in ${firstDepartment.code}`,
+    );
+    return [];
   }
 
   const normalizedCourses: Course[] = [];
@@ -466,9 +513,9 @@ export const scrapeArchivedCourses = async (
         console.log(`Scraping ${department.code} ${semester}...`);
 
         const text =
-          department.code === probedDepartment?.code
-            ? probedDepartment.html
-            : await fetchCourses(department, semester);
+          department === firstDepartment
+            ? firstDepartmentHtml
+            : await fetchCourses(department, semester, session);
 
         const doc = parseHTML(text).document;
         const tables = doc.querySelectorAll("table");
@@ -495,190 +542,13 @@ export const scrapeArchivedCourses = async (
             continue;
           }
 
-          const course_name = cells[1].innerHTML
-            .split("<br>")
-            .map((text) => text.trim());
-          const course_name_zh = course_name[0];
-          const course_name_en = course_name[1];
-          const course_ge_type = course_name[2];
-
-          const credit = cells[2].textContent?.trim() ?? "0";
-
-          const time: string[] = [];
-          if (cells[3].textContent?.trim()) {
-            time.push(cells[3].textContent?.trim());
-          }
-
-          const venues: string[] = [];
-          if (cells[4].textContent?.split("／")[0].trim()) {
-            venues.push(cells[4].textContent?.split("／")[0].trim());
-          }
-
-          const teacher_en: string[] = [];
-          const teacher_zh: string[] = [];
-          const teacher_names = cells[5].innerHTML.split("<br>").map((text) =>
-            text
-              .replace(/<[^>]*>/g, "")
-              .replace(/&nbsp;/gi, " ")
-              .replace(/&#160;/gi, " ")
-              .trim(),
-          );
-
-          teacher_names.forEach((name, index) => {
-            if (index % 2 === 0) {
-              teacher_zh.push(name);
-            } else {
-              teacher_en.push(name);
-            }
-          });
-
-          let reserve = 0;
-          const size_limit = cells[6].textContent?.trim() ?? "";
-          if (size_limit.includes("新生保留")) {
-            reserve = Number.parseInt(
-              size_limit.split("新生保留")[1].replace("人", ""),
-              10,
-            );
-          }
-
-          const note = cells[7].textContent?.trim() ?? "";
-          const normalizedNote = fullWidthToHalfWidth(note);
-
-          let course_restriction = "";
-          const cross_discipline: string[] = [];
-          const first_specialty: string[] = [];
-          const second_specialty: string[] = [];
-          let remark = "";
-
-          const note_html = cells[7].innerHTML.split("<br>");
-
-          note_html.forEach((text) => {
-            if (text.includes('<font color="black">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
-
-              course_restriction = cleanedText;
-            } else if (text.includes('<font color="blue">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
-
-              cleanedText.split("/").forEach((text) => {
-                cross_discipline.push(text.replace("(跨領域)", ""));
-              });
-            } else if (text.includes('<font color="#5F04B4">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
-
-              cleanedText.split("/").forEach((text) => {
-                if (text.includes("(第一專長)")) {
-                  first_specialty.push(text.replace("(第一專長)", ""));
-                } else if (text.includes("(第二專長)")) {
-                  second_specialty.push(text.replace("(第二專長)", ""));
-                }
-              });
-            } else if (text.includes('<font color="#0404B4">')) {
-              let cleanedText = text
-                .replace(/<[^>]*>/g, "")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/&#160;/gi, " ")
-                .trim();
-              // replace empty string case to be ' ' so that it will be exactly
-              // the same as sync-courses function
-              if (cleanedText !== "") remark = cleanedText;
-              else remark = " ";
-            }
-          });
-
-          const tags = [];
-          let weeks = 0;
-          if (normalizedNote.includes("16")) {
-            weeks = 16;
-          } else if (normalizedNote.includes("18")) {
-            weeks = 18;
-          }
-          if (weeks !== 0) tags.push(weeks + "週");
-
-          const hasXClass = normalizedNote.includes("X-Class");
-          if (hasXClass) tags.push("X-Class");
-          const no_extra_selection = normalizedNote.includes(
-            "《不接受加簽 No extra selection》",
-          );
-          if (no_extra_selection) tags.push("不可加簽");
-
-          const enrollment = cells[8].textContent?.trim() ?? "";
-
-          // replace empty string case to be ' ' so that it will be exactly
-          // the same as sync-courses function
-          let object = cells[9].textContent?.trim();
-          if (object === "") {
-            object = " ";
-          }
-
-          const comp: string[] = [];
-          const elect: string[] = [];
-
-          const required_optional_note_cell = (
-            rows[rowIndex + 1].querySelectorAll("td")[0] as HTMLTableCellElement
-          ).textContent
-            ?.trim()
-            .replace("/", "");
-          const required_optional_note = required_optional_note_cell
-            ?.split(",")
-            .filter((text) => text.trim() !== "");
-
-          required_optional_note?.forEach((note) => {
-            if (note.includes("必修")) {
-              comp.push(note.replace("必修", "").trim());
-            } else {
-              elect.push(note.replace("選修", "").trim());
-            }
-          });
-
-          const prerequisites = cells[10].textContent?.trim() ?? "";
-
-          const normalizedCourse = {
-            capacity: Number.parseInt(size_limit, 10),
-            course: course_id.slice(9, 13),
-            department: course_id.slice(5, 9).trim(),
-            semester: course_id.slice(0, 5),
-            class: Number.parseInt(course_id.slice(13, 15), 10).toString(),
-            name_en: course_name_en,
-            name_zh: course_name_zh,
-            teacher_en: teacher_en,
-            teacher_zh: teacher_zh,
-            credits: Number.parseInt(credit, 10),
-            reserve: reserve,
-            ge_type: course_ge_type,
-            ge_target: object,
-            language: note.includes("/Offered in English") ? "英" : "中",
-            compulsory_for: comp,
-            elective_for: elect,
-            venues: venues,
-            times: time,
-            first_specialization: first_specialty,
-            second_specialization: second_specialty,
-            cross_discipline: cross_discipline,
-            tags: tags,
-            no_extra_selection: note.includes(
-              "《不接受加簽 No extra selection》",
-            ),
-            note: remark,
-            closed_mark: "",
-            prerequisites: prerequisites,
-            restrictions: course_restriction,
-            raw_id: course_id,
-            enrolled: Number.parseInt(enrollment, 10) ?? 0,
-            updated_at: new Date().toISOString(),
-          } satisfies Course;
+          const normalizedCourse = parseArchivedCourseRow(
+            course_id,
+            cells,
+            rows[rowIndex + 1].querySelectorAll(
+              "td",
+            )[0] as HTMLTableCellElement,
+          ) satisfies Course;
           departmentCourses.push(normalizedCourse);
         }
 
@@ -712,8 +582,9 @@ export const scrapeArchivedCourses = async (
   }
   console.log(`Found ${normalizedCourses.length} courses in ${semester}`);
 
-  if (options.skipIfEmpty && normalizedCourses.length === 0) {
-    return normalizedCourses;
+  if (normalizedCourses.length === 0) {
+    if (options.skipIfEmpty) return normalizedCourses;
+    throw new Error(`No CCXP courses found for ${semester}`);
   }
 
   const supabase = createSupabaseClient(env);
@@ -756,7 +627,7 @@ const downloadPDF = async (
   env: SyncEnvironment,
   url: string,
   c_key: string,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     const file = await retryWithBackoff(
       async () => {
@@ -792,10 +663,20 @@ const downloadPDF = async (
     );
 
     console.log(`Successfully uploaded PDF for ${c_key}`);
+    return true;
   } catch (error) {
     console.error(`Failed to download/upload PDF for ${c_key}:`, error);
+    return false;
   }
 };
+
+export const parseSyllabusMarkup = (html: string): SyllabusSections | null =>
+  parseSyllabusDocument(parseHTML(html).document as unknown as ParentNode);
+
+export const isSyllabusPdfAvailable = (
+  pdfHref: string | null,
+  uploadSucceeded: boolean,
+) => Boolean(pdfHref && uploadSucceeded);
 
 /**
  * Parse content from syllabus HTML
@@ -806,32 +687,22 @@ const parseContent = async (
   c_key: string,
 ) => {
   console.log("parsing " + c_key);
-  const doc = parseHTML(html).document;
-  const brief = doc
-    .querySelectorAll("table")[4]
-    ?.querySelector(".class2")?.textContent;
-  const keywords = doc.querySelector("p")?.textContent;
-  let content = null;
-  if (
-    doc
-      .querySelectorAll("table")[5]
-      ?.querySelector(".class2")
-      ?.textContent?.includes("觀看上傳之檔案(.pdf)")
-  ) {
-    const url =
-      "https://www.ccxp.nthu.edu.tw" +
-      doc
-        .querySelectorAll("table")[5]
-        ?.querySelector(".class2 a")
-        ?.getAttribute("href");
-    await downloadPDF(env, url, c_key);
-  } else {
-    content = doc
-      .querySelectorAll("table")[5]
-      ?.querySelector(".class2")?.textContent;
-  }
+  const parsed = parseSyllabusMarkup(html);
+  if (!parsed) throw new Error("Syllabus section markup was not found");
+  const uploadSucceeded = parsed.pdfHref
+    ? await downloadPDF(
+        env,
+        new URL(parsed.pdfHref, "https://www.ccxp.nthu.edu.tw").toString(),
+        c_key,
+      )
+    : false;
 
-  return { brief, keywords, content };
+  return {
+    brief: parsed.brief,
+    keywords: parsed.keywords,
+    content: parsed.content,
+    hasFile: isSyllabusPdfAvailable(parsed.pdfHref, uploadSucceeded),
+  };
 };
 
 /**
@@ -907,6 +778,7 @@ export const scrapeSyllabus = async (
         brief: _brief,
         keywords,
         content: _content,
+        hasFile,
       } = await parseContent(env, html, raw_id);
 
       // sanitize brief and content to remove all <x> instances
@@ -921,7 +793,7 @@ export const scrapeSyllabus = async (
             brief,
             keywords: keywords?.split(",") ?? [],
             content,
-            has_file: content === null,
+            has_file: hasFile,
             updated_at: new Date().toISOString(),
           });
 
@@ -931,43 +803,6 @@ export const scrapeSyllabus = async (
         1000,
         `syllabus upsert ${raw_id}`,
       );
-
-      if (cachedCourses) {
-        // sync to algolia as well with retry
-        const algoliaCourse = {
-          ...course,
-          brief,
-          keywords: keywords?.split(",") ?? [],
-          content,
-          objectID: raw_id,
-          for_class: [
-            ...(course.elective_for || []),
-            ...(course.compulsory_for || []),
-          ],
-          separate_times: course.times.flatMap((s: string) =>
-            s.match(/.{1,2}/g),
-          ),
-          courseLevel: course.course[0] + "000",
-          audience: courseAudienceFacetValues({
-            note: course.note,
-            restrictions: course.restrictions,
-          }),
-        };
-
-        const algolia = createAlgoliaClient(env);
-        const index = algolia.initIndex("nthu_courses");
-        await retryWithBackoff(
-          async () => {
-            await index.saveObject(algoliaCourse);
-          },
-          2,
-          1000,
-          `algolia sync ${raw_id}`,
-        ).catch((error) => {
-          console.error(`Failed to sync ${raw_id} to Algolia:`, error);
-          // Don't fail the entire process for Algolia sync failures
-        });
-      }
 
       processedCount++;
       console.log(`Scraped ${raw_id} (${processedCount}/${courses.length})`);
@@ -1000,85 +835,4 @@ export const scrapeSyllabus = async (
   if (failedCount > 0) {
     console.warn(`Failed to process ${failedCount} courses`);
   }
-};
-
-/**
- * Sync courses to Algolia search index
- */
-export const syncCoursesToAlgolia = async (
-  env: SyncEnvironment,
-  semester: string,
-): Promise<void> => {
-  const supabase = createSupabaseClient(env);
-  const query = await retryWithBackoff(
-    async () => {
-      const { data, error } = await supabase
-        .from("courses")
-        .select("*, course_syllabus(brief, keywords)")
-        .eq("semester", semester);
-
-      if (error) throw new Error(`Supabase error: ${error.message}`);
-      if (!data) throw new Error("No data found");
-      return data;
-    },
-    3,
-    2000,
-    "course data fetch for Algolia sync",
-  );
-
-  const chunked = query
-    .map((m) => ({ ...m, ...m.course_syllabus }))
-    .reduce((acc, cur, i) => {
-      const index = Math.floor(i / 500);
-      acc[index] = acc[index] || [];
-      acc[index].push(cur as Course);
-      return acc;
-    }, [] as Course[][]);
-
-  const algolia = createAlgoliaClient(env);
-  let successfulChunks = 0;
-  for (const chunk of chunked) {
-    try {
-      const algoliaChunk = chunk.map(
-        ({ elective_for, compulsory_for, ...course }: any) => ({
-          ...course,
-          for_class: [...(elective_for || []), ...(compulsory_for || [])],
-          objectID: course.raw_id,
-          separate_times: course.times.flatMap((s: string) =>
-            s.match(/.{1,2}/g),
-          ),
-          courseLevel: course.course[0] + "000",
-          audience: courseAudienceFacetValues({
-            note: course.note,
-            restrictions: course.restrictions,
-          }),
-        }),
-      );
-
-      await retryWithBackoff(
-        async () => {
-          const index = algolia.initIndex("nthu_courses");
-          const { taskIDs } = await index.saveObjects(algoliaChunk);
-          console.log(
-            `Saved ${algoliaChunk.length} courses to Algolia, taskID: ${taskIDs}`,
-          );
-        },
-        3,
-        2000,
-        `Algolia chunk ${successfulChunks + 1}/${chunked.length}`,
-      );
-
-      successfulChunks++;
-    } catch (error) {
-      console.error(
-        `Error saving chunk ${successfulChunks + 1}/${chunked.length} to Algolia:`,
-        error,
-      );
-      // Continue with other chunks instead of failing completely
-    }
-  }
-
-  console.log(
-    `Synced ${successfulChunks}/${chunked.length} chunks (${query.length} courses total) to Algolia for semester ${semester}`,
-  );
 };

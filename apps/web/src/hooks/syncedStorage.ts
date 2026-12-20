@@ -586,6 +586,142 @@ export const mergeCourseStorage = <T extends Record<string, string[]>>(
   return merged as T;
 };
 
+export type CourseItemOperation =
+  | { type: "put"; semester: string; courseId: string; position: number }
+  | { type: "delete"; semester: string; courseId: string };
+
+export type CourseItemChange = {
+  semester: string;
+  courseId: string;
+  position: number;
+  rev: number;
+  deletedAt: number | null;
+};
+
+const courseItemKey = (semester: string, courseId: string) =>
+  `${semester}\u0000${courseId}`;
+type CoursePosition = { semester: string; courseId: string; position: number };
+
+/** Derive durable per-item operations from the last server value and local edit. */
+export const deriveCourseItemOperations = (
+  previous: Record<string, string[]>,
+  next: Record<string, string[]>,
+): CourseItemOperation[] => {
+  const previousPositions = new Map<string, CoursePosition>();
+  const nextPositions = new Map<string, CoursePosition>();
+  for (const [semester, courseIds] of Object.entries(previous)) {
+    courseIds.forEach((courseId, position) =>
+      previousPositions.set(courseItemKey(semester, courseId), {
+        semester,
+        courseId,
+        position,
+      }),
+    );
+  }
+  for (const [semester, courseIds] of Object.entries(next)) {
+    courseIds.forEach((courseId, position) =>
+      nextPositions.set(courseItemKey(semester, courseId), {
+        semester,
+        courseId,
+        position,
+      }),
+    );
+  }
+
+  const operations: CourseItemOperation[] = [];
+  for (const [key, previousItem] of previousPositions) {
+    if (!nextPositions.has(key)) {
+      operations.push({
+        type: "delete",
+        semester: previousItem.semester,
+        courseId: previousItem.courseId,
+      });
+    }
+  }
+  for (const [key, nextItem] of nextPositions) {
+    const previousItem = previousPositions.get(key);
+    if (
+      !previousItem ||
+      previousItem.semester !== nextItem.semester ||
+      previousItem.position !== nextItem.position
+    ) {
+      operations.push({
+        type: "put",
+        semester: nextItem.semester,
+        courseId: nextItem.courseId,
+        position: nextItem.position,
+      });
+    }
+  }
+  return operations;
+};
+
+/** Apply pulled server rows or local pending operations to an ordered value. */
+export const applyCourseItemChanges = (
+  value: Record<string, string[]>,
+  changes: CourseItemChange[],
+): Record<string, string[]> => {
+  const positions = new Map<string, CoursePosition & { rev: number }>();
+  for (const [semester, courseIds] of Object.entries(value)) {
+    courseIds.forEach((courseId, position) =>
+      positions.set(courseItemKey(semester, courseId), {
+        semester,
+        courseId,
+        position,
+        rev: 0,
+      }),
+    );
+  }
+  for (const change of [...changes].sort(
+    (left, right) => left.rev - right.rev,
+  )) {
+    const key = courseItemKey(change.semester, change.courseId);
+    if (change.deletedAt !== null) {
+      positions.delete(key);
+    } else {
+      positions.set(key, {
+        semester: change.semester,
+        courseId: change.courseId,
+        position: change.position,
+        rev: change.rev,
+      });
+    }
+  }
+
+  const grouped = new Map<string, Array<CoursePosition & { rev: number }>>();
+  for (const item of positions.values()) {
+    const items = grouped.get(item.semester) ?? [];
+    items.push(item);
+    grouped.set(item.semester, items);
+  }
+  const result: Record<string, string[]> = {};
+  for (const [semester, items] of grouped) {
+    items.sort(
+      (left, right) =>
+        left.position - right.position ||
+        left.rev - right.rev ||
+        left.courseId.localeCompare(right.courseId),
+    );
+    result[semester] = items.map((item) => item.courseId);
+  }
+  return result;
+};
+
+export const applyCourseItemOperations = (
+  value: Record<string, string[]>,
+  operations: CourseItemOperation[],
+): Record<string, string[]> =>
+  applyCourseItemChanges(
+    value,
+    operations.map((operation, index) => ({
+      semester: operation.semester,
+      courseId: operation.courseId,
+      position: operation.type === "put" ? operation.position : 0,
+      rev: Number.MAX_SAFE_INTEGER - operations.length + index,
+      deletedAt: operation.type === "delete" ? 1 : null,
+    })),
+  );
+
 export const mergeCustomTimetableStorage = <
   T extends Record<string, Array<{ id: string }>>,
 >(

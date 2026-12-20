@@ -48,6 +48,7 @@ import {
   parseSportsVenuesDeepLink,
 } from "./deep-link";
 import { hasDeepLinkRequestChanged } from "@/lib/deep-links/deep-link";
+import { trackEvent } from "@/lib/analytics";
 
 type OccupancyItem = VenueOccupancy;
 
@@ -504,6 +505,11 @@ const SportsVenuesPage = () => {
     forecast: UsageSeries | undefined,
     capacity: number,
   ) => {
+    trackEvent("campus_service_interaction", {
+      service: "sports_venues",
+      action: "open_detail",
+      target: facility.name_zh,
+    });
     setSelectedFacility(facility);
     setSelectedForecast(
       forecast?.status === "ready"
