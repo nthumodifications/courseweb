@@ -1,0 +1,26 @@
+{
+  "duration": "00:00:15.00",
+  "frames": 900,
+  "fps": 60,
+  "width": 1080,
+  "height": 1920,
+  "language": "zh-Hant",
+  "format": "H.264 / AAC stereo 48 kHz",
+  "bytes": 6275646,
+  "decode_errors": false,
+  "black_frames": false,
+  "silent_gaps": false,
+  "unexpected_frozen_sections": false,
+  "intentional_closing_brand_hold": [],
+  "soundtrack": "Original synthesized score at 128 BPM, cuts on the beat grid",
+  "semester": "115-2",
+  "courses": "9 real 115-2 courses, read from the public API on 2026-12-21",
+  "selection_dates": [
+    "第一次選課 12/28",
+    "第二次選課 1/11",
+    "第三次選課 1/19",
+    "加退選 2/12"
+  ],
+  "timetable": "Illustrative student and timetable",
+  "storyboard": "Extracted from final encoded MP4"
+}
