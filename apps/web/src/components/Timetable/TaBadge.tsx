@@ -4,10 +4,10 @@ import { createContext, useContext } from "react";
 export const PersonalTimetableContext = createContext(true);
 export const usePersonalTimetable = () => useContext(PersonalTimetableContext);
 
-export function TaMarker() {
+export function TaBadge() {
   return (
-    <span className="mr-1 inline-block text-[0.8em] font-medium text-current opacity-80">
-      (TA)
+    <span className="mr-1 inline-block rounded-sm bg-[color-mix(in_srgb,currentColor_16%,transparent)] px-1 align-middle text-[length:max(0.5rem,0.68em)] font-bold leading-tight">
+      TA
     </span>
   );
 }

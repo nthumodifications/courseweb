@@ -199,6 +199,7 @@ export const useTimetableSlotFitText = ({
   fieldOrder,
   fontFamily,
   showCustomTime,
+  ta,
   slot,
   titleBehavior,
 }: {
@@ -208,6 +209,7 @@ export const useTimetableSlotFitText = ({
   fieldOrder: readonly TimetableFieldKey[];
   fontFamily: string;
   showCustomTime: boolean;
+  ta: boolean;
   slot: CourseTimeslotData;
   titleBehavior: TimetableTitleBehavior;
 }) =>
@@ -222,6 +224,7 @@ export const useTimetableSlotFitText = ({
       fieldOrder,
       titleBehavior,
       showCustomTime,
+      ta,
       slot,
     }),
   });

@@ -1,3 +1,4 @@
+import { TaBadge } from "@/components/Timetable/TaBadge";
 import { FC, useMemo } from "react";
 import { WidgetShell } from "./WidgetShell";
 import useTime from "@/hooks/useTime";
@@ -58,7 +59,6 @@ const ScheduleWidget: FC<ScheduleWidgetProps> = ({
         ) : (
           <div className="flex flex-col gap-2">
             {todayCourses.map((slot, i) => {
-              const name = slot.title;
               return (
                 <div
                   key={slot.id || i}
@@ -69,7 +69,10 @@ const ScheduleWidget: FC<ScheduleWidgetProps> = ({
                     style={{ backgroundColor: slot.color ?? "#555555" }}
                   />
                   <div className="py-2 flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate">{name}</div>
+                    <div className="text-sm font-medium truncate">
+                      {slot.isTa && <TaBadge />}
+                      {slot.title}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       {formatInTimeZone(
                         slot.start,

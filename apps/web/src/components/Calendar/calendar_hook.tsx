@@ -39,7 +39,7 @@ import authClient from "@/config/auth";
 import { RxCollection, WithDeleted } from "rxdb";
 import useDictionary from "@/dictionaries/useDictionary";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
-import { isCourseHidden, timetableTitle } from "@/helpers/timetableVisibility";
+import { isCourseHidden, isTaCourse } from "@/helpers/timetableVisibility";
 import { trackEvent } from "@/lib/analytics";
 
 export type CalendarReplicationStatus =
@@ -457,11 +457,12 @@ export const useCalendarProvider = () => {
   // Reconciliation compares stored titles, so keep personal labels display-only.
   const displayEvents = useMemo(
     () =>
-      events.map((event) => {
-        const title = timetableTitle(event.title, event.courseId, preferences);
-        return title === event.title ? event : { ...event, title };
-      }),
-    [events, preferences],
+      events.map((event) =>
+        event.courseId && isTaCourse(event.courseId, preferences)
+          ? { ...event, isTa: true }
+          : event,
+      ),
+    [events, preferences.taCourses],
   );
 
   const displayContainer = useRef<HTMLDivElement>(null);

@@ -74,9 +74,3 @@ export function timetableCredits(
     taCount: courses.length - enrolled.length,
   };
 }
-
-export const timetableTitle = (
-  title: string,
-  id: string | null | undefined,
-  prefs: TaPreferences,
-) => (id && isTaCourse(id, prefs) ? `(TA) ${title}` : title);

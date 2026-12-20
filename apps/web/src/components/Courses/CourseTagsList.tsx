@@ -34,12 +34,14 @@ const HighlightItem: FC<
 };
 const CourseTagList = ({
   course,
+  isTa = false,
   showCredits = true,
   showEnrollment = true,
   showAdditionalTags = true,
   priority,
 }: {
   course: CourseDefinition;
+  isTa?: boolean;
   showCredits?: boolean;
   showEnrollment?: boolean;
   showAdditionalTags?: boolean;
@@ -49,6 +51,9 @@ const CourseTagList = ({
   const localizeData = useLocalizedZhData();
   return (
     <div className="flex flex-row flex-wrap gap-1 text-sm">
+      {isTa && (
+        <HighlightItem>{dict.timetable.course_actions.ta_short}</HighlightItem>
+      )}
       {showAdditionalTags && course.closed_mark && (
         <HighlightItem className="bg-destructive text-destructive-foreground">
           {localizeData(decodeCourseText(course.closed_mark))}
@@ -78,7 +83,7 @@ const CourseTagList = ({
       )}
       {showCredits && (
         <HighlightItem>
-          <span className="">
+          <span className={isTa ? "text-muted-foreground" : undefined}>
             {course.credits} {dict.course.credits}
           </span>
         </HighlightItem>

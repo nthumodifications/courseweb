@@ -14,7 +14,7 @@ import { timetableToCalendarEvent } from "@/components/Calendar/timetableToCalen
 import { createTimetableFromCourses } from "@/helpers/timetable";
 import {
   filterHiddenCourses,
-  timetableTitle,
+  isTaCourse,
 } from "@/helpers/timetableVisibility";
 import { useCalendar } from "@/components/Calendar/calendar_hook";
 import client from "@/config/api";
@@ -68,6 +68,7 @@ export type UpcomingEvent = {
   details?: string;
   color?: string;
   courseId?: string;
+  isTa?: boolean;
   course?: MinimalCourse;
   courseDate?: Pick<CourseDate, "type" | "title">;
   calendarEvent?: DisplayCalendarEvent;
@@ -433,10 +434,9 @@ const useUpcomingEvents = (
       else if (event.end > now) state = "in-progress";
       return {
         ...event,
-        title:
-          event.source === "class" || event.source === "course-date"
-            ? timetableTitle(event.title, event.courseId, preferences)
-            : event.title,
+        isTa:
+          (event.source === "class" || event.source === "course-date") &&
+          !!event.courseId && isTaCourse(event.courseId, preferences),
         state,
         startsInMinutes:
           state === "upcoming"

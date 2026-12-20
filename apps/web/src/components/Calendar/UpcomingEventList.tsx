@@ -1,3 +1,4 @@
+import { TaBadge } from "@/components/Timetable/TaBadge";
 import { FC, useMemo } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { Calendar, Clock } from "lucide-react";
@@ -60,8 +61,10 @@ const EventRow: FC<{ event: UpcomingEvent; compact: boolean }> = ({
           <Clock className="size-3" />
         )}
         <span className="whitespace-nowrap">{time}</span>
+        {compact && event.isTa && <span>TA</span>}
       </div>
       <span className="min-w-0 flex-1 truncate text-sm font-medium">
+        {!compact && event.isTa && <TaBadge />}
         {event.title}
       </span>
       {event.state === "in-progress" && (

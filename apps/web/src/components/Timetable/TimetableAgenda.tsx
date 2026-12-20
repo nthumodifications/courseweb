@@ -1,4 +1,4 @@
-import { TaMarker } from "./TaMarker";
+import { TaBadge } from "./TaBadge";
 import { isTaCourse } from "@/helpers/timetableVisibility";
 import { FC } from "react";
 import { addDays, format } from "date-fns";
@@ -171,7 +171,7 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
                         )}
                         {!slot.customItem &&
                           isTaCourse(slot.course.raw_id, preferences) && (
-                            <TaMarker />
+                            <TaBadge />
                           )}
                         {name}
                       </span>

@@ -5,7 +5,6 @@ import {
   isTaCourse,
   setTaCourse,
   timetableCredits,
-  timetableTitle,
 } from "./timetableVisibility";
 
 test("TA flags accept only true and survive only while scheduled", () => {
@@ -28,8 +27,7 @@ test("marking and unmarking a hidden class changes neither visibility nor the in
   expect(isTaCourse("a", prefs)).toBe(false);
   expect(isTaCourse("a", marked)).toBe(true);
   expect(marked.hiddenCourses).toEqual({ a: true });
-  expect(timetableTitle("Lab", "a", marked)).toBe("(TA) Lab");
-  expect(timetableTitle("Lab", "b", marked)).toBe("Lab");
+  expect(isTaCourse("b", marked)).toBe(false);
   expect(setTaCourse("a", false, marked)).toEqual(prefs);
 });
 test("credits count hidden enrolled courses and exclude TA courses", () => {

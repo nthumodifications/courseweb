@@ -110,6 +110,7 @@
     "course_actions": {
       "course_location": "开课地点",
       "location_unavailable": "这门课没有可定位的开课地点",
+      "ta_short": "助教",
       "ta_label": "我是这门课的助教 (TA)",
       "ta_hint": "不计入学分，也不会出现在评价与毕业规划导入",
       "mark_ta": "标记为助教课程",

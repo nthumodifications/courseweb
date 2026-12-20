@@ -1,3 +1,4 @@
+import { TaBadge } from "@/components/Timetable/TaBadge";
 import { eachHourOfInterval, format, addMinutes } from "date-fns";
 import { cn, Separator, getNearestTime } from "@courseweb/ui";
 import {
@@ -261,7 +262,10 @@ export const CalendarWeekContainer = ({
                 className="relative overflow-hidden rounded-md h-full p-1 flex flex-col gap-1 hover:shadow-md cursor-pointer transition-shadow select-none"
                 style={{ background: eventBackground, color: eventTextColor }}
               >
-                <div className="text-xs leading-none">{event.title}</div>
+                <div className="text-xs leading-none">
+                  {event.isTa && <TaBadge />}
+                  {event.title}
+                </div>
                 <div className="text-xs font-normal leading-none">
                   {formatTaipei(event.displayStart, "HH:mm")} -{" "}
                   {formatTaipei(cappedEnd, "HH:mm")}
@@ -331,6 +335,7 @@ export const CalendarWeekContainer = ({
                 className="text-xs leading-none font-medium"
                 style={{ color: textColor }}
               >
+                {event.isTa && <TaBadge />}
                 {event.title}
               </div>
             </div>
@@ -456,6 +461,7 @@ export const CalendarWeekContainer = ({
             style={{ background: event.color, color: event.textColor }}
           >
             <div className="text-sm leading-none line-clamp-1">
+              {event.isTa && <TaBadge />}
               {event.title}
             </div>
           </div>

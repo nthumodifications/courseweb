@@ -1,4 +1,4 @@
-import { TaMarker, usePersonalTimetable } from "./TaMarker";
+import { usePersonalTimetable } from "./TaBadge";
 import { isTaCourse, setTaCourse } from "@/helpers/timetableVisibility";
 import {
   CalendarClock,
@@ -246,11 +246,12 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
             {isEnglishCourseLanguage(course.language)
               ? dict.course.tags.english
               : dict.course.tags.chinese}
+            {ta && dialogDict.metadata_separator}
+            {ta && dict.timetable.course_actions.ta_short}
           </span>
         </div>
         <div className="flex flex-wrap items-baseline gap-1">
           <span className="text-base font-bold">
-            {ta && <TaMarker />}
             {localizeData(decodeCourseText(course.name_zh))}
           </span>
           <span className="font-medium">
@@ -300,28 +301,6 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
         </div>
       </div>
       <div className="bg-background">
-        {canMarkTa && (
-          <div className="flex items-center justify-between gap-3 px-4 pt-3">
-            <div>
-              <label htmlFor="ta-course" className="text-sm font-medium">
-                {dict.timetable.course_actions.ta_label}
-              </label>
-              <p className="text-xs text-muted-foreground" id="ta-hint">
-                {dict.timetable.course_actions.ta_hint}
-              </p>
-            </div>
-            <Switch
-              id="ta-course"
-              aria-describedby="ta-hint"
-              checked={ta}
-              onCheckedChange={(checked) =>
-                setPreferences((previous) =>
-                  setTaCourse(course.raw_id, checked, previous),
-                )
-              }
-            />
-          </div>
-        )}
         <div className="flex items-center gap-1.5 px-4 pb-3 pt-3">
           {currentColors.map((color) => (
             <button
@@ -441,6 +420,28 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
                 </span>
               )}
             </InformationRow>
+          )}
+          {canMarkTa && (
+            <div className="flex items-center justify-between gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="ta-course" className="text-sm font-medium">
+                  {dict.timetable.course_actions.ta_label}
+                </label>
+                <p className="text-xs text-muted-foreground" id="ta-hint">
+                  {dict.timetable.course_actions.ta_hint}
+                </p>
+              </div>
+              <Switch
+                id="ta-course"
+                aria-describedby="ta-hint"
+                checked={ta}
+                onCheckedChange={(checked) =>
+                  setPreferences((previous) =>
+                    setTaCourse(course.raw_id, checked, previous),
+                  )
+                }
+              />
+            </div>
           )}
         </div>
         <div className="flex items-center gap-2 border-t px-4 pb-4 pt-3">

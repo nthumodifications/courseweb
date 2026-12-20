@@ -458,6 +458,12 @@ describe("calendar recurrence", () => {
     );
   });
 
+  test("keeps personal TA status out of stored calendar events", () => {
+    expect(serializeEvent({ title: "Lab", isTa: true })).toEqual({
+      title: "Lab",
+    });
+  });
+
   test("serializes event dates and exception dates without mutating the input", () => {
     const start = localDate(2026, 9, 10, 9);
     const end = localDate(2026, 9, 10, 10);

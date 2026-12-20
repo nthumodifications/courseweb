@@ -411,7 +411,10 @@ export const getMonthForDisplay = (date: Date) => {
   });
 };
 
-export const serializeEvent = (event: Partial<CalendarEventInternal>) => {
+export const serializeEvent = ({
+  isTa: _isTa,
+  ...event
+}: Partial<CalendarEventInternal>) => {
   return {
     ...event,
     ...(event.start && { start: event.start.toISOString() }),

@@ -1,4 +1,4 @@
-import { TaMarker, usePersonalTimetable } from "./TaMarker";
+import { TaBadge, usePersonalTimetable } from "./TaBadge";
 import { isTaCourse } from "@/helpers/timetableVisibility";
 import { useSettings } from "@/hooks/contexts/settings";
 import useUserTimetable, {
@@ -118,6 +118,7 @@ export const useTimetableSlotFields = ({
     fieldOrder,
     fontFamily,
     showCustomTime,
+    ta,
     slot: course,
     titleBehavior,
   });
@@ -144,7 +145,7 @@ export const useTimetableSlotFields = ({
               data-fit-text-title
               style={titleLineClamp}
             >
-              {ta && <TaMarker />}
+              {ta && <TaBadge />}
               {title}
             </span>
           ) : null,

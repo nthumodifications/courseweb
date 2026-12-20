@@ -1,3 +1,4 @@
+import { TaBadge } from "@/components/Timetable/TaBadge";
 import { FC, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, cn } from "@courseweb/ui";
@@ -137,6 +138,7 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
                 isNoClass && "line-through text-muted-foreground",
               )}
             >
+              {event.isTa && <TaBadge />}
               {event.title}
             </div>
             {isSpecialDate && (

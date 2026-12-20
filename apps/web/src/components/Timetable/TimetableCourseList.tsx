@@ -56,7 +56,6 @@ import {
   restrictToWindowEdges,
 } from "@dnd-kit/modifiers";
 import { TimetableItemDrawer } from "./TimetableItemDrawer";
-import { TaMarker } from "./TaMarker";
 import {
   isCourseHidden,
   isTaCourse,
@@ -272,7 +271,7 @@ const TimetableCourseListItem = ({
       <TimetableItemDrawer course={course}>
         <div className="min-w-0">
           <CourseListItem
-            titlePrefix={ta ? <TaMarker /> : null}
+            isTa={ta}
             course={course as CourseDefinition}
             englishNames={displaySettings.englishNames}
             showCourseCode={displaySettings.showCourseCode}
