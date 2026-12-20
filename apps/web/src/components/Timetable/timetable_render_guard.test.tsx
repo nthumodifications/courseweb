@@ -629,6 +629,7 @@ describe("timetable provider render stability", () => {
       [PREFERENCES_KEY]: {
         hiddenCourses: { "11410-A": true },
         taCourses: { "11410-A": true, "11410-B": true, invalid: "yes" },
+        taSlots: { "11410-A": ["M1"], "11410-B": ["M2"], invalid: ["M2"] },
       },
     });
     await fixture.waitFor(
@@ -638,6 +639,10 @@ describe("timetable provider render stability", () => {
     expect(fixture.readState().taCourses).toEqual({
       "11410-A": true,
       "11410-B": true,
+    });
+    expect(fixture.readState().taSlots).toEqual({
+      "11410-A": ["M1"],
+      "11410-B": ["M2"],
     });
     expect(fixture.readState().hiddenCourses).toEqual({ "11410-A": true });
     expect(
@@ -654,6 +659,7 @@ describe("timetable provider render stability", () => {
       () => Object.keys(fixture.readState().hiddenCourses ?? {}).length === 0,
     );
     expect(fixture.readState().taCourses).toEqual({ "11410-B": true });
+    expect(fixture.readState().taSlots).toEqual({ "11410-B": ["M2"] });
     expect(fixture.readState().hiddenCourses).toEqual({});
     expect(
       JSON.parse(window.localStorage.getItem(PREFERENCES_KEY)!).value
@@ -721,6 +727,7 @@ const TimetableStateProbe = () => {
           courses,
           hiddenCourses: preferences.hiddenCourses,
           taCourses: preferences.taCourses,
+          taSlots: preferences.taSlots,
           timetableTheme,
         })}
       </output>

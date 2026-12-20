@@ -1,3 +1,4 @@
+import { coursePeriods } from "@/helpers/taSlots";
 import { usePersonalTimetable } from "./TaBadge";
 import { isTaCourse, setTaCourse } from "@/helpers/timetableVisibility";
 import {
@@ -180,6 +181,9 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
   );
   const canMarkTa =
     usePersonalTimetable() && courses[course.semester]?.includes(course.raw_id);
+  const periods = coursePeriods(course.times);
+  const selected = preferences.taSlots[course.raw_id] ?? periods;
+  const actions = dict.timetable.course_actions;
   const ta = canMarkTa && isTaCourse(course.raw_id, preferences);
   const campusMapHref = getCampusMapHref(lang, course.venues);
   const courseColor = useCourseColor(course.raw_id);
@@ -441,6 +445,71 @@ const TimetableCourseQuickAccess = ({ course }: { course: MinimalCourse }) => {
                   )
                 }
               />
+            </div>
+          )}
+          {ta && periods.length > 0 && (
+            <div className="py-2">
+              <fieldset className="min-w-0">
+                <legend className="mb-1 text-sm font-medium">
+                  {actions.ta_times}
+                </legend>
+                <div className="flex flex-wrap items-center gap-3">
+                  {CUSTOM_TIMETABLE_DAYS.map((day) => {
+                    const group = periods.filter((code) =>
+                      code.startsWith(day),
+                    );
+                    if (!group.length) return null;
+                    const label = dict.timetable.custom_items.days[day];
+                    return (
+                      <div
+                        key={day}
+                        className="flex flex-wrap items-center gap-1"
+                      >
+                        <span className="mr-1 text-xs text-muted-foreground">
+                          {label}
+                        </span>
+                        {group.map((code) => {
+                          const pressed = selected.includes(code);
+                          return (
+                            <Button
+                              key={code}
+                              type="button"
+                              size="sm"
+                              className="h-8 min-w-8 px-2 disabled:opacity-100"
+                              variant={pressed ? "default" : "outline"}
+                              aria-label={actions.ta_period
+                                .replace("{day}", label)
+                                .replace("{period}", code.slice(1))}
+                              aria-pressed={pressed}
+                              disabled={pressed && selected.length === 1}
+                              onClick={() =>
+                                setPreferences((prev) => {
+                                  const id = course.raw_id;
+                                  const current = prev.taSlots[id] ?? periods;
+                                  const next = periods.filter(
+                                    (p) => current.includes(p) !== (p === code),
+                                  );
+                                  if (!next.length) return prev;
+                                  const taSlots = { ...prev.taSlots };
+                                  if (next.length === periods.length)
+                                    delete taSlots[id];
+                                  else taSlots[id] = next;
+                                  return { ...prev, taSlots };
+                                })
+                              }
+                            >
+                              {code.slice(1)}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {actions.ta_times_hint}
+                </p>
+              </fieldset>
             </div>
           )}
         </div>

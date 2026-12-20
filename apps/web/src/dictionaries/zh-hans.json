@@ -113,8 +113,9 @@
       "ta_short": "助教",
       "ta_label": "我是这门课的助教 (TA)",
       "ta_hint": "不计入学分，也不会出现在评价与毕业规划导入",
-      "mark_ta": "标记为助教课程",
-      "unmark_ta": "取消助教标记",
+      "ta_times": "助教时段",
+      "ta_times_hint": "只有选取的时段会标示为助教",
+      "ta_period": "{day}第{period}节",
       "ta_excluded": "不含 {count} 门助教课程",
       "hide_course": "从课表隐藏课程",
       "show_course": "显示课程"

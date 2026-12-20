@@ -45,6 +45,7 @@ const DownloadTimetableComponent = () => {
     ) as MinimalCourse[],
     getSemesterCustomItems(semester),
     colorMap,
+    preferences.taSlots,
   );
 
   const handleConvert = useCallback(() => {

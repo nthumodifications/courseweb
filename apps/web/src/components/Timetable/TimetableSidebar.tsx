@@ -147,7 +147,16 @@ const TimetableSidebar = ({
     [`semester_${semester}`]: visibleCourseIds.join(","),
   });
   const taIds = visibleCourseIds.filter((id) => isTaCourse(id, preferences));
-  if (taIds.length) icsQuery.set(`ta_${semester}`, taIds.join(","));
+  if (taIds.length)
+    icsQuery.set(
+      `ta_${semester}`,
+      taIds
+        .map((id) => {
+          const slots = preferences.taSlots[id];
+          return slots?.length ? id + ":" + slots.join(".") : id;
+        })
+        .join(","),
+    );
   const icsfileLink = `${apiBase}/timetable/calendar.ics?${icsQuery}`;
   const webcalLink = toWebcalCalendarFeedUrl(icsfileLink);
 

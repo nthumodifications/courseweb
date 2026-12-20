@@ -1,3 +1,4 @@
+import { cn } from "@courseweb/ui";
 import { CourseDefinition } from "@/config/supabase";
 import useDictionary from "@/dictionaries/useDictionary";
 import { getGECType } from "@/helpers/courses";
@@ -25,7 +26,10 @@ const HighlightItem: FC<
 > = ({ children, className, ...props }) => {
   return (
     <div
-      className={`flex min-w-[52px] flex-row items-center justify-center space-x-2 rounded-md bg-muted px-1 py-1 text-xs text-foreground select-none ${className ?? ""}`}
+      className={cn(
+        `flex min-w-[52px] flex-row items-center justify-center space-x-2 rounded-md bg-muted px-1 py-1 text-xs text-foreground select-none`,
+        className,
+      )}
       {...props}
     >
       {children}
@@ -52,7 +56,9 @@ const CourseTagList = ({
   return (
     <div className="flex flex-row flex-wrap gap-1 text-sm">
       {isTa && (
-        <HighlightItem>{dict.timetable.course_actions.ta_short}</HighlightItem>
+        <HighlightItem className="bg-primary/10 text-primary font-medium">
+          {dict.timetable.course_actions.ta_short}
+        </HighlightItem>
       )}
       {showAdditionalTags && course.closed_mark && (
         <HighlightItem className="bg-destructive text-destructive-foreground">

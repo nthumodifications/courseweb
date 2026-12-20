@@ -1,3 +1,5 @@
+import { timetableDayCodes, type TaSlots } from "./taSlots";
+import { scheduleTimeSlots } from "@courseweb/shared";
 export type HiddenCourseMap = Record<string, boolean>;
 
 export const normalizeCourseFlags = (value: unknown): Record<string, true> => {
@@ -40,7 +42,7 @@ export const filterHiddenCourses = <T extends { raw_id: string }>(
   hiddenCourses: HiddenCourseMap,
 ) => courses.filter((course) => !isCourseHidden(course.raw_id, hiddenCourses));
 
-type TaPreferences = { taCourses: Record<string, true> };
+type TaPreferences = { taSlots?: TaSlots; taCourses: Record<string, true> };
 
 export const isTaCourse = (id: string, prefs: TaPreferences) =>
   prefs.taCourses[id] === true;
@@ -53,6 +55,11 @@ export function setTaCourse<T extends TaPreferences>(
   const taCourses = { ...prefs.taCourses };
   if (enabled) taCourses[id] = true;
   else delete taCourses[id];
+  if (!enabled && prefs.taSlots) {
+    const taSlots = { ...prefs.taSlots };
+    delete taSlots[id];
+    return { ...prefs, taCourses, taSlots };
+  }
   return { ...prefs, taCourses };
 }
 
@@ -73,4 +80,20 @@ export function timetableCredits(
     ),
     taCount: courses.length - enrolled.length,
   };
+}
+
+export function isTaBlock(
+  slot: { course: { raw_id: string }; dayOfWeek: number; startTime: number },
+  prefs: TaPreferences,
+) {
+  const id = slot.course.raw_id;
+  const selected = prefs.taSlots?.[id];
+  return (
+    isTaCourse(id, prefs) &&
+    (!selected?.length ||
+      selected.includes(
+        timetableDayCodes.charAt(slot.dayOfWeek) +
+          scheduleTimeSlots[slot.startTime]?.time,
+      ))
+  );
 }

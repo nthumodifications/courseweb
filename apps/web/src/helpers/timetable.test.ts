@@ -463,3 +463,24 @@ describe("legacy semester_1121 migration", () => {
     });
   });
 });
+
+test("mixed TA periods split at each boundary without losing rooms or merging days", () => {
+  const courses = [{ raw_id: "a", times: ["M8M7M6M9R6"], venues: ["lab"] }];
+  const build = (slots: string[]) =>
+    createTimetableFromCourses(courses, {}, { a: slots }).map((s) => [
+      s.dayOfWeek,
+      s.startTime,
+      s.endTime,
+      s.venue,
+    ]);
+  expect(build(["M7", "M8"])).toEqual([
+    [0, 6, 6, "lab"],
+    [0, 7, 8, "lab"],
+    [0, 9, 9, "lab"],
+    [3, 6, 6, "lab"],
+  ]);
+  expect(build([])).toEqual([
+    [0, 6, 9, "lab"],
+    [3, 6, 6, "lab"],
+  ]);
+});

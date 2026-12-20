@@ -113,8 +113,9 @@
       "ta_short": "助教",
       "ta_label": "我是這門課的助教 (TA)",
       "ta_hint": "不計入學分，也不會出現在評價與畢業規劃匯入",
-      "mark_ta": "標記為助教課程",
-      "unmark_ta": "取消助教標記",
+      "ta_times": "助教時段",
+      "ta_times_hint": "只有選取的時段會標示為助教",
+      "ta_period": "{day}第{period}節",
       "ta_excluded": "不含 {count} 門助教課程",
       "hide_course": "從課表隱藏課程",
       "show_course": "顯示課程"

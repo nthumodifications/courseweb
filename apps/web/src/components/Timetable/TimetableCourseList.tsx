@@ -5,7 +5,6 @@ import {
   GripVertical,
   Loader2,
   Settings,
-  GraduationCap,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -59,7 +58,6 @@ import { TimetableItemDrawer } from "./TimetableItemDrawer";
 import {
   isCourseHidden,
   isTaCourse,
-  setTaCourse,
   timetableCredits,
 } from "@/helpers/timetableVisibility";
 import { UnresolvedCoursesNotice } from "./UnresolvedCoursesNotice";
@@ -246,9 +244,6 @@ const TimetableCourseListItem = ({
   const { deleteCourse, colorMap, preferences, setPreferences } =
     useUserTimetable();
   const ta = isTaCourse(course.raw_id, preferences);
-  const taLabel = ta
-    ? dict.timetable.course_actions.unmark_ta
-    : dict.timetable.course_actions.mark_ta;
   const isHidden = isCourseHidden(course.raw_id, preferences.hiddenCourses);
 
   const { attributes, listeners, setNodeRef, transform, transition } =
@@ -333,26 +328,6 @@ const TimetableCourseListItem = ({
                   }
                 >
                   {isHidden ? <EyeOff /> : <Eye />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={TIMETABLE_ICON_BUTTON}
-                  title={taLabel}
-                  aria-label={taLabel}
-                  aria-pressed={ta}
-                  onClick={() =>
-                    setPreferences((previous) =>
-                      setTaCourse(
-                        course.raw_id,
-                        !isTaCourse(course.raw_id, previous),
-                        previous,
-                      ),
-                    )
-                  }
-                >
-                  <GraduationCap className={ta ? "text-primary" : undefined} />
                 </Button>
                 <Button
                   type="button"

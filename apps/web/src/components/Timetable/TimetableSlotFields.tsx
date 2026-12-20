@@ -1,5 +1,5 @@
 import { TaBadge, usePersonalTimetable } from "./TaBadge";
-import { isTaCourse } from "@/helpers/timetableVisibility";
+import { isTaBlock } from "@/helpers/timetableVisibility";
 import { useSettings } from "@/hooks/contexts/settings";
 import useUserTimetable, {
   DEFAULT_FIELD_ORDER,
@@ -80,14 +80,13 @@ export const useTimetableSlotFields = ({
           overflow: "hidden",
         };
   const ta =
-    usePersonalTimetable() &&
-    !customItem &&
-    isTaCourse(course.course.raw_id, preferences);
+    usePersonalTimetable() && !customItem && isTaBlock(course, preferences);
   const title = customItem
     ? customItem.title
     : displayLang == "zh"
       ? localizeData(decodeCourseText(course.course.name_zh))
       : decodeCourseText(course.course.name_en);
+  const [initial, ...rest] = ta ? Array.from(title.trimStart()) : [];
   const baseFontSize = TIMETABLE_FONT_SIZE_PIXELS[preferences.fontSize ?? "sm"];
   const fontFamily =
     TIMETABLE_FONT_FAMILIES[preferences.fontFamily ?? "system"];
@@ -145,8 +144,17 @@ export const useTimetableSlotFields = ({
               data-fit-text-title
               style={titleLineClamp}
             >
-              {ta && <TaBadge />}
-              {title}
+              {ta ? (
+                <>
+                  <span className="whitespace-nowrap">
+                    <TaBadge />
+                    {initial}
+                  </span>
+                  {rest.join("")}
+                </>
+              ) : (
+                title
+              )}
             </span>
           ) : null,
         );

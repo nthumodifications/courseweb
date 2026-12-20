@@ -1,3 +1,4 @@
+import { normalizeTaSlots, type TaSlots } from "@/helpers/taSlots";
 import {
   useState,
   useEffect,
@@ -119,6 +120,7 @@ export interface TimetableDisplayPreferences {
   fieldOrder: TimetableFieldKey[];
   hiddenCourses: HiddenCourseMap;
   taCourses: Record<string, true>;
+  taSlots: TaSlots;
 }
 
 export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences =
@@ -140,6 +142,7 @@ export const DEFAULT_TIMETABLE_DISPLAY_PREFERENCES: TimetableDisplayPreferences 
     fieldOrder: DEFAULT_FIELD_ORDER,
     hiddenCourses: {},
     taCourses: {},
+    taSlots: {},
   };
 
 export const normalizeTimetableDisplayPreferences = (
@@ -164,6 +167,7 @@ export const normalizeTimetableDisplayPreferences = (
       ? value.fieldOrder
       : DEFAULT_FIELD_ORDER,
   taCourses: normalizeCourseFlags(value?.taCourses),
+  taSlots: normalizeTaSlots(value?.taSlots, value?.taCourses ?? {}),
   hiddenCourses: normalizeCourseFlags(value?.hiddenCourses),
 });
 
@@ -234,6 +238,7 @@ const userTimetableContext = createContext<
     fieldOrder: DEFAULT_FIELD_ORDER,
     hiddenCourses: {},
     taCourses: {},
+    taSlots: {},
   },
   setPreferences: () => {},
   favourites: [],
@@ -302,7 +307,12 @@ const useUserTimetableProvider = (loadCourse = true) => {
           ) {
             return previousPreferences;
           }
-          return { ...normalized, hiddenCourses, taCourses };
+          return {
+            ...normalized,
+            hiddenCourses,
+            taCourses,
+            taSlots: normalizeTaSlots(normalized.taSlots, taCourses),
+          };
         });
         return updatedCourses;
       });
@@ -458,6 +468,19 @@ const useUserTimetableProvider = (loadCourse = true) => {
         Object.values(courses).flat().includes(c.raw_id),
       ),
   });
+
+  useEffect(() => {
+    if (
+      isFetching ||
+      !user_courses_data.length ||
+      !Object.keys(preferences.taSlots).length
+    )
+      return;
+    const prune = (prefs: TimetableDisplayPreferences) =>
+      normalizeTaSlots(prefs.taSlots, prefs.taCourses, user_courses_data);
+    if (!valuesEqual(prune(preferences), preferences.taSlots))
+      setPreferences((prev) => ({ ...prev, taSlots: prune(prev) }));
+  }, [isFetching, user_courses_data, preferences, setPreferences]);
 
   const getSemesterCourses = useCallback(
     (semester: keyof CourseLocalStorage | undefined) => {

@@ -1,3 +1,4 @@
+import { normalizeTaSlots, coursePeriods } from "./taSlots";
 import { expect, test } from "bun:test";
 import {
   normalizeCourseFlags,
@@ -41,4 +42,27 @@ test("credits count hidden enrolled courses and exclude TA courses", () => {
       prefs,
     ),
   ).toEqual({ totalCredits: 2, taCount: 1 });
+});
+
+test("TA selections retain only valid, scheduled periods for marked courses", () => {
+  const flags = { a: true, b: true, c: true } as const;
+  const slots = normalizeTaSlots(
+    { a: ["R6", "M7", "M7", "T1", "X2", 5, "Mn"], b: [], c: "M7", d: ["T1"] },
+    flags,
+  );
+  expect(slots).toEqual({ a: ["Mn", "M7", "T1", "R6"] });
+  const times = ["R6 M7M8", "M7"];
+  expect(coursePeriods(times)).toEqual(["M7", "M8", "R6"]);
+  expect(normalizeTaSlots(slots, flags, [{ raw_id: "a", times }])).toEqual({
+    a: ["M7", "R6"],
+  });
+  expect(
+    normalizeTaSlots(slots, pruneCourseFlags(flags, { sem: ["b"] })),
+  ).toEqual({});
+  expect(
+    setTaCourse("a", false, { taCourses: flags, taSlots: slots }).taSlots,
+  ).toEqual({});
+  expect(
+    normalizeTaSlots(slots, flags, [{ raw_id: "a", times: ["M8"] }]),
+  ).toEqual({});
 });
