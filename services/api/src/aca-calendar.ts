@@ -195,124 +195,136 @@ export function getNoClassDates(
   return dates;
 }
 
+const calendarQuery = zValidator(
+  "query",
+  z.object({
+    // check if start and end is a iso date string
+    start: z.coerce.date(),
+    end: z.coerce.date(),
+  }),
+);
+
+/** Fetches the academic calendar for [start, end], mapping upstream failures to HTTP errors. */
+const loadAcademicCalendar = async (
+  start: Date,
+  end: Date,
+  apiKey: string | undefined,
+): Promise<CalendarApiResponse[]> => {
+  if (!apiKey) {
+    console.error("CALENDAR_API_KEY is not configured");
+    throw new HTTPException(503, {
+      message: "Academic calendar is not configured",
+    });
+  }
+  try {
+    return await fetchAcademicCalendarEvents(start, end, apiKey);
+  } catch (error) {
+    if (error instanceof HTTPException) throw error;
+    if (error instanceof UpstreamHttpError) {
+      const detail = (await error.response.text())
+        .replace(/[\u0000-\u001F\u007F]+/g, " ")
+        .slice(0, 500);
+      console.error(
+        `Google Calendar request failed (${error.response.status}): ${detail}`,
+      );
+      throw new HTTPException(502, {
+        message:
+          error.response.status === 400 || error.response.status === 403
+            ? "Academic calendar upstream rejected the API key"
+            : "Academic calendar upstream is unavailable",
+      });
+    }
+    console.error("Failed to fetch academic calendar", error);
+    throw new HTTPException(502, {
+      message: "Academic calendar upstream is unavailable",
+    });
+  }
+};
+
 const app = new Hono()
-  // we using bun, write test with bun:test
-  .get(
-    "/",
-    zValidator(
-      "query",
-      z.object({
-        // check if start and end is a iso date string
-        start: z.coerce.date(),
-        end: z.coerce.date(),
+  // Dates without classes in [start, end] (holidays, 停課), for the class
+  // reminder worker. A separate route keeps "/"'s response type unchanged.
+  .get("/no-class-dates", calendarQuery, async (c) => {
+    const { start, end } = c.req.valid("query");
+    const { CALENDAR_API_KEY } = env<{ CALENDAR_API_KEY: string }>(c);
+    const calendarDatas = await loadAcademicCalendar(
+      start,
+      end,
+      CALENDAR_API_KEY,
+    );
+    return c.json([
+      ...getNoClassDates(calendarDatas, {
+        start: start.toISOString().slice(0, 10),
+        end: end.toISOString().slice(0, 10),
       }),
-    ),
-    async (c) => {
-      const { start, end } = c.req.valid("query");
-      const { CALENDAR_API_KEY } = env<{ CALENDAR_API_KEY: string }>(c);
+    ]);
+  })
+  // we using bun, write test with bun:test
+  .get("/", calendarQuery, async (c) => {
+    const { start, end } = c.req.valid("query");
+    const { CALENDAR_API_KEY } = env<{ CALENDAR_API_KEY: string }>(c);
+    const windowStart = start.toISOString().slice(0, 10);
+    const windowEnd = end.toISOString().slice(0, 10);
+    const calendarDatas = await loadAcademicCalendar(
+      start,
+      end,
+      CALENDAR_API_KEY,
+    );
 
-      if (!CALENDAR_API_KEY) {
-        console.error("CALENDAR_API_KEY is not configured");
-        throw new HTTPException(503, {
-          message: "Academic calendar is not configured",
-        });
-      }
+    const filteredCalendarDatas = calendarDatas.filter((item) => {
+      const event = {
+        id: item.id,
+        summary: item.summary,
+        date: item.start.date,
+      } satisfies AcademicCalendarEvent;
+      const selectionPeriod = parseCourseSelectionPeriods([event])[0];
+      const eventStart = selectionPeriod?.startDate ?? item.start.date;
+      const eventEnd =
+        selectionPeriod?.endDate ??
+        (() => {
+          const itemEnd = new Date(`${item.end.date}T00:00:00Z`);
+          itemEnd.setUTCDate(itemEnd.getUTCDate() - 1);
+          return itemEnd.toISOString().slice(0, 10);
+        })();
+      return eventStart <= windowEnd && eventEnd >= windowStart;
+    });
 
-      const windowStart = start.toISOString().slice(0, 10);
-      const windowEnd = end.toISOString().slice(0, 10);
-      let calendarDatas: CalendarApiResponse[];
-      try {
-        calendarDatas = await fetchAcademicCalendarEvents(
-          start,
-          end,
-          CALENDAR_API_KEY,
-        );
-      } catch (error) {
-        if (error instanceof HTTPException) throw error;
-        if (error instanceof UpstreamHttpError) {
-          const detail = (await error.response.text())
-            .replace(/[\u0000-\u001F\u007F]+/g, " ")
-            .slice(0, 500);
-          console.error(
-            `Google Calendar request failed (${error.response.status}): ${detail}`,
-          );
-          throw new HTTPException(502, {
-            message:
-              error.response.status === 400 || error.response.status === 403
-                ? "Academic calendar upstream rejected the API key"
-                : "Academic calendar upstream is unavailable",
-          });
-        }
-        console.error("Failed to fetch academic calendar", error);
-        throw new HTTPException(502, {
-          message: "Academic calendar upstream is unavailable",
-        });
-      }
-
-      if (c.req.query("noClassDates") === "true") {
-        return Response.json([
-          ...getNoClassDates(calendarDatas, {
-            start: windowStart,
-            end: windowEnd,
-          }),
-        ]);
-      }
-
-      const filteredCalendarDatas = calendarDatas.filter((item) => {
+    const storedSchedules = await readStoredSelectionSchedules(
+      (c.env as { DB?: D1Database } | undefined)?.DB,
+    );
+    const storedPhases = new Set(
+      storedSchedules.flatMap((schedule) =>
+        schedule.periods.map(
+          (period) => `${schedule.semester}:${period.phase}`,
+        ),
+      ),
+    );
+    const googleEvents = filteredCalendarDatas
+      .map((item) => {
         const event = {
-          id: item.id,
           summary: item.summary,
           date: item.start.date,
+          id: item.id,
         } satisfies AcademicCalendarEvent;
-        const selectionPeriod = parseCourseSelectionPeriods([event])[0];
-        const eventStart = selectionPeriod?.startDate ?? item.start.date;
-        const eventEnd =
-          selectionPeriod?.endDate ??
-          (() => {
-            const itemEnd = new Date(`${item.end.date}T00:00:00Z`);
-            itemEnd.setUTCDate(itemEnd.getUTCDate() - 1);
-            return itemEnd.toISOString().slice(0, 10);
-          })();
-        return eventStart <= windowEnd && eventEnd >= windowStart;
-      });
-
-      const storedSchedules = await readStoredSelectionSchedules(
-        (c.env as { DB?: D1Database } | undefined)?.DB,
-      );
-      const storedPhases = new Set(
-        storedSchedules.flatMap((schedule) =>
-          schedule.periods.map(
-            (period) => `${schedule.semester}:${period.phase}`,
+        return {
+          ...event,
+          courseSelectionPeriod: parseCourseSelectionPeriod(event),
+        };
+      })
+      .filter(
+        (event) =>
+          !event.courseSelectionPeriod ||
+          !storedPhases.has(
+            `${event.courseSelectionPeriod.semester}:${event.courseSelectionPeriod.phase}`,
           ),
-        ),
       );
-      const googleEvents = filteredCalendarDatas
-        .map((item) => {
-          const event = {
-            summary: item.summary,
-            date: item.start.date,
-            id: item.id,
-          } satisfies AcademicCalendarEvent;
-          return {
-            ...event,
-            courseSelectionPeriod: parseCourseSelectionPeriod(event),
-          };
-        })
-        .filter(
-          (event) =>
-            !event.courseSelectionPeriod ||
-            !storedPhases.has(
-              `${event.courseSelectionPeriod.semester}:${event.courseSelectionPeriod.phase}`,
-            ),
-        );
-      const scrapedEvents = selectionSchedulesToEvents(
-        storedSchedules,
-        windowStart,
-        windowEnd,
-      );
+    const scrapedEvents = selectionSchedulesToEvents(
+      storedSchedules,
+      windowStart,
+      windowEnd,
+    );
 
-      return c.json([...googleEvents, ...scrapedEvents]);
-    },
-  );
+    return c.json([...googleEvents, ...scrapedEvents]);
+  });
 
 export default app;

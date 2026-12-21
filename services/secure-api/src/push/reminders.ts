@@ -109,13 +109,12 @@ export function teachingSemester(
 
 async function readCalendar(date: string) {
   const base = process.env["COURSEWEB_API_URL"] || DEFAULT_TIMETABLE_API_URL;
-  const url = new URL("/acacalendar", base);
+  const url = new URL("/acacalendar/no-class-dates", base);
   const tomorrow = new Date(date);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   url.search = new URLSearchParams({
     start: date,
     end: tomorrow.toISOString().slice(0, 10),
-    noClassDates: "true",
   }).toString();
   const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Class calendar unavailable");

@@ -294,7 +294,7 @@ test("noClassDates returns only the requested days of an overlapping holiday", a
     }),
   ) as unknown as typeof fetch;
   const result = await app.request(
-    "/?start=2026-10-05&end=2026-10-07&noClassDates=true",
+    "/no-class-dates?start=2026-10-05&end=2026-10-07",
   );
   expect(await result.json()).toEqual(["2026-10-05", "2026-10-06"]);
 });
