@@ -13,6 +13,7 @@ const lazySettings = (name: SettingsExport): SettingsComponent =>
 export const WIDGET_SETTINGS_REGISTRY: Partial<
   Record<WidgetType, SettingsComponent>
 > = {
+  talks: lazySettings("TalksWidgetSettings"),
   bus: lazySettings("BusWidgetSettings"),
   weather: lazySettings("WeatherWidgetSettings"),
   countdown: lazySettings("CountdownWidgetSettings"),

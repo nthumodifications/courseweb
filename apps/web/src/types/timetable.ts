@@ -21,6 +21,8 @@ export type CustomTimetableSlot = {
 };
 
 export type CustomTimetableItem = {
+  /** Single occurrence in Asia/Taipei. Omit for a weekly item. */
+  date?: string;
   id: string;
   title: string;
   shortCode?: string;

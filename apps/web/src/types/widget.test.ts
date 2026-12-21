@@ -73,7 +73,7 @@ describe("widget dashboard config migration", () => {
     expect(migrated.widgets.at(-1)).toEqual({
       id: "course-selection-default",
       type: "course-selection",
-      order: 17,
+      order: Math.max(...saved.widgets.map((widget) => widget.order)) + 1,
       enabled: true,
     });
     expect(needsDashboardConfigMigration(saved)).toBe(true);

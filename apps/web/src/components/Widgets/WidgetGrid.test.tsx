@@ -36,6 +36,7 @@ const widgetModules = [
   ["./ShopsWidget", "shops"],
   ["./UpcomingEventsWidget", "upcoming-events"],
   ["./GradesWidget", "grades"],
+  ["./TalksWidget", "talks"],
   ["./AnnouncementsWidget", "announcements"],
 ] as const;
 

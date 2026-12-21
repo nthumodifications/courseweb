@@ -1691,6 +1691,23 @@
           "grades": {
             "title": "Grades and GPA"
           },
+          "talks": {
+            "title": "Department talks",
+            "choose": "Choose departments in settings",
+            "follow": "Departments to follow",
+            "search": "Search departments",
+            "empty": "No upcoming talks",
+            "add": "Add to timetable",
+            "added": "Added",
+            "goal": "Semester goal (0 turns it off)",
+            "progress": "Attended this semester",
+            "attended": "Attended",
+            "mark": "Mark attended",
+            "loading": "Loading…",
+            "tba": "Time TBA",
+            "upcoming": "Upcoming",
+            "past": "Past"
+          },
           "announcements": {
             "title": "Campus announcements"
           }

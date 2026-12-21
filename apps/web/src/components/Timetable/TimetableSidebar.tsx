@@ -252,6 +252,7 @@ const TimetableSidebar = ({
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {[
+                              item.date,
                               formatCustomItemSlots(
                                 item,
                                 dict.timetable.custom_items.days,

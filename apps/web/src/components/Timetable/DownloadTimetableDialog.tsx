@@ -1,3 +1,4 @@
+import { appendDatedItems } from "@/helpers/datedItems";
 import useDictionary from "@/dictionaries/useDictionary";
 import { Download, Image, Loader2 } from "lucide-react";
 import Timetable from "./Timetable";
@@ -248,14 +249,26 @@ const DownloadTimetableDialog = ({
   children?: ReactNode;
 }) => {
   const dict = useDictionary();
-  const { preferences, setPreferences } = useUserTimetable();
+  const { preferences, setPreferences, semesterCustomItems, semester } =
+    useUserTimetable();
 
   const handleDownloadCalendar = async () => {
     const filename = `${new Date().toISOString()}_timetable.ics`;
     try {
-      const res = await fetch(icsfileLink);
+      const hasCourses = new URL(
+        icsfileLink,
+        window.location.href,
+      ).searchParams.get("semester_" + semester);
+      const res = hasCourses
+        ? await fetch(icsfileLink)
+        : new Response(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//NTHUMods//Timetable//EN\r\nEND:VCALENDAR",
+          );
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
-      const blob = await res.blob();
+      const blob = new Blob(
+        [appendDatedItems(await res.text(), semesterCustomItems)],
+        { type: "text/calendar;charset=utf-8" },
+      );
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
