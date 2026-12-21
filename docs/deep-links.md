@@ -195,7 +195,7 @@ Duplicate parameters: `first-value`.
 
 | Parameter | Description | Accepted values | Example |
 | --- | --- | --- | --- |
-| `#section` | 設定頁可定位的 section 或 setting hash。 A settings section or setting hash that the page can scroll to. | `general`, `appearance`, `account`, `notifications`, `ai`, `setting-language`, `setting-home-campus`, `setting-academic-calendar`, `setting-navigation`, `setting-dark-mode`, `setting-compact-header`, `setting-theme`, `setting-timetable-appearance`, `setting-custom-css`, `setting-account`, `setting-sync-status`, `setting-ccxp-import`, `setting-restore-backup`, `setting-analytics`, `setting-notifications-device`, `setting-notifications-course-changes`, `setting-notifications-announcement-digest`, `setting-notifications-test`, `setting-ai-department`, `setting-ai-entrance-year`, `setting-ai-api-key`, `setting-ai-api-key-value` | `account` |
+| `#section` | 設定頁可定位的 section 或 setting hash。 A settings section or setting hash that the page can scroll to. | `general`, `appearance`, `account`, `notifications`, `ai`, `setting-language`, `setting-home-campus`, `setting-academic-calendar`, `setting-navigation`, `setting-dark-mode`, `setting-compact-header`, `setting-theme`, `setting-timetable-appearance`, `setting-custom-css`, `setting-account`, `setting-sync-status`, `setting-ccxp-import`, `setting-restore-backup`, `setting-analytics`, `setting-app-badge`, `setting-notifications-device`, `setting-notifications-course-changes`, `setting-notifications-announcement-digest`, `setting-notifications-test`, `setting-ai-department`, `setting-ai-entrance-year`, `setting-ai-api-key`, `setting-ai-api-key-value` | `account` |
 
 Examples:
 

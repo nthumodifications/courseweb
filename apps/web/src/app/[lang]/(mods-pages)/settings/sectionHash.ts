@@ -23,6 +23,7 @@ export const SETTINGS_SETTING_IDS = [
   "setting-ccxp-import",
   "setting-restore-backup",
   "setting-analytics",
+  "setting-app-badge",
   "setting-notifications-device",
   "setting-notifications-course-changes",
   "setting-notifications-announcement-digest",
@@ -95,6 +96,10 @@ const SETTING_TO_TARGET: Record<SettingsSettingId, ResolvedSettingsHash> = {
     settingId: "setting-restore-backup",
   },
   "setting-analytics": { section: "account", settingId: "setting-analytics" },
+  "setting-app-badge": {
+    section: "notifications",
+    settingId: "setting-app-badge",
+  },
   "setting-notifications-device": {
     section: "notifications",
     settingId: "setting-notifications-device",

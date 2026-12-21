@@ -1,4 +1,10 @@
 {
+  "app_shortcuts": {
+    "today": "今日／下一堂課",
+    "timetable": "課表",
+    "bus": "校車",
+    "courses": "搜尋課程"
+  },
   "a11y": {
     "close": "關閉",
     "clear": "清除",
@@ -1472,6 +1478,12 @@
       "logout": "登出"
     },
     "notifications": {
+      "badge": {
+        "title": "App 圖示標記",
+        "off": "關閉",
+        "classes": "今天剩餘課程數",
+        "changes": "未讀課程變更"
+      },
       "title": "通知",
       "device": {
         "title": "在此裝置開啟通知"

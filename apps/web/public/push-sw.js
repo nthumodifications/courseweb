@@ -20,6 +20,16 @@ function normalizePushPayload(value) {
     : {};
 }
 
+async function badgeCoursePush(tag) {
+  if (!(tag?.startsWith("course-change:") || tag === "course-changes-summary"))
+    return;
+  if (!self.navigator?.setAppBadge || !self.caches) return;
+  const cache = await self.caches.open("app-badge");
+  // Push summaries lack individual notice IDs. Show a dot until the app reconciles.
+  if (await cache.match("/course-changes-enabled"))
+    await self.navigator.setAppBadge();
+}
+
 self.addEventListener("push", (event) => {
   let parsedPayload;
   try {
@@ -35,13 +45,16 @@ self.addEventListener("push", (event) => {
   const url = safeNotificationUrl(payload.url) ?? "/";
 
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      tag,
-      icon: PUSH_ICON,
-      badge: PUSH_BADGE,
-      data: { url },
-    }),
+    Promise.all([
+      badgeCoursePush(tag).catch(() => {}),
+      self.registration.showNotification(title, {
+        body,
+        tag,
+        icon: PUSH_ICON,
+        badge: PUSH_BADGE,
+        data: { url },
+      }),
+    ]),
   );
 });
 

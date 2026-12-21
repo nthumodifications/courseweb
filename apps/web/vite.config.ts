@@ -1,3 +1,5 @@
+import { app_shortcuts as names } from "./src/dictionaries/zh.json";
+import { app_shortcuts as descriptions } from "./src/dictionaries/en.json";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -88,6 +90,18 @@ export default defineConfig(({ mode }) => ({
         orientation: "any",
         start_url: "https://nthumods.com",
         lang: "zh",
+        shortcuts: (Object.keys(names) as (keyof typeof names)[]).map(
+          (route) => ({
+            name: names[route],
+            description: descriptions[route],
+            url: "/zh/" + route,
+            icons: [96, 192].map((size) => ({
+              src: "/images/icons/" + route + "-" + size + ".png",
+              sizes: size + "x" + size,
+              type: "image/png",
+            })),
+          }),
+        ),
         dir: "auto",
         theme_color: "#7e1083",
         icons: [
