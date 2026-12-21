@@ -88,7 +88,11 @@ async function download(url: URL) {
   const signal = AbortSignal.timeout(10000);
   for (let hop = 0; hop <= 3; hop++) {
     await checkHost(url.hostname, signal);
+    // Fetching the user's calendar link is the feature. Every hop is
+    // validated first: calendarUrl() (https, public hostname, no port or
+    // credentials) and checkHost() (DNS resolves only to public unicast).
     const response = await fetch(url.href, {
+      // NOSONAR (validated above)
       redirect: "manual",
       signal,
       headers: { Accept: "text/calendar" },
@@ -209,7 +213,9 @@ export default new Hono<{ Bindings: Bindings }>().get(
     ).join("");
     try {
       const cache = getDefaultCache();
-      const key = new Request(new URL("/_feeds/" + hash, c.req.url).href);
+      // Cache key on our own origin, derived from a SHA-256 hash: no request
+      // is sent to this URL.
+      const key = new Request(new URL("/_feeds/" + hash, c.req.url).href); // NOSONAR
       const hit = await cache?.match(key).catch(() => undefined);
       const text = hit ? await hit.text() : await download(url);
       const data = parseCalendar(text, from, to);
