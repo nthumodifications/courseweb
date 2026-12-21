@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -10,11 +10,15 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@courseweb/ui";
-import { ChevronDown, Filter as FilterIcon } from "lucide-react";
+import { Check, ChevronDown, Filter as FilterIcon } from "lucide-react";
 import type { MinimalCourse } from "@/types/courses";
 import { popoverScrollInDialogProps } from "../student/planner/course-picker/popoverScrollInDialog";
 import useDictionary from "@/dictionaries/useDictionary";
-import { useClearRefinements } from "react-instantsearch";
+import {
+  useClearRefinements,
+  useInstantSearch,
+  useToggleRefinement,
+} from "react-instantsearch";
 import {
   FILTER_SECTION_IDS,
   MORE_FILTER_SECTION_IDS,
@@ -35,6 +39,7 @@ export type FilterSectionConfig = {
   label: string;
   count: number;
   children: ReactNode;
+  trailingChip?: ReactNode;
   contentClassName?: string;
 };
 
@@ -42,6 +47,13 @@ type FilterBarLabels = {
   sections: Record<FilterSectionId, string>;
   more: string;
 };
+
+const chipClassName = (active: boolean) =>
+  `h-8 shrink-0 rounded-full px-3 text-sm font-medium ${
+    active
+      ? "bg-primary/10 text-primary hover:bg-primary/10"
+      : "bg-surface text-foreground hover:bg-muted"
+  }`;
 
 export const FilterChip = ({
   label,
@@ -59,11 +71,7 @@ export const FilterChip = ({
       <Button
         type="button"
         variant="ghost"
-        className={`h-8 shrink-0 rounded-full px-3 text-sm font-medium ${
-          count > 0
-            ? "bg-primary/10 text-primary hover:bg-primary/10"
-            : "bg-surface text-foreground hover:bg-muted"
-        }`}
+        className={chipClassName(count > 0)}
       >
         {icon}
         <span>{count > 0 ? `${label} · ${count}` : label}</span>
@@ -214,15 +222,17 @@ export const FilterBarLayout = ({
 }) => (
   <div className="flex w-full min-w-0 flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible">
     {primarySections.map((section) => (
-      <FilterChipPopover
-        key={section.id}
-        attribute={section.attribute}
-        label={section.label}
-        count={section.count}
-        contentClassName={section.contentClassName}
-      >
-        {section.children}
-      </FilterChipPopover>
+      <Fragment key={section.id}>
+        <FilterChipPopover
+          attribute={section.attribute}
+          label={section.label}
+          count={section.count}
+          contentClassName={section.contentClassName}
+        >
+          {section.children}
+        </FilterChipPopover>
+        {section.trailingChip}
+      </Fragment>
     ))}
     <MoreFiltersChip
       label={moreLabel}
@@ -236,6 +246,7 @@ export const FilterBarLayout = ({
 
 export const FilterBarContent = ({
   labels,
+  seatsChip,
   counts,
   selectedCourses,
   openSections,
@@ -243,6 +254,7 @@ export const FilterBarContent = ({
   resetControl,
 }: {
   labels: FilterBarLabels;
+  seatsChip?: ReactNode;
   counts: FilterSectionCounts;
   selectedCourses: MinimalCourse[];
   openSections: string[];
@@ -253,6 +265,7 @@ export const FilterBarContent = ({
     id,
     attribute: FILTER_ATTRIBUTES[id],
     label: labels.sections[id],
+    trailingChip: id === "time" ? seatsChip : undefined,
     count: counts[id],
     contentClassName: id === "time" ? "w-96" : "w-80",
     children: <CourseFilterBody id={id} selectedCourses={selectedCourses} />,
@@ -276,6 +289,10 @@ const FilterBar = ({
   selectedCourses: MinimalCourse[];
 }) => {
   const dict = useDictionary();
+  const { refine } = useToggleRefinement({ attribute: "hasSeats" });
+  // Reflect clicks and resets even while the next search response is pending.
+  const { indexUiState } = useInstantSearch();
+  const isRefined = Boolean(indexUiState.toggle?.hasSeats);
   const [timeMode, setTimeMode] = useState<TimeFilterMode>("includes");
   const counts = useCourseFilterCounts(timeMode);
   const { openSections, onOpenChange } = useFilterSectionPreferences(
@@ -296,6 +313,18 @@ const FilterBar = ({
     <TimeFilterModeProvider mode={timeMode} setMode={setTimeMode}>
       <FilterBarContent
         labels={labels}
+        seatsChip={
+          <Button
+            type="button"
+            variant="ghost"
+            className={chipClassName(isRefined)}
+            aria-pressed={isRefined}
+            onClick={() => refine({ isRefined })}
+          >
+            {isRefined && <Check className="h-4 w-4" aria-hidden="true" />}
+            {dict.course.refine.has_seats}
+          </Button>
+        }
         counts={counts}
         selectedCourses={selectedCourses}
         openSections={openSections}

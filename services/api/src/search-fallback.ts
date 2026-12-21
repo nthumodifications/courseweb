@@ -338,6 +338,10 @@ export const getCourseHit = (course: CourseRow): CourseHit => {
 };
 
 const getFacetValues = (course: CourseHit, attribute: string): string[] => {
+  if (attribute === "hasSeats") {
+    const { capacity, enrolled } = course;
+    return [String(capacity != null && capacity > 0 && enrolled < capacity)];
+  }
   const value = course[attribute as keyof CourseHit];
   if (attribute === "courseLevel") return [course.courseLevel];
   if (attribute === "separate_times") return course.separate_times;

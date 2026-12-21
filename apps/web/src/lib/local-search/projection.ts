@@ -1,3 +1,4 @@
+import { remainingSeats } from "@/lib/course-seats";
 import { timeMaskForRecord } from "./time-mask";
 import {
   cleanSyllabusFields,
@@ -21,6 +22,7 @@ export const LOCAL_FACETS = [
   "tags",
   "audience",
   "venues",
+  "hasSeats",
 ] as const;
 
 export type LocalFacet = (typeof LOCAL_FACETS)[number];
@@ -246,6 +248,8 @@ export const facetValues = (
     values = record.courseLevel ? [record.courseLevel] : [];
   else if (attribute === "separate_times") values = record.separate_times;
   else if (attribute === "for_class") values = record.for_class;
+  else if (attribute === "hasSeats")
+    values = [String((remainingSeats(record) ?? 0) > 0)];
   else if (attribute === "times") values = record.times;
   else {
     const value = record[attribute];
