@@ -69,7 +69,7 @@ export function ResponsiveDialog({
       onOpenChange={onOpenChange}
       dismissible={drawerDismissible}
     >
-      <DrawerContent className="max-h-[90dvh]">
+      <DrawerContent className="max-h-[90dvh] outline-none">
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
           {description && <DrawerDescription>{description}</DrawerDescription>}

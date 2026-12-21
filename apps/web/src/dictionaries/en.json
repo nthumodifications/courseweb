@@ -1756,18 +1756,21 @@
   },
   "pwa": {
     "install": "Install",
-    "title": "Install NTHUMods",
-    "description": "Add NTHUMods to your home screen for quick access.",
-    "ios": {
-      "share": "Tap the Share button at the bottom of Safari",
-      "home_screen": "Scroll down and tap \"Add to Home Screen\"",
-      "confirm": "Tap \"Add\" to confirm"
-    },
-    "android": {
-      "intro": "To install this app on your device:",
-      "address_bar": "Look for the install icon in your browser's address bar",
-      "menu": "Or choose \"Install app\" from your browser's menu"
-    }
+    "settings": "Install NTHUMods",
+    "title": "Add NTHUMods to your home screen",
+    "decline": "No thanks",
+    "done": "Got it",
+    "launch": "Launch it like an app with one tap",
+    "timetable": "Check your timetable without opening a browser",
+    "reminders": "Get notified when your classes change",
+    "share": "Tap Share in Safari",
+    "home_screen": "Scroll down and select “Add to Home Screen”",
+    "confirm": "Tap “Add” in the top right",
+    "safari": "Copy the link and open it in Safari. Tap Share, then “Add to Home Screen”.",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "manual": "Copy the link below manually",
+    "error": "Installation failed. Refresh the page and try again."
   },
   "static": {
     "team_title": "Team",

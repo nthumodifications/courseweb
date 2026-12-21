@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  useInstallVariant,
+  requestInstallHint,
+} from "@/components/PWA/installStore";
 import useDictionary from "@/dictionaries/useDictionary";
 import { useSettings } from "@/hooks/contexts/settings";
 import { useTheme } from "@/hooks/contexts/theme";
@@ -92,6 +96,7 @@ const SettingsPage = () => {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const location = useLocation();
   const dict = useDictionary();
+  const installVariant = useInstallVariant();
 
   const [activeCategory, setActiveCategory] =
     useState<SettingsSectionId>("general");
@@ -403,6 +408,13 @@ const SettingsPage = () => {
               }
             />
 
+            {installVariant && (
+              <SettingActionRow
+                id="setting-install"
+                title={dict.pwa.settings}
+                onClick={requestInstallHint}
+              />
+            )}
             <SettingActionRow
               id="setting-navigation"
               title={navRowTitle}

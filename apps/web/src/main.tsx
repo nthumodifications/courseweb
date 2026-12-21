@@ -1,4 +1,5 @@
 import "@/lib/semester-runtime";
+import "@/components/PWA/installStore";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";

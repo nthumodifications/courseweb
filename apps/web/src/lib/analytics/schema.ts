@@ -453,6 +453,9 @@ export interface AnalyticsEventMap {
   };
   pwa_lifecycle: {
     action:
+      | "hint_shown"
+      | "hint_dismissed"
+      | "prompt_error"
       | "prompt_available"
       | "prompt_click"
       | "prompt_accepted"
