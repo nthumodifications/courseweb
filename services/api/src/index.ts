@@ -1,3 +1,4 @@
+import externalCalendar from "./external-calendar";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { cors } from "hono/cors";
@@ -58,6 +59,7 @@ export type Bindings = {
   SEMESTER_LLM_MODEL?: string;
   AI?: Ai;
   VENUE_RATE_LIMITER: RateLimit;
+  EXTERNAL_CALENDAR_RATE_LIMITER?: RateLimit;
   AI_RATE_LIMITER?: RateLimit;
   MCP_RATE_LIMITER?: RateLimit;
   SEARCH_RATE_LIMITER?: RateLimit;
@@ -94,6 +96,7 @@ export const app = new Hono<{ Bindings: Bindings }>()
   })
   .route("/acacalendar", acaCalendar)
   .route("/calendar", calendarProxy)
+  .route("/calendar", externalCalendar)
   .route("/timetable", timetableIcs)
   .route("/weather", weather)
   .route("/course", course)

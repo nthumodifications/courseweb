@@ -1620,6 +1620,23 @@
     },
     "calendar": {
       "title": "Today Page",
+      "external": {
+        "title": "Subscribe to an external calendar",
+        "link": "iCal link",
+        "name": "Calendar name",
+        "add": "Subscribe",
+        "loading": "Reading calendar…",
+        "error": "Couldn’t load this calendar. Check the link and sharing permissions.",
+        "duplicate": "You’re already subscribed to this calendar.",
+        "privacy": "Your link is saved to your account for sync. NTHUMods servers use it to fetch the calendar.",
+        "help": "Where can I find the link?",
+        "google": "Under Integrate calendar, copy the secret iCal address.",
+        "icloud": "Turn on Public Calendar and copy the link.",
+        "outlook": "Under Shared calendars, publish your calendar and copy the ICS link.",
+        "show": "Show calendar",
+        "remove": "Unsubscribe",
+        "invalid": "Enter an HTTPS or webcal link."
+      },
       "academic_calendar": {
         "title": "NTHU Academic Calendar"
       },

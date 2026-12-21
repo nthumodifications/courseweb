@@ -1,3 +1,4 @@
+import { useEventsWithSubscriptions } from "@/components/Calendar/useExternalCalendars";
 import { useMemo } from "react";
 import { format } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
@@ -243,7 +244,7 @@ const useUpcomingEvents = (
 ): UseUpcomingEventsResult => {
   const semesterInfo = useSemesters();
   const clock = useTime(60 * 1000);
-  const { events: calendarEvents } = useCalendar();
+  const { events: localEvents } = useCalendar();
   const {
     courses,
     colorMap,
@@ -271,6 +272,11 @@ const useUpcomingEvents = (
   const windowEnd = useMemo(
     () => addTaipeiDays(windowStart, windowDays),
     [windowStart, windowDays],
+  );
+  const calendarEvents = useEventsWithSubscriptions(
+    localEvents,
+    windowStart,
+    new Date(+windowEnd - 1),
   );
   const includeAcademicCalendar =
     showAcademicCalendar && (options.includeAcademicCalendar ?? true);

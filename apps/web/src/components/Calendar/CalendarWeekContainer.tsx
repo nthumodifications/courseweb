@@ -1,3 +1,4 @@
+import { useEventsWithSubscriptions } from "./useExternalCalendars";
 import { TaBadge } from "@/components/Timetable/TaBadge";
 import { eachHourOfInterval, format, addMinutes } from "date-fns";
 import { cn, Separator, getNearestTime } from "@courseweb/ui";
@@ -46,7 +47,17 @@ export const CalendarWeekContainer = ({
   displayWeek: Date[];
   overlayEvents?: CalendarEventInternal[];
 }) => {
-  const { events, addEvent, displayContainer, HOUR_HEIGHT } = useCalendar();
+  const {
+    events: localEvents,
+    addEvent,
+    displayContainer,
+    HOUR_HEIGHT,
+  } = useCalendar();
+  const events = useEventsWithSubscriptions(
+    localEvents,
+    displayWeek[0],
+    displayWeek[displayWeek.length - 1],
+  );
   const { language, showAcademicCalendar } = useSettings();
   const dict = useDictionary();
   const { courses } = useUserTimetable();

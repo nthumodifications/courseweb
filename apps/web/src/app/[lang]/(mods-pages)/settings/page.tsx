@@ -1,4 +1,5 @@
 "use client";
+import { ExternalCalendarSettings } from "./ExternalCalendarSettings";
 
 import useDictionary from "@/dictionaries/useDictionary";
 import { useSettings } from "@/hooks/contexts/settings";
@@ -402,6 +403,8 @@ const SettingsPage = () => {
                 />
               }
             />
+
+            <ExternalCalendarSettings />
 
             <SettingActionRow
               id="setting-navigation"

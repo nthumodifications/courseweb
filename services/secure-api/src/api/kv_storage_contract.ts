@@ -8,6 +8,7 @@ export const validKeys = [
   "user_defined_colors",
   "timetable_custom_items",
   "grades",
+  "external_calendars",
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

@@ -1,3 +1,4 @@
+import { useEventsWithSubscriptions } from "./useExternalCalendars";
 import { TaBadge } from "@/components/Timetable/TaBadge";
 import {
   differenceInTaipeiCalendarDays,
@@ -36,7 +37,12 @@ export const CalendarMonthContainer = ({
   displayMonth: Date[];
   onChangeView: (view: "week", date: Date) => void;
 }) => {
-  const { events } = useCalendar();
+  const { events: localEvents } = useCalendar();
+  const events = useEventsWithSubscriptions(
+    localEvents,
+    displayMonth[0],
+    displayMonth[displayMonth.length - 1],
+  );
   const { language, showAcademicCalendar } = useSettings();
   const dict = useDictionary();
   const { courses } = useUserTimetable();

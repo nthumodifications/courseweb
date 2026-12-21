@@ -1620,6 +1620,23 @@
     },
     "calendar": {
       "title": "行事曆頁面",
+      "external": {
+        "title": "訂閱外部行事曆",
+        "link": "iCal 連結",
+        "name": "行事曆名稱",
+        "add": "訂閱",
+        "loading": "正在讀取行事曆…",
+        "error": "無法讀取行事曆，請確認連結與分享權限。",
+        "duplicate": "已訂閱這個行事曆。",
+        "privacy": "連結會儲存在你的帳號中以便跨裝置同步，並由 NTHUMods 伺服器讀取行事曆。",
+        "help": "在哪裡取得連結？",
+        "google": "在「整合日曆」中複製 iCal 格式的私人網址。",
+        "icloud": "開啟「公開的行事曆」並複製連結。",
+        "outlook": "在「共用行事曆」中發佈行事曆，複製 ICS 連結。",
+        "show": "顯示行事曆",
+        "remove": "取消訂閱",
+        "invalid": "請輸入 HTTPS 或 webcal 連結。"
+      },
       "academic_calendar": {
         "title": "清大校曆"
       },

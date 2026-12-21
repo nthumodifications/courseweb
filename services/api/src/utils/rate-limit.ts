@@ -11,6 +11,7 @@ export interface RateLimitOptions {
   limiter: keyof Pick<
     Bindings,
     | "VENUE_RATE_LIMITER"
+    | "EXTERNAL_CALENDAR_RATE_LIMITER"
     | "AI_RATE_LIMITER"
     | "MCP_RATE_LIMITER"
     | "SEARCH_RATE_LIMITER"
