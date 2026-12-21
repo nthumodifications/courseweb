@@ -37,10 +37,13 @@ const SemesterDataRevalidator = () => {
   return null;
 };
 
-// Keep the default rule (successful queries only): a pending query carries a
-// Promise, which IndexedDB cannot clone, so the whole snapshot would fail.
+// Failed background refreshes retain the last successful feed. Never include
+// pending queries, whose promises cannot be cloned into IndexedDB.
 export const shouldPersistQuery = (query: Query) =>
-  defaultShouldDehydrateQuery(query) &&
+  (defaultShouldDehydrateQuery(query) ||
+    (query.queryKey[0] === "external-calendar" &&
+      query.state.status === "error" &&
+      query.state.data !== undefined)) &&
   query.queryKey[0] !== "issues" &&
   query.queryKey[0] !== "issue-report";
 
@@ -51,7 +54,25 @@ const ReactQuery = ({
   persister = createIDBPersister("nthumods_queries"),
 }: ReactQueryProps) => {
   const persistOptions = {
-    persister,
+    maxAge: 7 * 86400000,
+    persister: {
+      ...persister,
+      restoreClient: async () => {
+        const snapshot = await persister.restoreClient();
+        // Preserve the default 24-hour snapshot cutoff for other queries.
+        if (!snapshot || Date.now() - snapshot.timestamp <= 86400000)
+          return snapshot;
+        return {
+          ...snapshot,
+          clientState: {
+            mutations: [],
+            queries: snapshot.clientState.queries.filter(
+              (query) => query.queryKey[0] === "external-calendar",
+            ),
+          },
+        };
+      },
+    },
     dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
   };
   const handleRestore = async () => {

@@ -1,3 +1,4 @@
+import { parse as parseHtml } from "node-html-parser";
 import { Hono } from "hono";
 import ipaddr from "ipaddr.js";
 import ICAL from "ical.js";
@@ -55,6 +56,17 @@ async function checkHost(host: string, signal: AbortSignal) {
     throw Error();
 }
 
+class FeedError extends Error {}
+export function failureReason(error: unknown) {
+  if (error instanceof FeedError) return error.message;
+  if (
+    error instanceof Error &&
+    ["TimeoutError", "AbortError"].includes(error.name)
+  )
+    return "timeout";
+  return "unavailable";
+}
+
 export async function readCalendar(response: Response) {
   if (
     !response.ok ||
@@ -62,7 +74,14 @@ export async function readCalendar(response: Response) {
     Number(response.headers.get("content-length")) > MAX_BYTES
   ) {
     await response.body?.cancel();
-    throw Error();
+    if ([404, 410].includes(response.status)) throw new FeedError("not_found");
+    if ([401, 403].includes(response.status)) throw new FeedError("forbidden");
+    if (!response.ok) throw new FeedError("unavailable");
+    throw new FeedError(
+      Number(response.headers.get("content-length")) > MAX_BYTES
+        ? "too_large"
+        : "not_calendar",
+    );
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -74,13 +93,13 @@ export async function readCalendar(response: Response) {
     size += value.byteLength;
     if (size > MAX_BYTES) {
       await reader.cancel();
-      throw Error();
+      throw new FeedError("too_large");
     }
     text += decoder.decode(value, { stream: true });
   }
   text = (text + decoder.decode()).trim();
   if (!/^BEGIN:VCALENDAR\r?\n/i.test(text) || !/\nEND:VCALENDAR$/i.test(text))
-    throw Error();
+    throw new FeedError("not_calendar");
   return text;
 }
 
@@ -112,7 +131,66 @@ function instant(time: ICAL.Time, zone: string) {
   return fromZonedTime(time.toString(), time.isDate ? "Asia/Taipei" : zone);
 }
 
-export function parseCalendar(text: string, from: number, to: number) {
+function plainText(value?: string) {
+  if (!value) return;
+  const source = value.slice(0, 16000);
+  if (!/<[a-z!/]/i.test(source)) return source.trim().slice(0, 2000);
+  const html = parseHtml(source.replace(/<\/?(?:br|p|div)\b[^<>]*>/gi, "\n"));
+  html.querySelectorAll("script,style").forEach((node) => node.remove());
+  return html.text.trim().slice(0, 2000);
+}
+
+// Only keep rules whose wall-clock and month-end semantics match the user store.
+function storedRule(event: ICAL.Event, zone: string) {
+  const c = event.component;
+  const rules = c.getAllProperties("rrule");
+  if (rules.length !== 1 || ["exdate", "rdate"].some((k) => c.hasProperty(k)))
+    return;
+  const rule = rules[0].getFirstValue() as ICAL.Recur;
+  const parts = Object.keys(rule.parts);
+  const weekday = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][
+    event.startDate.dayOfWeek() - 1
+  ];
+  const sameWeekday =
+    rule.freq === "WEEKLY" &&
+    parts.length === 1 &&
+    rule.parts.BYDAY?.join() === weekday;
+  if (
+    (parts.length && !sameWeekday) ||
+    !(rule.count || rule.until) ||
+    !["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(rule.freq)
+  )
+    return;
+  if (
+    rule.interval < 1 ||
+    rule.interval > 1000 ||
+    (rule.count && rule.count * rule.interval > 10000)
+  )
+    return;
+  const start = event.startDate;
+  if (!start.isDate && !["Asia/Taipei", "UTC"].includes(zone)) return;
+  if (
+    ["MONTHLY", "YEARLY"].includes(rule.freq) &&
+    (start.day > 28 || start.zone === ICAL.Timezone.utcTimezone)
+  )
+    return;
+  const value = rule.count || instant(rule.until!, zone).getTime();
+  if (!Number.isFinite(value) || (rule.count && rule.count > 5000)) return;
+  return {
+    type: rule.freq.toLowerCase(),
+    interval: rule.interval || 1,
+    mode: rule.count ? "count" : "date",
+    value,
+  };
+}
+
+export function parseCalendar(
+  text: string,
+  from: number,
+  to: number,
+  importing = false,
+) {
+  let expanded = false;
   const root = new ICAL.Component(ICAL.parse(text));
   const name = String(root.getFirstPropertyValue("x-wr-calname") || "").slice(
     0,
@@ -156,11 +234,22 @@ export function parseCalendar(text: string, from: number, to: number) {
         root.getFirstPropertyValue("x-wr-timezone") ||
         "Asia/Taipei",
     );
+    const repeat =
+      importing && !exceptions.has(uid) ? storedRule(event, zone) : undefined;
+    const bounded = !importing || (event.isRecurring() && !repeat);
+    if (importing && bounded) expanded = true;
+    if (
+      repeat &&
+      event.isRecurring() &&
+      component.getFirstPropertyValue("status") === "CANCELLED"
+    )
+      continue;
     const iterator = event.iterator();
+    const description = plainText(event.description);
     while (true) {
-      if (--budget < 0) throw Error();
+      if (--budget < 0) throw new FeedError("too_large");
       const slot = iterator.next();
-      if (!slot || instant(slot, zone).getTime() >= to) break;
+      if (!slot || (bounded && instant(slot, zone).getTime() >= to)) break;
       const { startDate, endDate, item } = event.getOccurrenceDetails(slot);
       if (item.component.getFirstPropertyValue("status") === "CANCELLED")
         continue;
@@ -169,10 +258,12 @@ export function parseCalendar(text: string, from: number, to: number) {
       if (!Number.isFinite(+start + +end)) throw Error();
       if (+end <= +start)
         end.setTime(+start + (startDate.isDate ? DAY : 60000));
-      if (+end <= from || +start >= to) continue;
+      if (bounded && (+end <= from || +start >= to)) continue;
       const url = String(item.component.getFirstPropertyValue("url") || "");
       events.push({
         uid,
+        repeat,
+        description: item === event ? description : plainText(item.description),
         title: (item.summary || "").slice(0, 512),
         start: start.toISOString(),
         end: end.toISOString(),
@@ -180,19 +271,46 @@ export function parseCalendar(text: string, from: number, to: number) {
         location: item.location?.slice(0, 512),
         url: /^https?:\/\//i.test(url) ? url : undefined,
       });
-      if (events.length > 5000) throw Error();
+      if (events.length > 5000) throw new FeedError("too_large");
+      if (repeat) break;
     }
   }
-  return { name, events };
+  return { name, events, expanded };
 }
 
-export default new Hono<{ Bindings: Bindings }>().get(
-  "/external",
-  rateLimitMiddleware({
-    limiter: "EXTERNAL_CALENDAR_RATE_LIMITER",
-    whenUnavailable: "block",
-  }),
-  async (c) => {
+function checkedParse(...args: Parameters<typeof parseCalendar>) {
+  try {
+    return parseCalendar(...args);
+  } catch (error) {
+    throw error instanceof FeedError ? error : new FeedError("not_calendar");
+  }
+}
+
+export default new Hono<{ Bindings: Bindings }>()
+  .use(
+    "/external",
+    rateLimitMiddleware({
+      limiter: "EXTERNAL_CALENDAR_RATE_LIMITER",
+      whenUnavailable: "block",
+      errorMessage: "unavailable",
+      unavailableMessage: "unavailable",
+    }),
+  )
+  .post("/external", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    try {
+      const text = await readCalendar(
+        new Response(c.req.raw.body, {
+          headers: { "content-length": c.req.header("content-length") ?? "0" },
+        }),
+      );
+      const now = Date.now();
+      return c.json(checkedParse(text, now - 365 * DAY, now + 365 * DAY, true));
+    } catch (error) {
+      return c.json({ error: failureReason(error) }, 400);
+    }
+  })
+  .get("/external", async (c) => {
     c.header("Cache-Control", "private, no-store");
     const q = c.req.query();
     const from = q.from ? Date.parse(q.from) : Date.now();
@@ -202,7 +320,7 @@ export default new Hono<{ Bindings: Bindings }>().get(
       url = calendarUrl(q.url);
       if (!(to > from && to - from <= 400 * DAY)) throw Error();
     } catch {
-      return c.json({ error: "Invalid request" }, 400);
+      return c.json({ error: "invalid_url" }, 400);
     }
     const digest = await crypto.subtle.digest(
       "SHA-256",
@@ -216,9 +334,12 @@ export default new Hono<{ Bindings: Bindings }>().get(
       // Cache key on our own origin, derived from a SHA-256 hash: no request
       // is sent to this URL.
       const key = new Request(new URL("/_feeds/" + hash, c.req.url).href); // NOSONAR
-      const hit = await cache?.match(key).catch(() => undefined);
+      const hit =
+        q.fresh === "1"
+          ? undefined
+          : await cache?.match(key).catch(() => undefined);
       const text = hit ? await hit.text() : await download(url);
-      const data = parseCalendar(text, from, to);
+      const data = checkedParse(text, from, to);
       if (cache && !hit)
         c.executionCtx.waitUntil(
           cache
@@ -231,9 +352,8 @@ export default new Hono<{ Bindings: Bindings }>().get(
             .catch(() => {}),
         );
       return c.json(data);
-    } catch {
+    } catch (error) {
       console.warn("Calendar unavailable", hash);
-      return c.json({ error: "Calendar unavailable" }, 502);
+      return c.json({ error: failureReason(error) }, 502);
     }
-  },
-);
+  });

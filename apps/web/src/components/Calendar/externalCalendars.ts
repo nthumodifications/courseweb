@@ -1,9 +1,12 @@
+import type { CalendarEvent, RepeatDefinition } from "./calendar.types";
 export type Subscription = {
   id: string;
   name: string;
   url: string;
   color: string;
   hidden: boolean;
+  today: boolean;
+  revision?: string;
 };
 
 export function normalizeLink(input: string) {
@@ -51,7 +54,95 @@ export function normalizeSubscriptions(value: unknown): Subscription[] {
           url,
           color: entry.color,
           hidden: entry.hidden === true,
+          today: entry.today !== false,
+          revision:
+            typeof entry.revision === "string" ? entry.revision : undefined,
         });
     }
   return result;
+}
+
+export function editSubscription(
+  item: Subscription,
+  changes: Partial<Omit<Subscription, "id">>,
+) {
+  return {
+    ...item,
+    ...changes,
+    ...(changes.url && changes.url !== item.url
+      ? { revision: crypto.randomUUID() }
+      : {}),
+  };
+}
+
+export const visibleFeed = (calendar: Subscription, today: boolean) =>
+  !calendar.hidden && (!today || calendar.today);
+
+export const refreshInterval = 15 * 60000;
+export function freshness(updated: number, failed: boolean, now: number) {
+  if (!updated) return;
+  const minutes = Math.max(0, Math.floor((now - updated) / 60000));
+  return { stale: failed || now - updated > refreshInterval, minutes };
+}
+
+export function errorKey(error: unknown) {
+  const reason = error instanceof Error ? error.message : "";
+  switch (reason) {
+    case "invalid_url":
+      return "invalid";
+    case "not_found":
+    case "forbidden":
+      return "expired";
+    case "not_calendar":
+    case "too_large":
+    case "timeout":
+      return reason;
+    default:
+      return "unavailable";
+  }
+}
+
+export type Feed = {
+  name: string;
+  expanded?: boolean;
+  events: {
+    uid: string;
+    start: string;
+    end: string;
+    title: string;
+    allDay: boolean;
+    location?: string;
+    description?: string;
+    url?: string;
+    repeat?: RepeatDefinition;
+  }[];
+};
+
+export function eventFields(
+  item: Feed["events"][number],
+  tag: string,
+  color: string,
+) {
+  return {
+    title: item.title || tag,
+    tag,
+    color,
+    location: item.location ?? "",
+    details: item.description ?? "",
+    start: new Date(item.start),
+    end: new Date(Date.parse(item.end) - (item.allDay ? 1 : 0)),
+    allDay: item.allDay,
+    repeat: item.repeat ?? null,
+  };
+}
+
+export function importedEvents(
+  feed: Feed,
+  file: string,
+  color: string,
+): CalendarEvent[] {
+  return feed.events.map((item) => ({
+    ...eventFields(item, file, color),
+    id: crypto.randomUUID(),
+  }));
 }

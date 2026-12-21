@@ -1,7 +1,12 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
-import { dehydrate, QueryClient, useQueryClient } from "@tanstack/react-query";
+import {
+  dehydrate,
+  hydrate,
+  QueryClient,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
 import { captureGlobalState } from "@/test-utils/global-state";
 
@@ -122,4 +127,28 @@ describe("React Query persistence", () => {
   afterAll(() => {
     seedClient.clear();
   });
+});
+
+test("a failed feed refresh still persists the last successful snapshot", async () => {
+  const client = new QueryClient();
+  const queryKey = ["external-calendar", "a"];
+  const data = { events: [{ title: "Meeting" }] };
+  client.setQueryData(queryKey, data);
+  await client.prefetchQuery({
+    queryKey,
+    retry: false,
+    queryFn: async () => {
+      throw Error("unavailable");
+    },
+  });
+  const snapshot = structuredClone(
+    dehydrate(client, { shouldDehydrateQuery: shouldPersistQuery }),
+  );
+  expect(snapshot.queries[0].state).toMatchObject({ status: "error", data });
+  const restored = new QueryClient();
+  hydrate(restored, snapshot);
+  expect(restored.getQueryState(queryKey)?.error?.message).toBe("unavailable");
+  expect(restored.getQueryData(queryKey)).toEqual(data);
+  restored.clear();
+  client.clear();
 });

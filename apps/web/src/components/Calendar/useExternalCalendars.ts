@@ -1,94 +1,146 @@
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useLocalStorage } from "usehooks-ts";
 import useSyncedStorage from "@/hooks/useSyncedStorage";
-import { startOfTaipeiDay, addTaipeiDays } from "@/helpers/dates";
-import { normalizeSubscriptions, type Subscription } from "./externalCalendars";
+import {
+  startOfTaipeiDay,
+  addTaipeiDays,
+  getTaipeiDateKey,
+  fromTaipeiDateKey,
+} from "@/helpers/dates";
+import {
+  normalizeSubscriptions,
+  type Subscription,
+  visibleFeed,
+  refreshInterval,
+  editSubscription,
+  eventFields,
+  type Feed,
+} from "./externalCalendars";
 import type { CalendarEventInternal } from "./calendar.types";
 
-type Feed = {
-  name: string;
-  events: {
-    uid: string;
-    start: string;
-    end: string;
-    title: string;
-    allDay: boolean;
-    location?: string;
-  }[];
-};
 export async function loadFeed(
-  url: string,
-  signal: AbortSignal,
-  from?: string,
-  to?: string,
+  source: string | File,
+  signal?: AbortSignal,
+  range?: { from: string; to: string },
+  fresh = false,
 ): Promise<Feed> {
   const endpoint = new URL(
     import.meta.env.VITE_COURSEWEB_API_URL.replace(/\/$/, "") +
       "/calendar/external",
     location.origin,
   );
-  endpoint.search = new URLSearchParams({
-    url,
-    ...(from && to ? { from, to } : {}),
-  }).toString();
+  if (typeof source === "string")
+    endpoint.search = new URLSearchParams({
+      url: source,
+      ...range,
+      ...(fresh ? { fresh: "1" } : {}),
+    }).toString();
   const response = await fetch(endpoint, {
     signal,
     cache: "no-store",
     credentials: "omit",
+    ...(typeof source === "string" ? {} : { method: "POST", body: source }),
   });
-  if (!response.ok) throw Error();
-  const feed = (await response.json()) as Partial<Feed> | null;
-  if (!feed || !Array.isArray(feed.events)) throw Error();
-  return { name: feed.name ?? "", events: feed.events };
+  const feed = (await response.json()) as Feed & { error?: string };
+  if (!response.ok || !Array.isArray(feed?.events)) throw Error(feed?.error);
+  return feed;
 }
 
 const empty: Subscription[] = [];
-export function useExternalCalendars(first: Date, last = first) {
+export const useMyEvents = () => useLocalStorage("calendar_show_mine", true);
+export function useExternalCalendars(
+  first = new Date(),
+  last = first,
+  today = false,
+) {
+  const client = useQueryClient();
   const [raw, save] = useSyncedStorage("external_calendars", empty);
   const calendars = useMemo(() => normalizeSubscriptions(raw), [raw]);
-  const from = startOfTaipeiDay(first).toISOString();
-  const to = addTaipeiDays(startOfTaipeiDay(last), 1).toISOString();
-  const results = useQueries({
-    queries: calendars.map((calendar) => ({
-      queryKey: ["external-calendar", calendar.id, from, to],
-      enabled: !calendar.hidden,
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        loadFeed(calendar.url, signal, from, to),
-      retry: false,
-      refetchInterval: 900000,
-      refetchOnMount: "always" as const,
-      gcTime: 0,
-    })),
+  // Share one snapshot across nearby views, including navigation while offline.
+  const monthStart = (date: Date) =>
+    fromTaipeiDateKey(getTaipeiDateKey(date).slice(0, 8) + "01");
+  const current = monthStart(new Date());
+  const anchor =
+    first >= addTaipeiDays(current, -175) && last < addTaipeiDays(current, 220)
+      ? current
+      : monthStart(first);
+  const range = {
+    from: startOfTaipeiDay(addTaipeiDays(anchor, -175)).toISOString(),
+    to: addTaipeiDays(anchor, 220).toISOString(),
+  };
+  const queries = calendars.map((calendar) => ({
+    queryKey: [
+      "external-calendar",
+      calendar.id,
+      calendar.revision ?? null,
+      anchor === current ? "current" : range.from,
+    ],
+    enabled: visibleFeed(calendar, today),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      loadFeed(calendar.url, signal, range),
+    retry: false,
+    refetchInterval: refreshInterval,
+    staleTime: refreshInterval,
+    // Hydration marks cached data successful even when its last refresh failed.
+    refetchOnMount: (query: { state: { error: unknown } }) =>
+      query.state.error != null ? ("always" as const) : true,
+    gcTime: 7 * 86400000,
+  }));
+  const results = useQueries({ queries });
+  async function refresh(i: number) {
+    const { queryKey } = queries[i];
+    await client.cancelQueries({ queryKey });
+    await client
+      .fetchQuery({
+        ...queries[i],
+        staleTime: 0,
+        retry: false,
+        queryFn: ({ signal }) =>
+          loadFeed(calendars[i].url, signal, range, true),
+      })
+      .catch(() => {});
+  }
+  function update(item: Subscription, changes?: Partial<Subscription>) {
+    if (!changes || (changes.url && changes.url !== item.url))
+      client.removeQueries({ queryKey: ["external-calendar", item.id] });
+    const next = changes && editSubscription(item, changes);
+    save((prev) =>
+      normalizeSubscriptions(prev).flatMap((c) =>
+        c.id !== item.id ? [c] : next ? [next] : [],
+      ),
+    );
+  }
+  const min = +startOfTaipeiDay(first),
+    max = +addTaipeiDays(startOfTaipeiDay(last), 1);
+  const events = results.flatMap((result, i): CalendarEventInternal[] => {
+    const calendar = calendars[i];
+    if (!queries[i].enabled || !result.data) return [];
+    return result.data.events
+      .filter(
+        (item) => Date.parse(item.end) > min && Date.parse(item.start) < max,
+      )
+      .map((item) => {
+        const fields = eventFields(item, calendar.name, calendar.color);
+        return {
+          ...fields,
+          id: `external-${calendar.id}-${item.uid}-${item.start}`,
+          actualEnd: fields.end,
+          readonly: true,
+          external: { name: calendar.name, url: item.url },
+        };
+      });
   });
-  const events = results.flatMap((result, index): CalendarEventInternal[] => {
-    const calendar = calendars[index];
-    if (calendar.hidden || !result.data) return [];
-    return result.data.events.map((item) => {
-      // The grid uses inclusive all-day ends, ICS uses exclusive ends.
-      const end = new Date(Date.parse(item.end) - (item.allDay ? 1 : 0));
-      return {
-        id: `external-${calendar.id}-${item.uid}-${item.start}`,
-        title: [item.title, calendar.name].filter(Boolean).join(" · "),
-        location: item.location,
-        start: new Date(item.start),
-        end,
-        actualEnd: end,
-        allDay: item.allDay,
-        readonly: true,
-        color: calendar.color,
-        tag: calendar.name,
-        repeat: null,
-      };
-    });
-  });
-  return { calendars, save, events, results };
+  return { calendars, save, events, results, refresh, update };
 }
-
 export function useEventsWithSubscriptions(
   local: CalendarEventInternal[],
   first: Date,
   last: Date,
+  today = false,
 ) {
-  const { events } = useExternalCalendars(first, last);
-  return events.length ? [...local, ...events] : local;
+  const [mine] = useMyEvents();
+  const { events } = useExternalCalendars(first, last, today);
+  const own = mine ? local : local.filter((event) => event.courseId);
+  return events.length ? [...own, ...events] : own;
 }

@@ -1621,6 +1621,30 @@
     "calendar": {
       "title": "行事历页面",
       "external": {
+        "menu": "行事历",
+        "mine": "我的活动",
+        "subscribe": "订阅行事历",
+        "today": "显示在今日",
+        "edit": "编辑订阅",
+        "save": "保存变更",
+        "confirm": "确定要取消订阅「{name}」吗？",
+        "refresh": "刷新",
+        "justNow": "刚刚",
+        "updated": "更新于{time}",
+        "stale": "显示的是{time}的数据",
+        "original": "在原行事历中打开",
+        "expired": "链接可能已失效或被重设，请重新复制私人网址。",
+        "not_calendar": "无法辨识行事历，请确认是否为有效的 iCal 链接或 .ics 文件。",
+        "too_large": "行事历过大，请缩小导出范围（上限 2 MB、5,000 笔活动）。",
+        "timeout": "读取逾时，请稍后刷新。",
+        "unavailable": "暂时无法读取，请检查网络连接后再试。",
+        "file": "导入 .ics 文件",
+        "fileInfo": "文件会发送至 NTHUMods 服务器解析。确认后，活动会加入「我的活动」，并以文件名标记，不会自动同步来源的变更。",
+        "preview": "共 {count} 笔活动（重复系列算一笔）",
+        "expanded": "无法直接保存的重复规则会展开为前后各一年内的个别活动。",
+        "importNow": "加入我的活动",
+        "empty": "没有可导入的活动。",
+        "failed": "部分活动可能尚未保存，请重试。",
         "title": "订阅外部行事历",
         "link": "iCal 链接",
         "name": "行事历名称",
@@ -1635,7 +1659,9 @@
         "outlook": "在「共用行事历」中发布行事历，复制 ICS 链接。",
         "show": "显示行事历",
         "remove": "取消订阅",
-        "invalid": "请输入 HTTPS 或 webcal 链接。"
+        "invalid": "请输入 HTTPS 或 webcal 链接。",
+        "noFile": "尚未选择文件",
+        "chooseFile": "选择 .ics 文件"
       },
       "academic_calendar": {
         "title": "清大校历"

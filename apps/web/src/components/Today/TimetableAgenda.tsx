@@ -83,7 +83,8 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
             event.state !== "past" &&
             event.source !== "class" &&
             (event.source !== "academic" || showAcademicCalendar) &&
-            getTaipeiDateKey(event.start) === getTaipeiDateKey(day),
+            event.start < addTaipeiDays(day, 1) &&
+            event.end > day,
         ),
         hasWeather:
           isClient &&

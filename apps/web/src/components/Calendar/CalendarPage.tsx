@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import Calendar from "@/components/Calendar/Calendar";
 import UpcomingEvents from "./UpcomingEvents";
@@ -25,40 +26,44 @@ const CalendarPage = () => {
   const [activeOverlays, setActiveOverlays] = useState<OverlayEntry[]>([]);
   const { totalUnread } = useSavedTimetables();
   const dict = useDictionary();
+  const [params] = useSearchParams();
+  const list = params.get("view") === "upcoming";
 
   return (
     <div className="md:pr-8 w-full">
       <div className="flex flex-row-reverse gap-6 h-full">
         <Calendar overlays={activeOverlays} />
-        <div className="hidden xl:flex xl:flex-col xl:w-72 xl:shrink-0">
-          <Tabs defaultValue="upcoming" className="flex flex-col h-full">
-            <TabsList className="w-full mb-4">
-              <TabsTrigger value="upcoming" className="flex-1">
-                {dict.calendar.tabs.upcoming}
-              </TabsTrigger>
-              <TabsTrigger value="others" className="flex-1">
-                {dict.calendar.tabs.others}
-                {totalUnread > 0 && (
-                  <Badge
-                    variant="destructive"
-                    className="ml-1 h-4 text-xs px-1"
-                  >
-                    {totalUnread}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="upcoming" className="flex-1 overflow-hidden">
-              <UpcomingEvents />
-            </TabsContent>
-            <TabsContent value="others" className="flex-1 overflow-auto">
-              <OthersTimetablePanel
-                activeOverlays={activeOverlays}
-                onOverlayChange={setActiveOverlays}
-              />
-            </TabsContent>
-          </Tabs>
-        </div>
+        {!list && (
+          <div className="hidden xl:flex xl:flex-col xl:w-72 xl:shrink-0">
+            <Tabs defaultValue="upcoming" className="flex flex-col h-full">
+              <TabsList className="w-full mb-4">
+                <TabsTrigger value="upcoming" className="flex-1">
+                  {dict.calendar.tabs.upcoming}
+                </TabsTrigger>
+                <TabsTrigger value="others" className="flex-1">
+                  {dict.calendar.tabs.others}
+                  {totalUnread > 0 && (
+                    <Badge
+                      variant="destructive"
+                      className="ml-1 h-4 text-xs px-1"
+                    >
+                      {totalUnread}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="upcoming" className="flex-1 overflow-hidden">
+                <UpcomingEvents />
+              </TabsContent>
+              <TabsContent value="others" className="flex-1 overflow-auto">
+                <OthersTimetablePanel
+                  activeOverlays={activeOverlays}
+                  onOverlayChange={setActiveOverlays}
+                />
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
         <div className="fixed bottom-4 right-4 xl:hidden z-10">
           <Sheet>
             <SheetTrigger asChild>

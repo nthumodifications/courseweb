@@ -19,7 +19,7 @@ const UpcomingEvents = () => {
   const { language, showAcademicCalendar } = useSettings();
   const today = useTime();
   const dict = useDictionary();
-  const { events, windowStart } = useUpcomingEvents();
+  const { events, windowStart } = useUpcomingEvents({ calendarPage: true });
   const days = [0, 1, 2, 3, 4].map((index) =>
     addTaipeiDays(windowStart, index),
   );
@@ -70,7 +70,7 @@ const UpcomingEvents = () => {
   };
 
   return (
-    <div className="flex-col justify-start items-start gap-2 inline-flex md:max-w-[300px] md:h-full px-2">
+    <div className="flex-col justify-start items-start gap-2 flex w-full md:h-full px-2">
       <div className="self-stretch font-bold leading-7">
         {dict.calendar.upcoming_events}
       </div>
@@ -80,7 +80,8 @@ const UpcomingEvents = () => {
             (event) =>
               event.source !== "class" &&
               (event.source !== "academic" || showAcademicCalendar) &&
-              getTaipeiDateKey(event.start) === getTaipeiDateKey(day),
+              event.start < addTaipeiDays(day, 1) &&
+              event.end > day,
           );
           if (dayEvents.length === 0) return null;
 
@@ -109,7 +110,7 @@ const UpcomingEvents = () => {
                 </div>
                 {!weatherLoading && weatherData && renderWeather(day)}
               </div>
-              <UpcomingEventList events={dayEvents} />
+              <UpcomingEventList events={dayEvents} showDayGroups={false} />
             </div>
           );
         })}

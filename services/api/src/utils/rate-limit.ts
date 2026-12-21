@@ -31,6 +31,7 @@ export interface RateLimitOptions {
    * Custom error message when rate limit is exceeded
    */
   errorMessage?: string;
+  unavailableMessage?: string;
 
   /**
    * HTTP status code to return when rate limited
@@ -121,7 +122,11 @@ export const rateLimitMiddleware = (
     const unavailable = () => {
       c.header("Retry-After", "60");
       return c.json(
-        { error: "Service temporarily unavailable. Please try again later." },
+        {
+          error:
+            options.unavailableMessage ??
+            "Service temporarily unavailable. Please try again later.",
+        },
         503,
       );
     };

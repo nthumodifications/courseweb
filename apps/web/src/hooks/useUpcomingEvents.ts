@@ -108,6 +108,7 @@ export const groupConsecutiveEmptyDays = (
 };
 
 export type UseUpcomingEventsOptions = {
+  calendarPage?: boolean;
   windowDays?: number;
   start?: Date;
   now?: Date;
@@ -277,6 +278,7 @@ const useUpcomingEvents = (
     localEvents,
     windowStart,
     new Date(+windowEnd - 1),
+    !options.calendarPage,
   );
   const includeAcademicCalendar =
     showAcademicCalendar && (options.includeAcademicCalendar ?? true);
