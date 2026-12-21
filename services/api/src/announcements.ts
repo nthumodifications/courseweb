@@ -394,40 +394,46 @@ export const createAnnouncementsApp = (
     }
   });
 
-  return new Hono<{ Bindings: Bindings }>()
-    .route("/", feed)
-    .get(
-      "/talks",
-      rateLimitMiddleware({
-        limiter: "SEARCH_RATE_LIMITER",
-        keyGenerator: ipWithPathKeyGenerator,
-      }),
-      async (c) => {
-        const { department, from = "", to = "" } = c.req.query();
-        if (
-          !department?.trim() ||
-          (from && !isValidDate(from)) ||
-          (to && !isValidDate(to)) ||
-          (from && to && from > to)
-        )
-          return c.json({ error: "Invalid department or date range" }, 400);
-        const response = await feed.request("/");
-        if (!response.ok) return response;
-        const data = (await response.json()) as AnnouncementsResponse;
-        return c.json(
-          await departmentTalks(
-            data,
-            department.trim(),
-            from,
-            to,
-            fetcher,
-            cache,
-          ),
-          200,
-          { "Cache-Control": CACHE_CONTROL },
-        );
-      },
-    );
+  return new Hono<{ Bindings: Bindings }>().route("/", feed).get(
+    "/talks",
+    rateLimitMiddleware({
+      limiter: "SEARCH_RATE_LIMITER",
+      keyGenerator: ipWithPathKeyGenerator,
+    }),
+    async (c) => {
+      const { department, departments, from = "", to = "" } = c.req.query();
+      const names = (departments?.split(",") ?? [department ?? ""]).map(
+        (name) => name.trim(),
+      );
+      if (
+        (department !== undefined && departments !== undefined) ||
+        names.length > 10 ||
+        names.some((name) => !name) ||
+        (from && !isValidDate(from)) ||
+        (to && !isValidDate(to)) ||
+        (from && to && from > to)
+      )
+        return c.json({ error: "Invalid department or date range" }, 400);
+      const response = await feed.request("/");
+      if (!response.ok) return response;
+      const data = (await response.json()) as AnnouncementsResponse;
+      const known = new Set(data.sources.map((source) => source.department));
+      if (names.some((name) => !known.has(name)))
+        return c.json({ error: "Unknown department" }, 400);
+      return c.json(
+        await departmentTalks(
+          data,
+          [...new Set(names)],
+          from,
+          to,
+          fetcher,
+          cache,
+        ),
+        200,
+        { "Cache-Control": CACHE_CONTROL },
+      );
+    },
+  );
 };
 const announcements = createAnnouncementsApp();
 

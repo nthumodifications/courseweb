@@ -1,11 +1,7 @@
 import { useLocalStorage } from "usehooks-ts";
-import { useSettings } from "@/hooks/contexts/settings";
-import {
-  ANNOUNCEMENT_FOLLOWS_KEY,
-  getEffectiveFollowIds,
-  isValidFollowIds,
-  useAnnouncements,
-} from "./announcements";
+import useSyncedStorage from "@/hooks/useSyncedStorage";
+import { talkDepartments } from "./talk-departments";
+import { ANNOUNCEMENT_FOLLOWS_KEY, useAnnouncements } from "./announcements";
 export type Talk = {
   title: string;
   link: string;
@@ -18,27 +14,35 @@ export type Talk = {
   location?: string;
 };
 export function useTalkSettings() {
-  const { language } = useSettings();
   const feed = useAnnouncements();
   const sources = feed.data?.sources ?? [];
   const [stored] = useLocalStorage<unknown>(ANNOUNCEMENT_FOLLOWS_KEY, null);
-  const [selected, select] = useLocalStorage("talk_department", "");
+  const [saved, select] = useSyncedStorage<string[] | null>(
+    "talk_departments",
+    null,
+  );
+  const [profile] = useLocalStorage<{ department?: string }>(
+    "ai_user_preferences",
+    {},
+  );
   const [goal, setGoal] = useLocalStorage("talk_goal", 0);
-  const followed = isValidFollowIds(stored)
-    ? getEffectiveFollowIds(stored, sources, language)
-    : [];
-  const byId = new Map(sources.map((s) => [s.id, s.department]));
-  const departments = [...new Set(byId.values())];
-  const department =
-    selected || followed.map((id) => byId.get(id)).find(Boolean) || "";
-  return { department, departments, selected, select, goal, setGoal, feed };
+  return {
+    ...talkDepartments(sources, saved, stored, profile?.department),
+    select,
+    goal,
+    setGoal,
+    feed,
+  };
 }
 export async function fetchTalks(
-  department: string,
+  departments: string[],
   from: string,
   signal: AbortSignal,
 ): Promise<Talk[]> {
-  const params = new URLSearchParams({ department, from });
+  const params = new URLSearchParams({
+    departments: departments.join(","),
+    from,
+  });
   const response = await fetch(
     import.meta.env.VITE_COURSEWEB_API_URL + "/announcements/talks?" + params,
     { signal },

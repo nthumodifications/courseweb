@@ -183,14 +183,7 @@ async function page(
     .catch(() => {});
   return result;
 }
-export async function departmentTalks(
-  data: AnnouncementsResponse,
-  department: string,
-  from: string,
-  to: string,
-  fetcher: typeof fetch,
-  cache?: Cache,
-) {
+function candidates(data: AnnouncementsResponse, department: string) {
   const sources = data.sources.filter((s) => s.department === department);
   const ids = new Set(sources.map((s) => s.id));
   const hosts = new Set(sources.map((s) => new URL(s.link).host));
@@ -203,17 +196,44 @@ export async function departmentTalks(
       department,
       ...parseTalk(title, posted),
     }));
+  return { items, hosts };
+}
+
+export async function departmentTalks(
+  data: AnnouncementsResponse,
+  departments: string[],
+  from: string,
+  to: string,
+  fetcher: typeof fetch,
+  cache?: Cache,
+) {
   const inRange = (date?: string) =>
     date ? (!from || date >= from) && (!to || date <= to) : !from && !to;
-  // Limit total origin requests as well as simultaneous connections per worker request.
-  const pending = items
-    .filter(
+  const seen = new Set<string>();
+  const groups = departments.map((department) => {
+    const { items, hosts } = candidates(data, department);
+    const unique = items.filter((item) => {
+      if (seen.has(item.link)) return false;
+      seen.add(item.link);
+      return true;
+    });
+    const queue = unique.filter(
       (t) =>
         (!t.date || inRange(t.date)) &&
         (!t.date || !t.start || !t.end || !t.speaker || !t.location) &&
         hosts.has(new URL(t.link).host),
-    )
-    .slice(0, 12);
+    );
+    return { unique, queue };
+  });
+  const items = groups.flatMap((group) => group.unique);
+  // Share the request budget round-robin so a busy department cannot monopolize it.
+  const pending: typeof items = [];
+  for (let i = 0; i < 12 && pending.length < 12; i++) {
+    for (const { queue } of groups) {
+      if (queue[i]) pending.push(queue[i]);
+      if (pending.length === 12) break;
+    }
+  }
   await Promise.all(
     Array.from({ length: 3 }, async () => {
       while (pending.length) {

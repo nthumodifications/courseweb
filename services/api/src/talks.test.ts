@@ -48,7 +48,7 @@ test("only source hosts are fetched, at most three concurrently, with title prec
   for (let i = 0; i < 2; i++) {
     const result = await departmentTalks(
       data,
-      "CS",
+      ["CS"],
       "2026-12-24",
       "2026-12-24",
       fetcher,
@@ -69,6 +69,9 @@ test("bad filters are rejected before fetching", async () => {
   const app = createAnnouncementsApp();
   for (const query of [
     "",
+    "departments=EE,,CS",
+    "departments=" + Array(11).fill("EE").join(","),
+    "department=EE&departments=CS",
     "department=EE&to=2026-02-30",
     "department=EE&from=2026-02-02&to=2026-01-01",
   ])
@@ -99,11 +102,29 @@ test("talk route uses cached feed and applies inclusive bounds and rate limit", 
     date: posted,
     sourceIds: [source.id],
   };
+  const second = { ...source, id: "math", department: "Math" };
+  const earlier = {
+    ...article,
+    sourceIds: [second.id],
+    link: article.link + "2",
+    title: "Seminar 12/24 10:00-11:00",
+  };
   const cache = {
     match: async () =>
-      Response.json({ sources: [source], articles: [article] }),
+      Response.json({
+        sources: [source, second],
+        articles: [article, earlier, { ...article, sourceIds: [second.id] }],
+      }),
   } as unknown as Cache;
   const app = createAnnouncementsApp(fetch, cache);
+  expect((await app.request("/talks?departments=Physics,Unknown")).status).toBe(
+    400,
+  );
+  const merged = await app.request("/talks?departments=Physics,%20Math,Math");
+  expect(await merged.json()).toMatchObject([
+    { department: "Math", start: "10:00", link: earlier.link },
+    { department: "Physics", start: "14:00", link: article.link },
+  ]);
   const path = "/talks?department=Physics&from=2026-12-24&to=2026-12-24";
   const result = await app.request(path);
   expect(await result.json()).toEqual([

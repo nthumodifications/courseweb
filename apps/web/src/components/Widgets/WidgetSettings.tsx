@@ -1,3 +1,5 @@
+import { MAX_TALK_DEPARTMENTS } from "@/lib/talk-departments";
+import { X, Plus } from "lucide-react";
 import { useTalkSettings } from "@/lib/talks";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
@@ -444,23 +446,73 @@ export const UpcomingEventsWidgetSettings = () => {
 };
 
 export const TalksWidgetSettings = () => {
-  const { departments, selected, select, goal, setGoal } = useTalkSettings();
-  const copy =
-    useDictionary().settings.calendar.widget_dashboard.widget_options.talks;
+  const { departments, selected, select, goal, setGoal, feed } =
+    useTalkSettings();
+  const dict = useDictionary();
+  const copy = dict.settings.calendar.widget_dashboard.widget_options.talks;
+  const [search, setSearch] = useState("");
+  const options = departments.filter(
+    (name) =>
+      !selected.includes(name) &&
+      name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const full = selected.length >= MAX_TALK_DEPARTMENTS;
   return (
-    <>
-      <SettingField label={copy.title}>
-        <select
-          className="w-full rounded-md bg-muted p-2 text-sm"
-          aria-label={copy.choose}
-          value={selected}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="">{copy.follow}</option>
-          {departments.map((d) => (
-            <option key={d}>{d}</option>
+    <div className="flex flex-col gap-4">
+      <SettingField label={copy.follow}>
+        <div className="flex flex-wrap items-center gap-1">
+          {selected.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-label={dict.a11y.remove + " " + name}
+              onClick={() => select(selected.filter((d) => d !== name))}
+              className="inline-flex items-center gap-1 rounded-full bg-muted py-1 px-2 text-xs hover:bg-accent"
+            >
+              {name}
+              <X className="size-3.5 shrink-0" />
+            </button>
           ))}
-        </select>
+          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+            {selected.length} / {MAX_TALK_DEPARTMENTS}
+          </span>
+        </div>
+        <Input
+          type="search"
+          aria-label={copy.search}
+          placeholder={copy.search}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div
+          className="max-h-44 overflow-y-auto overscroll-contain text-sm"
+          data-vaul-no-drag
+        >
+          {options.map((name) => (
+            <button
+              type="button"
+              key={name}
+              disabled={full}
+              className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted disabled:opacity-50"
+              onClick={() => {
+                select([...selected, name]);
+                setSearch("");
+              }}
+            >
+              {name}
+              <Plus className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+          {!options.length && (
+            <span className="text-muted-foreground">
+              {feed.isLoading
+                ? copy.loading
+                : feed.error
+                  ? dict.announcements.load_error
+                  : dict.announcements.no_results}
+            </span>
+          )}
+        </div>
       </SettingField>
       <SettingField label={copy.goal}>
         <Input
@@ -476,6 +528,6 @@ export const TalksWidgetSettings = () => {
           }
         />
       </SettingField>
-    </>
+    </div>
   );
 };

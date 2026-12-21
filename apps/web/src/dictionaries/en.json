@@ -1692,8 +1692,9 @@
           },
           "talks": {
             "title": "Department talks",
-            "choose": "Choose a department to see upcoming talks",
-            "follow": "Use followed announcement sources",
+            "choose": "Choose departments in settings",
+            "follow": "Departments to follow",
+            "search": "Search departments",
             "empty": "No upcoming talks",
             "add": "Add to timetable",
             "added": "Added",

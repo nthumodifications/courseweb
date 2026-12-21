@@ -21,7 +21,7 @@ export default function TalksWidget(
 ) {
   const dict = useDictionary();
   const copy = dict.settings.calendar.widget_dashboard.widget_options.talks;
-  const { department, departments, select, goal, feed } = useTalkSettings();
+  const { selected, goal, feed } = useTalkSettings();
 
   const semester = useDefaultSemesterId();
   const [attendance, save] = useSyncedStorage<Record<string, string[]>>(
@@ -36,9 +36,9 @@ export default function TalksWidget(
   const time = formatInTimeZone(now, TAIPEI_TIME_ZONE, "HH:mm");
   const from = past ? format(getDefaultSemester().begins, "yyyy-MM-dd") : today;
   const talks = useQuery({
-    queryKey: ["talks", department, from],
-    queryFn: ({ signal }) => fetchTalks(department, from, signal),
-    enabled: !!department,
+    queryKey: ["talks", selected, from],
+    queryFn: ({ signal }) => fetchTalks(selected, from, signal),
+    enabled: selected.length > 0,
     staleTime: 900000,
   });
   const rows = (talks.data ?? []).filter(
@@ -70,76 +70,85 @@ export default function TalksWidget(
           : null;
   return (
     <WidgetShell {...props} title={copy.title} widgetType="talks">
-      <div className="px-3 text-sm">
-        {!department && !feed.isLoading && !feed.error ? (
-          <select
-            className="w-full bg-background py-1 text-muted-foreground"
-            aria-label={copy.choose}
-            value=""
-            onChange={(e) => select(e.target.value)}
-          >
-            <option value="" disabled>
+      {(openSettings) => (
+        <div className="px-3 text-sm">
+          {!selected.length && !feed.isLoading && !feed.error ? (
+            <button
+              className="text-primary hover:underline"
+              onClick={openSettings}
+            >
               {copy.choose}
-            </option>
-            {departments.map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </select>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="truncate">{department}</span>
-              {goal > 0 && (
-                <button
-                  className="shrink-0 hover:text-foreground"
-                  onClick={() => setHistory(!history)}
-                >
-                  {copy.progress} {attended.length} / {goal} ·{" "}
-                  {past ? copy.upcoming : copy.past}
-                </button>
+            </button>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                {selected.length === 1 && (
+                  <span className="truncate">{selected[0]}</span>
+                )}
+                {goal > 0 && (
+                  <button
+                    className="shrink-0 hover:text-foreground"
+                    onClick={() => setHistory(!history)}
+                  >
+                    {copy.progress} {attended.length} / {goal} ·{" "}
+                    {past ? copy.upcoming : copy.past}
+                  </button>
+                )}
+              </div>
+              {message && (
+                <p className="py-2 text-muted-foreground">{message}</p>
               )}
-            </div>
-            {message && <p className="py-2 text-muted-foreground">{message}</p>}
-            <div className="max-h-80 divide-y divide-border overflow-y-auto">
-              {rows.map((t) => {
-                const marked = attended.includes(t.link);
-                return (
-                  <div key={t.link} className="flex items-center gap-2 py-2">
-                    <a
-                      className="min-w-0 flex-1 hover:text-primary"
-                      href={safeExternalUrl(t.link) ?? undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <div className="text-xs font-medium tabular-nums text-primary">
-                        {t.date.slice(5).replace("-", "/")} ·{" "}
-                        {t.start ?? copy.tba}
-                        {t.end && "–" + t.end}
-                      </div>
-                      <div className="line-clamp-2 font-medium">{t.title}</div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {[t.location, t.speaker].filter(Boolean).join(" · ")}
-                      </div>
-                    </a>
-                    {past ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-pressed={marked}
-                        onClick={() => toggle(t.link)}
+              <div className="max-h-80 divide-y divide-border overflow-y-auto">
+                {rows.map((t) => {
+                  const marked = attended.includes(t.link);
+                  return (
+                    <div key={t.link} className="flex items-center gap-2 py-2">
+                      <a
+                        className="min-w-0 flex-1 hover:text-primary"
+                        href={safeExternalUrl(t.link) ?? undefined}
+                        target="_blank"
+                        rel="noreferrer"
                       >
-                        {marked ? copy.attended : copy.mark}
-                      </Button>
-                    ) : (
-                      <AddTalk talk={t} />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
+                        <div className="flex whitespace-nowrap text-xs font-medium tabular-nums text-primary">
+                          {t.date.slice(5).replace("-", "/")} ·{" "}
+                          {t.start ?? copy.tba}
+                          {t.end && "–" + t.end}
+                          {selected.length > 1 && (
+                            <span
+                              title={t.department}
+                              className="ml-2 truncate font-normal text-muted-foreground"
+                            >
+                              {t.department}
+                            </span>
+                          )}
+                        </div>
+                        <div className="line-clamp-2 font-medium">
+                          {t.title}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {[t.location, t.speaker].filter(Boolean).join(" · ")}
+                        </div>
+                      </a>
+                      {past ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-pressed={marked}
+                          onClick={() => toggle(t.link)}
+                        >
+                          {marked ? copy.attended : copy.mark}
+                        </Button>
+                      ) : (
+                        <AddTalk talk={t} />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </WidgetShell>
   );
 }
