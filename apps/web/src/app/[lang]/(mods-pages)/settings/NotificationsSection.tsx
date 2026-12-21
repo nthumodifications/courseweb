@@ -14,7 +14,7 @@ import { usePushNotifications } from "@/lib/push/usePushNotifications";
 import { SettingItem } from "./SettingItem";
 import { SettingsSection } from "./SettingsSection";
 
-const reminderMinutes = [5, 10, 15, 30] as const;
+import { reminderMinutes } from "@/lib/push/reminderPrompt";
 
 export const NotificationsSection = ({
   hideHeader = false,

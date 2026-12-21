@@ -1477,6 +1477,15 @@
       },
       "class_start": "上課提醒",
       "class_end": "下課提醒（含下一堂課）",
+      "prompt": {
+        "title": "要在上課前提醒你嗎？",
+        "description": "上課前通知你時間和教室。也可以在通知設定中開啟下課提醒，查看下一堂課。",
+        "enable": "開啟提醒",
+        "signin": "登入後開啟提醒",
+        "decline": "不用了",
+        "later": "之後再說",
+        "minutes": "{minutes} 分鐘"
+      },
       "class_hint": "請先開啟此裝置的推播通知，才能設定課程提醒。",
       "class_off": "關閉",
       "class_before": "提前 {minutes} 分鐘",
