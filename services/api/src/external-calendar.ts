@@ -91,12 +91,12 @@ async function download(url: URL) {
     // Fetching the user's calendar link is the feature. Every hop is
     // validated first: calendarUrl() (https, public hostname, no port or
     // credentials) and checkHost() (DNS resolves only to public unicast).
-    const response = await fetch(url.href, {
-      // NOSONAR (validated above)
+    const init: RequestInit = {
       redirect: "manual",
       signal,
       headers: { Accept: "text/calendar" },
-    });
+    };
+    const response = await fetch(url.href, init); // NOSONAR
     const location = response.headers.get("location");
     if (response.status < 300 || response.status >= 400 || !location)
       return readCalendar(response);
