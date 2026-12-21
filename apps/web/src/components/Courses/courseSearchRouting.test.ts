@@ -14,6 +14,25 @@ describe("course search history routing", () => {
     active = undefined;
   });
 
+  test("round-trips the available-seats toggle and clears it while keeping the semester", () => {
+    active = installTestDom("/zh/courses");
+    router = createCourseSearchRouter(active.dom.window);
+    const menu = { semester: "11520" };
+    const url = router.createURL({
+      nthu_courses: { menu, toggle: { hasSeats: true } },
+    });
+    window.history.replaceState(null, "", url);
+    expect(router.read()).toEqual({
+      nthu_courses: { menu, toggle: { hasSeats: "true" } },
+    });
+    window.history.replaceState(
+      null,
+      "",
+      router.createURL({ nthu_courses: { menu } }),
+    );
+    expect(router.read()).toEqual({ nthu_courses: { menu } });
+  });
+
   test.each(["en", "zh"])(
     "reads the background and suppresses delayed writes for an open %s dialog",
     (language) => {

@@ -1,3 +1,4 @@
+import { remainingSeats } from "@/lib/course-seats";
 import { format, isValid } from "date-fns";
 import {
   AlertTriangle,
@@ -635,10 +636,7 @@ const CourseDetailContainer = ({
     else relatedGroups.set(offering.semester, [offering]);
   }
   const relatedBySemester = [...relatedGroups];
-  const remaining =
-    course.capacity != null && course.capacity > 0
-      ? course.capacity - course.enrolled
-      : null;
+  const remaining = remainingSeats(course);
   const english = isEnglishCourseLanguage(course.language);
   const geCore = getGECType(course.ge_type ?? "");
   const geTarget = course.ge_target?.trim();

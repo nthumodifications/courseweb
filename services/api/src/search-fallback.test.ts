@@ -529,6 +529,34 @@ describe("search fallback course-code queries", () => {
   });
 });
 
+test("hasSeats filters sections before pagination and facet counting", async () => {
+  courseRows = createCourseRows(5, "11420").map((row, index) => ({
+    ...row,
+    capacity: [null, 0, 4, 5, 6][index],
+    enrolled: index < 2 ? 0 : 5,
+    reserve: 1,
+  }));
+  const params = new URLSearchParams({
+    facets: '["hasSeats"]',
+    facetFilters: '[["hasSeats:true"]]',
+    hitsPerPage: "1",
+  });
+  const response = await fallbackSearch.fetch(
+    new Request(`http://localhost/?${params}`),
+    {
+      SUPABASE_URL: "https://supabase.example",
+      SUPABASE_SERVICE_ROLE_KEY: "test",
+    },
+  );
+  expect(await response.json()).toMatchObject({
+    data: {
+      nbHits: 1,
+      hits: [{ raw_id: courseRows[4]!.raw_id }],
+      facets: { hasSeats: { true: 1 } },
+    },
+  });
+});
+
 describe("search fallback audience facet", () => {
   test("derives, counts, and filters audience tags", async () => {
     const params = new URLSearchParams({

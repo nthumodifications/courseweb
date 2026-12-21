@@ -675,6 +675,26 @@ describe("local course search", () => {
     expect(prepareSearchRecord(synthetic).for_class).toEqual([]);
   });
 
+  test("hasSeats requires positive capacity and ignores separately reported reserves", async () => {
+    const records = [10, 9, 8, 0, null].map((capacity, i) => ({
+      ...fixture[0],
+      raw_id: `11510SEATS${i}`,
+      capacity,
+      enrolled: i < 3 ? 9 : 0,
+      reserve: 2,
+    }));
+    const { engine } = createEngine({ records });
+    const result = await engine.search(
+      "11510",
+      request({
+        facets: ["hasSeats"],
+        facetFilters: [["semester:11510"], ["hasSeats:true"]],
+      }),
+    );
+    expect(result.hits.map((hit) => hit.objectID)).toEqual(["11510SEATS0"]);
+    expect(result.facets.hasSeats).toEqual({ true: 1 });
+  });
+
   test("derives, counts, and filters audience tags", async () => {
     const audienceRecord = {
       ...fixture[0],

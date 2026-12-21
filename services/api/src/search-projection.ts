@@ -29,6 +29,7 @@ export const SUPPORTED_FACETS = [
   "separate_times",
   "for_class",
   "audience",
+  "hasSeats",
   "credits",
 ] as const;
 
