@@ -1475,6 +1475,11 @@
       "device": {
         "title": "Notifications on this device"
       },
+      "class_start": "Class reminders",
+      "class_end": "End of class and next class",
+      "class_hint": "Enable push notifications on this device to set class reminders.",
+      "class_off": "Off",
+      "class_before": "{minutes} min before",
       "course_changes": {
         "title": "Course changes in my timetable",
         "description": "Room, time, or cancellation changes."

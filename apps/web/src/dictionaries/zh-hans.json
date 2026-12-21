@@ -1484,6 +1484,11 @@
       "device": {
         "title": "在此设备打开通知"
       },
+      "class_start": "上课提醒",
+      "class_end": "下课提醒（含下一堂课）",
+      "class_hint": "请先打开此设备的推播通知，才能设置课程提醒。",
+      "class_off": "关闭",
+      "class_before": "提前 {minutes} 分钟",
       "course_changes": {
         "title": "课表中的课程变更",
         "description": "教室、时间或取消的变更。"

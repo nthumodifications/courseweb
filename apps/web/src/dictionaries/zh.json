@@ -1475,6 +1475,11 @@
       "device": {
         "title": "在此裝置開啟通知"
       },
+      "class_start": "上課提醒",
+      "class_end": "下課提醒（含下一堂課）",
+      "class_hint": "請先開啟此裝置的推播通知，才能設定課程提醒。",
+      "class_off": "關閉",
+      "class_before": "提前 {minutes} 分鐘",
       "course_changes": {
         "title": "課表中的課程變更",
         "description": "教室、時間或取消的變更。"

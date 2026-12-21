@@ -249,6 +249,15 @@ const app = new Hono()
         });
       }
 
+      if (c.req.query("noClassDates") === "true") {
+        return Response.json([
+          ...getNoClassDates(calendarDatas, {
+            start: windowStart,
+            end: windowEnd,
+          }),
+        ]);
+      }
+
       const filteredCalendarDatas = calendarDatas.filter((item) => {
         const event = {
           id: item.id,

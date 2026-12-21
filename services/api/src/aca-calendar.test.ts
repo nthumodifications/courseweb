@@ -280,3 +280,21 @@ describe("academic calendar overlap filtering", () => {
     },
   );
 });
+
+test("noClassDates returns only the requested days of an overlapping holiday", async () => {
+  process.env.CALENDAR_API_KEY = "test";
+  globalThis.fetch = mock(async () =>
+    Response.json({
+      items: [
+        {
+          ...academicEvent("holiday", "Holiday (no class)", "2026-10-04"),
+          end: { date: "2026-10-07" },
+        },
+      ],
+    }),
+  ) as unknown as typeof fetch;
+  const result = await app.request(
+    "/?start=2026-10-05&end=2026-10-07&noClassDates=true",
+  );
+  expect(await result.json()).toEqual(["2026-10-05", "2026-10-06"]);
+});

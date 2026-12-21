@@ -340,6 +340,7 @@ export const usePushNotifications = () => {
     retry: load,
     subscribe,
     unsubscribe,
+    changePreferences,
     setCourseChanges: (enabled: boolean) => (
       setCourseChangesEnabled(enabled),
       void changePreferences({ courseChanges: enabled })
