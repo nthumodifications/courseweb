@@ -387,7 +387,7 @@ function ImportFile({ done }: { done: () => void }) {
           onChange={(e) => {
             const file = e.target.files?.[0];
             setFileName(file?.name ?? "");
-            preview(file);
+            void preview(file);
           }}
         />
         <Button asChild variant="outline" disabled={busy}>
