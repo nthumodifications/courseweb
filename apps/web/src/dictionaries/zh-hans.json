@@ -1699,6 +1699,22 @@
           "grades": {
             "title": "成绩与 GPA"
           },
+          "talks": {
+            "title": "系所演讲",
+            "choose": "选择系所，查看近期演讲",
+            "follow": "依追踪的公告来源",
+            "empty": "近期没有演讲",
+            "add": "加入课表",
+            "added": "已加入",
+            "goal": "本学期目标（0 表示关闭）",
+            "progress": "本学期已参加",
+            "attended": "已参加",
+            "mark": "标记为已参加",
+            "loading": "加载中…",
+            "tba": "时间未定",
+            "upcoming": "近期演讲",
+            "past": "已结束"
+          },
           "announcements": {
             "title": "校园公告"
           }

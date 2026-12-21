@@ -1690,6 +1690,22 @@
           "grades": {
             "title": "成績與 GPA"
           },
+          "talks": {
+            "title": "系所演講",
+            "choose": "選擇系所，查看近期演講",
+            "follow": "依追蹤的公告來源",
+            "empty": "近期沒有演講",
+            "add": "加入課表",
+            "added": "已加入",
+            "goal": "本學期目標（0 表示關閉）",
+            "progress": "本學期已參加",
+            "attended": "已參加",
+            "mark": "標記為已參加",
+            "loading": "載入中…",
+            "tba": "時間未定",
+            "upcoming": "近期演講",
+            "past": "已結束"
+          },
           "announcements": {
             "title": "校園公告"
           }

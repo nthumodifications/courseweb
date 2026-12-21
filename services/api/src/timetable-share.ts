@@ -36,6 +36,7 @@ const CustomTimetableSlotSchema = z.object({
   end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
 });
 const CustomTimetableItemFields = {
+  date: z.string().date().optional(),
   id: z.string().min(1).max(100),
   title: z.string().min(1).max(80),
   shortCode: z.string().max(20).optional(),

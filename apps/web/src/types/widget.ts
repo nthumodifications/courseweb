@@ -1,3 +1,4 @@
+import zh from "@/dictionaries/zh.json";
 export type WidgetType =
   | "schedule"
   | "week-agenda"
@@ -15,7 +16,8 @@ export type WidgetType =
   | "shops"
   | "upcoming-events"
   | "grades"
-  | "announcements";
+  | "announcements"
+  | "talks";
 
 export interface WidgetConfig {
   id: string; // unique instance uuid
@@ -63,6 +65,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
       enabled: false,
     },
     { id: "grades-default", type: "grades", order: 15, enabled: false },
+    { id: "talks-default", type: "talks", order: 17, enabled: false },
     {
       id: "announcements-default",
       type: "announcements",
@@ -88,6 +91,13 @@ export interface WidgetDefinition {
 }
 
 export const WIDGET_DEFINITIONS: WidgetDefinition[] = [
+  {
+    type: "talks",
+    label: "Department talks",
+    labelZh: zh.settings.calendar.widget_dashboard.widget_options.talks.title,
+    description: "Upcoming department talks",
+    defaultEnabled: false,
+  },
   {
     type: "schedule",
     label: "Schedule",

@@ -1,3 +1,4 @@
+import { useTalkSettings } from "@/lib/talks";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { useLocalStorage } from "usehooks-ts";
@@ -439,5 +440,42 @@ export const UpcomingEventsWidgetSettings = () => {
         </Select>
       </SettingField>
     </div>
+  );
+};
+
+export const TalksWidgetSettings = () => {
+  const { departments, selected, select, goal, setGoal } = useTalkSettings();
+  const copy =
+    useDictionary().settings.calendar.widget_dashboard.widget_options.talks;
+  return (
+    <>
+      <SettingField label={copy.title}>
+        <select
+          className="w-full rounded-md bg-muted p-2 text-sm"
+          aria-label={copy.choose}
+          value={selected}
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">{copy.follow}</option>
+          {departments.map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </select>
+      </SettingField>
+      <SettingField label={copy.goal}>
+        <Input
+          type="number"
+          min={0}
+          max={999}
+          aria-label={copy.goal}
+          value={goal}
+          onChange={(e) =>
+            setGoal(
+              Math.max(0, Math.min(999, Math.floor(Number(e.target.value)))),
+            )
+          }
+        />
+      </SettingField>
+    </>
   );
 };

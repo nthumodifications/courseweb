@@ -1,3 +1,9 @@
+import { departmentTalks, validDate as isValidDate } from "./talks";
+import {
+  rateLimitMiddleware,
+  ipWithPathKeyGenerator,
+} from "./utils/rate-limit";
+import type { Bindings } from "./index";
 import { Hono } from "hono";
 import { fetchUpstream } from "./utils/upstream";
 
@@ -206,17 +212,6 @@ const normalizeSource = (value: unknown): AnnouncementSource | null => {
   };
 };
 
-const isValidDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-};
-
 const groupValues = (value: unknown): RawAnnouncementGroup[] =>
   Array.isArray(value) ? (value as RawAnnouncementGroup[]) : [];
 
@@ -350,8 +345,8 @@ const readCache = async (
 export const createAnnouncementsApp = (
   fetcher: typeof fetch = fetch,
   cache: Cache | undefined = getCache(),
-) =>
-  new Hono().get("/", async (c) => {
+) => {
+  const feed = new Hono().get("/", async (c) => {
     const cacheKey = new Request(CACHE_KEY);
     if (cache) {
       const cached = await readCache(cache, cacheKey);
@@ -399,6 +394,41 @@ export const createAnnouncementsApp = (
     }
   });
 
+  return new Hono<{ Bindings: Bindings }>()
+    .route("/", feed)
+    .get(
+      "/talks",
+      rateLimitMiddleware({
+        limiter: "SEARCH_RATE_LIMITER",
+        keyGenerator: ipWithPathKeyGenerator,
+      }),
+      async (c) => {
+        const { department, from = "", to = "" } = c.req.query();
+        if (
+          !department?.trim() ||
+          (from && !isValidDate(from)) ||
+          (to && !isValidDate(to)) ||
+          (from && to && from > to)
+        )
+          return c.json({ error: "Invalid department or date range" }, 400);
+        const response = await feed.request("/");
+        if (!response.ok) return response;
+        const data = (await response.json()) as AnnouncementsResponse;
+        return c.json(
+          await departmentTalks(
+            data,
+            department.trim(),
+            from,
+            to,
+            fetcher,
+            cache,
+          ),
+          200,
+          { "Cache-Control": CACHE_CONTROL },
+        );
+      },
+    );
+};
 const announcements = createAnnouncementsApp();
 
 export default announcements;

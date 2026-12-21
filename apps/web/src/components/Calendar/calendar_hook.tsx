@@ -1,3 +1,4 @@
+import { datedEvents } from "@/helpers/datedItems";
 import {
   useContext,
   createContext,
@@ -131,7 +132,7 @@ export const useCalendarProvider = () => {
     "Birthday",
     "Anniversary",
   ]);
-  const { preferences } = useUserTimetable();
+  const { preferences, customItems } = useUserTimetable();
   const [eventSyncReady, setEventSyncReady] = useState(false);
   const [timetableSyncReady, setTimetableSyncReady] = useState(false);
   const eventsCol = useRxCollection("events");
@@ -457,8 +458,11 @@ export const useCalendarProvider = () => {
 
   // Reconciliation compares stored titles, so keep personal labels display-only.
   const displayEvents = useMemo(
-    () => events.flatMap((event) => displayTaEvent(event, preferences)),
-    [events, preferences],
+    () => [
+      ...events.flatMap((event) => displayTaEvent(event, preferences)),
+      ...datedEvents(Object.values(customItems).flat()),
+    ],
+    [events, preferences, customItems],
   );
 
   const displayContainer = useRef<HTMLDivElement>(null);

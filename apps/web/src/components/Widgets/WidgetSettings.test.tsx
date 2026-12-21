@@ -130,6 +130,7 @@ describe("widget settings registry", () => {
       "library",
       "shops",
       "sports-venues",
+      "talks",
       "upcoming-events",
       "weather",
       "youbike",

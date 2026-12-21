@@ -115,6 +115,11 @@ const WIDGET_METADATA: Record<WidgetType, WidgetMetadata> = {
       dict.settings.calendar.widget_dashboard.widget_options.grades.title,
     icon: BookOpen,
   },
+  talks: {
+    title: (dict) =>
+      dict.settings.calendar.widget_dashboard.widget_options.talks.title,
+    icon: Megaphone,
+  },
   announcements: {
     title: (dict) =>
       dict.settings.calendar.widget_dashboard.widget_options.announcements

@@ -646,17 +646,19 @@ const useUserTimetableProvider = (loadCourse = true) => {
   );
 
   const addCustomItem = useCallback(
-    (item: CustomTimetableItem) => {
+    (item: CustomTimetableItem, targetSemester = semester) => {
       setCustomItems((items) => ({
         ...items,
-        [semester]: [
-          ...(Array.isArray(items[semester]) ? items[semester] : []),
+        [targetSemester]: [
+          ...(Array.isArray(items[targetSemester])
+            ? items[targetSemester]
+            : []),
           item,
         ],
       }));
       trackEvent("timetable_custom_item", {
         action: "add",
-        semester,
+        semester: targetSemester,
       });
     },
     [semester, setCustomItems],

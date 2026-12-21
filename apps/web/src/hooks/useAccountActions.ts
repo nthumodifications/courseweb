@@ -60,6 +60,7 @@ export const useAccountActions = () => {
         "timetable_vertical",
         "courses",
         "timetable_custom_items",
+        "talk_attendance",
         "course_favourites",
         "course_color_map",
         "timetable_theme",
