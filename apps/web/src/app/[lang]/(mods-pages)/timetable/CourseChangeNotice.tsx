@@ -1,55 +1,15 @@
-import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@courseweb/ui";
-import client from "@/config/api";
 import useDictionary from "@/dictionaries/useDictionary";
 import { useSettings } from "@/hooks/contexts/settings";
 import type { CourseDefinition } from "@/config/supabase";
 import {
   formatCourseChanges,
-  parseCourseChanges,
   type CourseChangeLabels,
   type CourseChangeRecord,
 } from "../courses/[courseId]/courseChanges";
-import {
-  getCourseChangesForNotice,
-  selectUrgentCourseChanges,
-} from "./changeNotice";
-
-const SEEN_STORAGE_KEY = "course_change_notice_seen";
-const MAX_SEEN_IDS = 500;
-
-const readSeenIds = (): Set<number> => {
-  try {
-    const stored = globalThis.localStorage?.getItem(SEEN_STORAGE_KEY);
-    if (!stored) return new Set();
-    const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(
-      parsed
-        .filter(
-          (id): id is number => typeof id === "number" && Number.isFinite(id),
-        )
-        .slice(-MAX_SEEN_IDS),
-    );
-  } catch {
-    return new Set();
-  }
-};
-
-const writeSeenIds = (ids: ReadonlySet<number>) => {
-  try {
-    globalThis.localStorage?.setItem(
-      SEEN_STORAGE_KEY,
-      JSON.stringify([...ids].slice(-MAX_SEEN_IDS)),
-    );
-  } catch {
-    // localStorage may be unavailable or blocked; the notice still works in memory.
-  }
-};
-
+import { useCourseNotices } from "./useCourseNotices";
 const mostImportantChange = (changes: readonly CourseChangeRecord[]) =>
   changes.find((change) => change.kind === "removed") ??
   changes.find(
@@ -69,31 +29,10 @@ const CourseChangeNotice = ({ courses, semester }: CourseChangeNoticeProps) => {
   const dict = useDictionary();
   const { language } = useSettings();
   const { lang } = useParams<{ lang: string }>();
-  const [seenIds, setSeenIds] = useState(readSeenIds);
-  const courseIds = useMemo(
-    () =>
-      [...new Set(courses.map((course) => course.raw_id))].sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    [courses],
+  const { notices, coursesById, markAllSeen } = useCourseNotices(
+    courses,
+    semester,
   );
-  const {
-    data: changes,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["course-change-notice", semester, courseIds],
-    queryFn: async () => {
-      const response = await client.course.changes["for-courses"].$get({
-        query: { courses: courseIds, days: "14" },
-      });
-      if (!response.ok) throw new Error("Failed to load timetable changes");
-      return parseCourseChanges(await response.json());
-    },
-    enabled: Boolean(semester) && courseIds.length > 0,
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  });
   const labels: CourseChangeLabels = {
     fields: dict.course.details.changes.fields,
     removed: dict.timetable.course_changes.removed,
@@ -104,32 +43,7 @@ const CourseChangeNotice = ({ courses, semester }: CourseChangeNoticeProps) => {
     valueSeparator: dict.course.details.changes.value_separator,
     teacherField: language === "en" ? "teacher_en" : "teacher_zh",
   };
-  const coursesById = useMemo(
-    () => new Map(courses.map((course) => [course.raw_id, course])),
-    [courses],
-  );
-  const notices = useMemo(
-    () =>
-      selectUrgentCourseChanges(
-        getCourseChangesForNotice(changes, isLoading, error),
-        seenIds,
-      ).filter((notice) => coursesById.has(notice.raw_id)),
-    [changes, coursesById, error, isLoading, seenIds],
-  );
-
   if (notices.length === 0) return null;
-
-  const markAllSeen = () => {
-    setSeenIds((current) => {
-      const next = new Set(current);
-      for (const notice of notices) {
-        for (const change of notice.changes) next.add(change.id);
-      }
-      const trimmed = new Set([...next].slice(-MAX_SEEN_IDS));
-      writeSeenIds(trimmed);
-      return trimmed;
-    });
-  };
 
   return (
     <div className="flex flex-col px-2">

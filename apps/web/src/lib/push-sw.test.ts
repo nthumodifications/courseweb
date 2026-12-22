@@ -53,3 +53,24 @@ describe("push service worker helpers", () => {
     ).toEqual({ title: "Announcement" });
   });
 });
+
+test("course pushes badge only devices opted into unread changes", async () => {
+  const { context } = loadHelpers();
+  let enabled = false;
+  let calls = 0;
+  Object.assign(context, {
+    self: {
+      navigator: { setAppBadge: async () => ++calls },
+      caches: { open: async () => ({ match: async () => enabled }) },
+    },
+  });
+  const push = (tag: string) =>
+    runInNewContext("badgeCoursePush(tag)", Object.assign(context, { tag }));
+  await push("course-change:cs");
+  enabled = true;
+  await push("announcement");
+  expect(calls).toBe(0);
+  await push("course-change:cs");
+  await push("course-changes-summary");
+  expect(calls).toBe(2);
+});

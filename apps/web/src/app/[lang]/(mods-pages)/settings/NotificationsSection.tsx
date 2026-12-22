@@ -1,11 +1,12 @@
+import { badgeAvailable, useBadgeMode } from "@/components/PWA/AppBadge";
 import {
   Button,
-  Switch,
   Select,
-  SelectTrigger,
   SelectContent,
   SelectItem,
+  SelectTrigger,
   SelectValue,
+  Switch,
 } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
 import { useAccountActions } from "@/hooks/useAccountActions";
@@ -25,6 +26,7 @@ export const NotificationsSection = ({
   const { language } = useSettings();
   const { handleLogin } = useAccountActions();
   const notifications = usePushNotifications();
+  const [badge, setBadge] = useBadgeMode();
   const copy = dict.settings.notifications;
   const controlsDisabled =
     notifications.status !== "ready" || notifications.isBusy;
@@ -89,6 +91,33 @@ export const NotificationsSection = ({
       title={copy.title}
       hideHeader={hideHeader}
     >
+      {badgeAvailable() && (
+        <SettingItem
+          id="setting-app-badge"
+          title={copy.badge.title}
+          searchKeywords={Object.values(copy.badge)}
+          control={
+            <Select
+              value={badge}
+              onValueChange={(value) => setBadge(value as typeof badge)}
+            >
+              <SelectTrigger
+                className="w-[160px]"
+                aria-label={copy.badge.title}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(["off", "classes", "changes"] as const).map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {copy.badge[mode]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
+      )}
       <SettingItem
         id="setting-notifications-device"
         title={copy.device.title}

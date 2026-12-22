@@ -1,3 +1,4 @@
+import { AppBadge } from "@/components/PWA/AppBadge";
 import { useLocation, useParams, useRoutes } from "react-router-dom";
 import { Suspense, useEffect, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
@@ -88,6 +89,7 @@ const MainLayout = () => {
           <SidebarProvider defaultOpen={defaultOpen}>
             <CourseDialogProvider>
               <ConsoleLogger />
+              <AppBadge />
               <AppSidebar
                 lang={lang === "en" ? "en" : lang === "zh-cn" ? "zh-cn" : "zh"}
               />

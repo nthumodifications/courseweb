@@ -1,4 +1,10 @@
 {
+  "app_shortcuts": {
+    "today": "See today’s schedule and your next class",
+    "timetable": "View your timetable",
+    "bus": "Check campus shuttle times",
+    "courses": "Search for courses"
+  },
   "a11y": {
     "close": "Close",
     "clear": "Clear",
@@ -1472,6 +1478,12 @@
       "logout": "Logout"
     },
     "notifications": {
+      "badge": {
+        "title": "App icon badge",
+        "off": "Off",
+        "classes": "Classes left today",
+        "changes": "Unread course changes"
+      },
       "title": "Notifications",
       "device": {
         "title": "Notifications on this device"

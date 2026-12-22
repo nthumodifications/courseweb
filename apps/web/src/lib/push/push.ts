@@ -108,7 +108,7 @@ const isIos = () => {
   );
 };
 
-const isStandalone = () => {
+export const isStandalone = () => {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return false;
   }
