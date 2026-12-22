@@ -1,5 +1,9 @@
+import { detectPushSupport } from "@/lib/push/push";
+import { checkPrompt } from "@/lib/push/reminderPrompt";
 import { normalizeTaSlots, type TaSlots } from "@/helpers/taSlots";
 import {
+  lazy,
+  Suspense,
   useState,
   useEffect,
   useCallback,
@@ -803,15 +807,39 @@ const useUserTimetableProvider = (loadCourse = true) => {
 
 const useUserTimetable = () => useContext(userTimetableContext);
 
+const ReminderPrompt = lazy(
+  () => import("@/components/Timetable/ReminderPrompt"),
+);
+
 export const UserTimetableProvider = ({
   children,
 }: {
   children: React.ReactNode;
 }) => {
-  const value = useUserTimetableProvider();
+  const timetable = useUserTimetableProvider();
+  const [pending, setPending] = useState(false);
+  const close = useCallback(() => setPending(false), []);
+  // Only public additions should prompt. Legacy migration uses the internal method.
+  const addCourse = (ids: string | string[]) => {
+    const added = [...new Set(typeof ids === "string" ? [ids] : ids)].filter(
+      (id) => !timetable.isCourseSelected(id),
+    );
+    timetable.addCourse(ids);
+    if (
+      added.length &&
+      checkPrompt(added.length, detectPushSupport().supported)
+    )
+      setPending(true);
+  };
+  const value = { ...timetable, addCourse };
   return (
     <userTimetableContext.Provider value={value}>
       {children}
+      {pending && (
+        <Suspense fallback={null}>
+          <ReminderPrompt close={close} />
+        </Suspense>
+      )}
     </userTimetableContext.Provider>
   );
 };

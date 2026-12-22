@@ -28,6 +28,8 @@
     "declarationMap": true,
     "outDir": "./dist",
     "rootDir": "./src",
+    // Resolve workspace packages through their built declarations.
+    "paths": {},
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "forceConsistentCasingInFileNames": true,

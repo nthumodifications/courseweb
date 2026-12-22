@@ -1476,6 +1476,20 @@
       "device": {
         "title": "Notifications on this device"
       },
+      "class_start": "Class reminders",
+      "class_end": "End of class and next class",
+      "prompt": {
+        "title": "Get a reminder before class?",
+        "description": "Get the time and room before class. You can also turn on end-of-class alerts in settings to see what’s next.",
+        "enable": "Enable reminders",
+        "signin": "Sign in to enable reminders",
+        "decline": "No thanks",
+        "later": "Maybe later",
+        "minutes": "{minutes} min"
+      },
+      "class_hint": "Enable push notifications on this device to set class reminders.",
+      "class_off": "Off",
+      "class_before": "{minutes} min before",
       "course_changes": {
         "title": "Course changes in my timetable",
         "description": "Room, time, or cancellation changes."
