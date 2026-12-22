@@ -7,6 +7,8 @@ export const validKeys = [
   "timetable_theme",
   "user_defined_colors",
   "timetable_custom_items",
+  "talk_attendance",
+  "talk_departments",
   "grades",
 ];
 

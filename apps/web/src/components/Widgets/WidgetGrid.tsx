@@ -1,3 +1,4 @@
+import TalksWidget from "./TalksWidget";
 import { FC, useCallback } from "react";
 import {
   DndContext,
@@ -99,6 +100,8 @@ const SortableWidget: FC<{
         return <UpcomingEventsWidget {...commonProps} />;
       case "grades":
         return <GradesWidget {...commonProps} />;
+      case "talks":
+        return <TalksWidget {...commonProps} />;
       case "announcements":
         return <AnnouncementsWidget {...commonProps} />;
       default:

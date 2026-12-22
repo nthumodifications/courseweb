@@ -15,6 +15,8 @@ import { usePushNotifications } from "@/lib/push/usePushNotifications";
 import { SettingItem } from "./SettingItem";
 import { SettingsSection } from "./SettingsSection";
 
+import { reminderMinutes } from "@/lib/push/reminderPrompt";
+
 export const NotificationsSection = ({
   hideHeader = false,
 }: {
@@ -122,6 +124,54 @@ export const NotificationsSection = ({
         description={stateDescription}
         searchKeywords={[copy.device.title, ...Object.values(copy.states)]}
         control={deviceControl}
+      />
+      <SettingItem
+        id="setting-notifications-class-start"
+        title={copy.class_start}
+        description={!notifications.subscribed ? copy.class_hint : undefined}
+        control={
+          <Select
+            disabled={dependentControlsDisabled}
+            value={String(
+              notifications.preferences.classReminderMinutes ?? "off",
+            )}
+            onValueChange={(value) =>
+              notifications.changePreferences({
+                classReminderMinutes:
+                  reminderMinutes.find((m) => String(m) === value) ?? null,
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label={copy.class_start}
+              className="h-9 w-auto gap-2"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="off">{copy.class_off}</SelectItem>
+              {reminderMinutes.map((m) => (
+                <SelectItem key={m} value={String(m)}>
+                  {copy.class_before.replace("{minutes}", String(m))}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
+      <SettingItem
+        id="setting-notifications-class-end"
+        title={copy.class_end}
+        control={
+          <Switch
+            aria-label={copy.class_end}
+            checked={notifications.preferences.classEndReminder ?? false}
+            disabled={dependentControlsDisabled}
+            onCheckedChange={(classEndReminder) =>
+              notifications.changePreferences({ classEndReminder })
+            }
+          />
+        }
       />
       <SettingItem
         id="setting-notifications-course-changes"

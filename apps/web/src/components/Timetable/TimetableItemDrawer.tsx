@@ -737,25 +737,29 @@ const CustomTimetableItemEditor = ({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <label className="text-sm font-medium">
-          {dict.timetable.custom_items.days_label}
-        </label>
-        <div className="grid grid-cols-6 gap-1">
-          {CUSTOM_TIMETABLE_DAYS.map((day) => (
-            <Button
-              key={day}
-              type="button"
-              size="sm"
-              variant={selectedDays.includes(day) ? "default" : "outline"}
-              onClick={() => toggleDay(day)}
-              className="px-1"
-            >
-              {dict.timetable.custom_items.days[day]}
-            </Button>
-          ))}
+      {item.date ? (
+        <time dateTime={item.date}>{item.date}</time>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <label className="text-sm font-medium">
+            {dict.timetable.custom_items.days_label}
+          </label>
+          <div className="grid grid-cols-6 gap-1">
+            {CUSTOM_TIMETABLE_DAYS.map((day) => (
+              <Button
+                key={day}
+                type="button"
+                size="sm"
+                variant={selectedDays.includes(day) ? "default" : "outline"}
+                onClick={() => toggleDay(day)}
+                className="px-1"
+              >
+                {dict.timetable.custom_items.days[day]}
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1">

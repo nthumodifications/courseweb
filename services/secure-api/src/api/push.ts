@@ -35,6 +35,8 @@ type PushEnv = {
 type PushSubscriptionRow = PushSubscriptionRecord & {
   userId: string;
   language: PushLanguage;
+  classReminderMinutes: number | null;
+  classEndReminder: boolean;
   courseChanges: boolean;
   announcementSources: string[];
   lastCourseChangeId: bigint;
@@ -118,6 +120,10 @@ const subscriptionSchema = z
   .strict();
 const prefsSchema = z
   .object({
+    classReminderMinutes: z
+      .union([z.literal(5), z.literal(10), z.literal(15), z.literal(30)])
+      .nullish(),
+    classEndReminder: z.boolean().optional(),
     courseChanges: z.boolean(),
     announcementSources: z.array(z.string().trim().min(1).max(200)).max(200),
     language,
@@ -151,9 +157,15 @@ const validP256dh = async (value: string) => {
 const preferences = (
   row: Pick<
     PushSubscriptionRow,
-    "courseChanges" | "announcementSources" | "language"
+    | "classReminderMinutes"
+    | "classEndReminder"
+    | "courseChanges"
+    | "announcementSources"
+    | "language"
   >,
 ) => ({
+  classReminderMinutes: row.classReminderMinutes ?? null,
+  classEndReminder: row.classEndReminder ?? false,
   courseChanges: row.courseChanges,
   announcementSources: row.announcementSources,
   language: row.language,
@@ -212,9 +224,7 @@ export const createPushApp = (dependencies: PushDependencies = {}) => {
             endpoint: body.subscription.endpoint,
             p256dh: body.subscription.keys.p256dh,
             auth: body.subscription.keys.auth,
-            language: body.prefs.language,
-            courseChanges: body.prefs.courseChanges,
-            announcementSources: body.prefs.announcementSources,
+            ...body.prefs,
             lastCourseChangeId: cursor,
             lastSeenAt: new Date(now()),
           },
@@ -222,9 +232,15 @@ export const createPushApp = (dependencies: PushDependencies = {}) => {
             userId: c.var.user.userId,
             p256dh: body.subscription.keys.p256dh,
             auth: body.subscription.keys.auth,
-            language: body.prefs.language,
-            courseChanges: body.prefs.courseChanges,
-            announcementSources: body.prefs.announcementSources,
+            ...(ownerChanged
+              ? {
+                  classReminderMinutes: null,
+                  classEndReminder: false,
+                  reminderDate: null,
+                  reminderKeys: [],
+                }
+              : {}),
+            ...body.prefs,
             ...(sameOwner
               ? {}
               : {

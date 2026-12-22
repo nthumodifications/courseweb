@@ -110,7 +110,7 @@ export const resolveCourseItemsEnabled = (
   return false;
 };
 
-const storageRef = (firestore: Firestore, userId: string, key: string) =>
+export const storageRef = (firestore: Firestore, userId: string, key: string) =>
   firestore.collection("users").doc(userId).collection("storage").doc(key);
 
 const recordFromFirestore = (data: unknown): UserStorageRecord | undefined => {

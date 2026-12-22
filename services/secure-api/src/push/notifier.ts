@@ -77,7 +77,7 @@ type AnnouncementResponse = {
 
 const defaultDatabase = prisma as unknown as NotifierDatabase;
 
-const languageOf = (value: string): PushLanguage =>
+export const languageOf = (value: string): PushLanguage =>
   value === "en" || value === "zh-cn" ? value : "zh";
 
 const asTimetable = (value: unknown): Record<string, string[]> => {
@@ -131,7 +131,7 @@ export const buildCourseNotifications = (
   ];
 };
 
-const dateParts = (date: Date) => {
+export const dateParts = (date: Date) => {
   const formatted = new Intl.DateTimeFormat("en-CA", {
     timeZone: TAIPEI_TIME_ZONE,
     year: "numeric",
@@ -223,8 +223,8 @@ const fetchAnnouncements = async (
 
 const pushOptions = (ttl: number): PushSendOptions => ({ ttl });
 
-const SUBSCRIPTION_PAGE_SIZE = 500;
-const DELIVERY_CONCURRENCY = 8;
+export const SUBSCRIPTION_PAGE_SIZE = 500;
+export const DELIVERY_CONCURRENCY = 8;
 const LEASE_DURATION_MS = 9 * 60 * 1000;
 const LEASE_MARGIN_MS = 3 * 60 * 1000;
 
@@ -268,7 +268,7 @@ const updateDigestDate = async (
   }
 };
 
-const runWithConcurrency = async <T>(
+export const runWithConcurrency = async <T>(
   values: readonly T[],
   limit: number,
   canStart: () => boolean,
@@ -302,8 +302,6 @@ export const createPushNotifier = (dependencies: NotifierDependencies = {}) => {
       mode: resolveUserStorageMode(),
       getFirestore: () => getFirebaseAdminFromProcessEnv().adminFirestore,
     });
-  let running = false;
-
   const runUnlocked = async (deadline: number) => {
     if (!vapid) return;
     const timetablePromises = new Map<
@@ -464,6 +462,18 @@ export const createPushNotifier = (dependencies: NotifierDependencies = {}) => {
     }
   };
 
+  return leasedNotifier(db, 1, LEASE_DURATION_MS / 1000, () =>
+    runUnlocked(now().getTime() + LEASE_DURATION_MS),
+  );
+};
+
+export const leasedNotifier = (
+  db: Pick<NotifierDatabase, "$queryRaw">,
+  id: number,
+  seconds: number,
+  work: () => Promise<void>,
+) => {
+  let running = false;
   const run = async () => {
     if (running) return false;
     running = true;
@@ -471,20 +481,20 @@ export const createPushNotifier = (dependencies: NotifierDependencies = {}) => {
     try {
       const result = await db.$queryRaw<{ id: number }[]>(Prisma.sql`
         UPDATE ${tableSql("push_notifier_lease")}
-        SET "locked_until" = now() + interval '9 minutes', "holder" = ${holder}
-        WHERE "id" = 1 AND "locked_until" < now()
+        SET "locked_until" = now() + (${seconds} * interval '1 second'), "holder" = ${holder}
+        WHERE "id" = ${id} AND "locked_until" < now()
         RETURNING "id"
       `);
       if (result.length === 0) return false;
       try {
-        await runUnlocked(now().getTime() + LEASE_DURATION_MS);
+        await work();
         return true;
       } finally {
         try {
           await db.$queryRaw(Prisma.sql`
             UPDATE ${tableSql("push_notifier_lease")}
             SET "locked_until" = now()
-            WHERE "id" = 1 AND "holder" = ${holder}
+            WHERE "id" = ${id} AND "holder" = ${holder}
           `);
         } catch (error) {
           console.error("Failed to release push notifier lease", error);

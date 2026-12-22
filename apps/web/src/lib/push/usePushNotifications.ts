@@ -229,27 +229,30 @@ export const usePushNotifications = () => {
     ],
   );
 
-  const subscribe = useCallback(async () => {
-    if (!token) return;
-    const generation = ++generationRef.current;
-    const isCurrent = () => generationRef.current === generation;
-    setIsBusy(true);
-    setTestSent(false);
-    try {
-      const nextPreferences = currentPreferences();
-      const result = await subscribeThisDevice(nextPreferences, token);
-      if (!isCurrent()) return;
-      setSubscribed(true);
-      const resolvedPreferences = result.prefs ?? nextPreferences;
-      preferencesRef.current = resolvedPreferences;
-      setPreferences(resolvedPreferences);
-      setStatus("ready");
-    } catch (error) {
-      if (isCurrent()) applyError(error);
-    } finally {
-      if (isCurrent()) setIsBusy(false);
-    }
-  }, [applyError, currentPreferences, token]);
+  const subscribe = useCallback(
+    async (changes: Partial<PushPreferences> = {}) => {
+      if (!token) return;
+      const generation = ++generationRef.current;
+      const isCurrent = () => generationRef.current === generation;
+      setIsBusy(true);
+      setTestSent(false);
+      try {
+        const nextPreferences = currentPreferences(changes);
+        const result = await subscribeThisDevice(nextPreferences, token);
+        if (!isCurrent()) return;
+        setSubscribed(true);
+        const resolvedPreferences = result.prefs ?? nextPreferences;
+        preferencesRef.current = resolvedPreferences;
+        setPreferences(resolvedPreferences);
+        setStatus("ready");
+      } catch (error) {
+        if (isCurrent()) applyError(error);
+      } finally {
+        if (isCurrent()) setIsBusy(false);
+      }
+    },
+    [applyError, currentPreferences, token],
+  );
 
   const unsubscribe = useCallback(async () => {
     if (!token) return;
@@ -340,13 +343,13 @@ export const usePushNotifications = () => {
     retry: load,
     subscribe,
     unsubscribe,
+    changePreferences,
     setCourseChanges: (enabled: boolean) => (
       setCourseChangesEnabled(enabled),
       void changePreferences({ courseChanges: enabled })
     ),
     setAnnouncementDigest: (enabled: boolean) => (
-      setAnnouncementDigestEnabled(enabled),
-      void changePreferences({}, enabled)
+      setAnnouncementDigestEnabled(enabled), void changePreferences({}, enabled)
     ),
     sendTest: sendTestNotification,
   };

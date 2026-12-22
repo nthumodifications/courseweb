@@ -1,0 +1,23 @@
+{
+  "zh": {
+    "start": "{name} 將在 {minutes} 分鐘後上課",
+    "end": "{name} 即將下課",
+    "next": "下一堂：",
+    "last": "今天的課程結束了。",
+    "separator": "，"
+  },
+  "zh-cn": {
+    "start": "{name} 将在 {minutes} 分钟后上课",
+    "end": "{name} 即将下课",
+    "next": "下一堂：",
+    "last": "今天的课程结束了。",
+    "separator": "，"
+  },
+  "en": {
+    "start": "{name} starts in {minutes} minutes",
+    "end": "{name} is ending",
+    "next": "Next class: ",
+    "last": "Last class of the day.",
+    "separator": ", "
+  }
+}

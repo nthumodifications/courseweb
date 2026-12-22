@@ -3,6 +3,8 @@ import type { Language } from "@/types/settings";
 export type PushLanguage = Language;
 
 export interface PushPreferences {
+  classReminderMinutes?: 5 | 10 | 15 | 30 | null;
+  classEndReminder?: boolean;
   courseChanges: boolean;
   announcementSources: string[];
   language: PushLanguage;

@@ -1,215 +1,194 @@
-import { useState, useEffect } from "react";
-import { Download, Smartphone } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@courseweb/ui";
+  Bell,
+  CalendarDays,
+  Check,
+  Copy,
+  Download,
+  PlusSquare,
+  Share,
+  Smartphone,
+} from "lucide-react";
+import NTHUModsLogo from "@/components/Branding/NTHUModsLogo";
+import { Button, toast } from "@courseweb/ui";
+import { ResponsiveDialog } from "@/app/[lang]/(mods-pages)/student/planner/components/responsive-dialog";
 import useDictionary from "@/dictionaries/useDictionary";
 import { trackEvent } from "@/lib/analytics";
+import { shouldShowHint } from "./installLogic";
+import { install, manualRequest, useInstallVariant } from "./installStore";
 
-interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
-  readonly userChoice: Promise<{
-    outcome: "accepted" | "dismissed";
-    platform: string;
-  }>;
-  prompt(): Promise<void>;
-}
-
-declare global {
-  interface WindowEventMap {
-    beforeinstallprompt: BeforeInstallPromptEvent;
+const seenKey = "pwaHintSeen";
+// Count distinct local calendar days across page loads, never SPA navigations.
+function returningVisit() {
+  try {
+    const key = "pwaFirstDay";
+    const today = new Date().toDateString();
+    const first = localStorage.getItem(key);
+    if (!first) localStorage.setItem(key, today);
+    return Boolean(first && first !== today);
+  } catch {
+    return false;
   }
 }
+const returning = returningVisit();
 
-const PWAInstallPrompt = () => {
-  const dict = useDictionary();
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstallable, setIsInstallable] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [showInstructions, setShowInstructions] = useState(false);
+export default function PWAInstallPrompt() {
+  const dict = useDictionary().pwa;
+  const variant = useInstallVariant();
+  const { key } = useLocation();
+  const [open, setOpen] = useState(false);
+  const [feedback, setFeedback] = useState<"manual" | "copied" | null>(null);
+  const platform = variant === "prompt" ? "web" : "ios";
 
   useEffect(() => {
-    // Check if it's iOS
-    const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    setIsIOS(isIOSDevice);
-
-    // Check if app is already running in standalone mode
-    const isInStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      // @ts-ignore
-      window.navigator.standalone === true;
-    setIsStandalone(isInStandalone);
-
-    // Listen for beforeinstallprompt event (Android/Chrome)
-    const handleBeforeInstallPrompt = (e: BeforeInstallPromptEvent) => {
-      // Keep the default mini-infobar to help more users discover PWA installation
-      // Stash the event so it can be triggered later by our custom button
-      setDeferredPrompt(e);
-      setIsInstallable(true);
-      trackEvent("pwa_lifecycle", {
-        action: "prompt_available",
-        platform: isIOSDevice ? "ios" : "web",
-      });
-    };
-
-    // Listen for app installed event
-    const handleAppInstalled = () => {
-      trackEvent("pwa_lifecycle", {
-        action: "installed",
-        platform: isIOSDevice ? "ios" : "web",
-      });
-      setIsInstallable(false);
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-
-    // For iOS, check if it's installable (not in standalone and is iOS Safari)
-    if (isIOSDevice && !isInStandalone) {
-      // Check if it's Safari
-      const isSafari =
-        /Safari/.test(navigator.userAgent) &&
-        !/Chrome/.test(navigator.userAgent);
-      if (isSafari) {
-        setIsInstallable(true);
-      }
+    if (!variant) {
+      setOpen(false);
+      return;
     }
-
-    return () => {
-      window.removeEventListener(
-        "beforeinstallprompt",
-        handleBeforeInstallPrompt,
+    function show(manual = false) {
+      const blocked = Boolean(
+        document.querySelector(
+          '[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])',
+        ),
       );
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    trackEvent("pwa_lifecycle", {
-      action: "prompt_click",
-      platform: isIOS ? "ios" : "web",
-    });
-    if (deferredPrompt) {
-      // Show the install prompt for Android/Chrome
+      if (blocked) return;
       try {
-        await deferredPrompt.prompt();
-        const choiceResult = await deferredPrompt.userChoice;
-
-        trackEvent("pwa_lifecycle", {
-          action:
-            choiceResult.outcome === "accepted"
-              ? "prompt_accepted"
-              : "prompt_dismissed",
-          platform: choiceResult.platform || "web",
-        });
-
-        setDeferredPrompt(null);
-        setIsInstallable(false);
-      } catch (error) {
-        console.error("Error showing install prompt:", error);
-        // Fallback to instructions dialog
-        trackEvent("pwa_lifecycle", {
-          action: "instructions_open",
-          platform: isIOS ? "ios" : "web",
-        });
-        setShowInstructions(true);
+        if (
+          !manual &&
+          !shouldShowHint({
+            variant,
+            returning,
+            seen: !!localStorage.getItem(seenKey),
+            blocked,
+          })
+        )
+          return;
+        localStorage.setItem(seenKey, "true");
+      } catch {
+        if (!manual) return;
       }
-    } else {
-      // Show instructions dialog for iOS or unsupported browsers
-      trackEvent("pwa_lifecycle", {
-        action: "instructions_open",
-        platform: isIOS ? "ios" : "web",
-      });
-      setShowInstructions(true);
+      setFeedback(null);
+      setOpen(true);
+      trackEvent("pwa_lifecycle", { action: "hint_shown", platform });
+      if (variant !== "prompt")
+        trackEvent("pwa_lifecycle", { action: "instructions_open", platform });
     }
-  };
+    const request = () => show(true);
+    window.addEventListener(manualRequest, request);
+    // Give onboarding and release dialogs priority. Retry on navigation.
+    const timer = window.setTimeout(show, 1000);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(manualRequest, request);
+    };
+  }, [key, variant, platform]);
 
-  // Don't show the button if app is already installed or not installable
-  if (isStandalone || !isInstallable) {
-    return null;
+  if (!variant) return null;
+  function dismiss() {
+    trackEvent("pwa_lifecycle", { action: "hint_dismissed", platform });
+    setOpen(false);
   }
-
-  const InstallInstructionsContent = () => (
-    <div className="flex flex-col gap-4">
-      {isIOS ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-2 text-sm">
-            <span className="bg-muted px-2 py-1 rounded text-muted-foreground">
-              1
-            </span>
-            <span>{dict.pwa.ios.share}</span>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="bg-muted px-2 py-1 rounded text-muted-foreground">
-              2
-            </span>
-            <span>{dict.pwa.ios.home_screen}</span>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="bg-muted px-2 py-1 rounded text-muted-foreground">
-              3
-            </span>
-            <span>{dict.pwa.ios.confirm}</span>
-          </div>
+  async function primary() {
+    if (variant === "browser" && !feedback) {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        setFeedback("copied");
+      } catch {
+        setFeedback("manual");
+      }
+      return;
+    }
+    if (variant === "prompt") {
+      try {
+        await install();
+      } catch {
+        trackEvent("pwa_lifecycle", { action: "prompt_error", platform });
+        toast({ title: dict.error });
+      }
+    }
+    setOpen(false);
+  }
+  const rows =
+    variant === "prompt"
+      ? ([
+          [Smartphone, dict.launch],
+          [CalendarDays, dict.timetable],
+          [Bell, dict.reminders],
+        ] as const)
+      : ([
+          [Share, dict.share],
+          [PlusSquare, dict.home_screen],
+          [Check, dict.confirm],
+        ] as const);
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) dismiss();
+      }}
+      title={
+        <span className="flex flex-col items-center gap-3 sm:items-start">
+          <NTHUModsLogo className="size-12" />
+          {dict.title}
+        </span>
+      }
+      contentClassName="sm:max-w-md max-h-[85vh] overflow-y-auto"
+      footer={
+        <div className="flex w-full gap-2 sm:justify-end">
+          <Button
+            variant="ghost"
+            className="flex-1 sm:flex-none"
+            onClick={dismiss}
+          >
+            {dict.decline}
+          </Button>
+          <Button className="flex-1 gap-2 sm:flex-none" onClick={primary}>
+            {variant === "prompt" ? (
+              <>
+                <Download className="size-4" />
+                {dict.install}
+              </>
+            ) : variant === "browser" && !feedback ? (
+              <>
+                <Copy className="size-4" />
+                {dict.copy}
+              </>
+            ) : (
+              dict.done
+            )}
+          </Button>
+        </div>
+      }
+    >
+      {variant === "browser" ? (
+        <div className="space-y-3 text-sm">
+          <p>{dict.safari}</p>
+          {feedback && <p role="status">{dict[feedback]}</p>}
+          {feedback === "manual" && (
+            <input
+              className="w-full bg-muted p-2"
+              readOnly
+              onFocus={(e) => e.target.select()}
+              value={location.href}
+            />
+          )}
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">
-            {dict.pwa.android.intro}
-          </p>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="bg-muted px-2 py-1 rounded text-muted-foreground">
-              1
-            </span>
-            <span>{dict.pwa.android.address_bar}</span>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="bg-muted px-2 py-1 rounded text-muted-foreground">
-              2
-            </span>
-            <span>{dict.pwa.android.menu}</span>
-          </div>
-        </div>
+        <ol className="space-y-3 rounded-xl bg-muted/70 p-4 text-sm">
+          {rows.map(([Icon, label], index) => (
+            <li key={label} className="flex items-center gap-3">
+              {variant === "safari" && (
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-background text-xs font-bold">
+                  {index + 1}
+                </span>
+              )}
+              <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+              {label}
+            </li>
+          ))}
+        </ol>
       )}
-    </div>
+    </ResponsiveDialog>
   );
-
-  return (
-    <>
-      <Button
-        onClick={handleInstallClick}
-        variant="ghost"
-        size="sm"
-        className="w-full justify-start gap-2 text-sm font-medium"
-      >
-        <Download className="h-4 w-4" />
-        {dict.pwa.install}
-      </Button>
-
-      <Dialog open={showInstructions} onOpenChange={setShowInstructions}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Smartphone className="h-5 w-5" />
-              {dict.pwa.title}
-            </DialogTitle>
-            <DialogDescription className="leading-relaxed">
-              {dict.pwa.description}
-            </DialogDescription>
-          </DialogHeader>
-          <InstallInstructionsContent />
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-};
-
-export default PWAInstallPrompt;
+}

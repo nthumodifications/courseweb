@@ -42,6 +42,7 @@ const noRateLimit: MiddlewareHandler<any> = async (_c, next) => await next();
 const requestSubscription = async (
   upsert: unknown,
   subscription: { endpoint: string; p256dh: string },
+  reminders = {},
 ) => {
   const { createPushApp } = await import("./push");
   const app = createPushApp({
@@ -71,14 +72,20 @@ const requestSubscription = async (
         endpoint: subscription.endpoint,
         keys: { p256dh: subscription.p256dh, auth },
       },
-      prefs: { courseChanges: true, announcementSources: [], language: "en" },
+      prefs: {
+        courseChanges: true,
+        announcementSources: [],
+        language: "en",
+        ...reminders,
+      },
     }),
   });
 };
 
 test("upserts an owned subscription, initializes a new cursor, and trims old rows", async () => {
   const findUnique = mock(() => Promise.resolve(null));
-  const upsert = mock(() => Promise.resolve(row()));
+  const reminders = { classReminderMinutes: 15, classEndReminder: true };
+  const upsert = mock(() => Promise.resolve(row(reminders)));
   const findMany = mock(() => Promise.resolve([{ id: "subscription-id" }]));
   const deleteMany = mock(() => Promise.resolve({ count: 0 }));
   const executeRaw = mock(() => Promise.resolve(0));
@@ -111,6 +118,7 @@ test("upserts an owned subscription, initializes a new cursor, and trims old row
       subscription: { endpoint, keys: { p256dh, auth } },
       prefs: {
         courseChanges: true,
+        ...reminders,
         announcementSources: ["source-1"],
         language: "zh",
       },
@@ -120,6 +128,7 @@ test("upserts an owned subscription, initializes a new cursor, and trims old row
   expect(await response.json()).toEqual({
     ok: true,
     prefs: {
+      ...reminders,
       courseChanges: true,
       announcementSources: ["source-1"],
       language: "zh",
@@ -127,7 +136,8 @@ test("upserts an owned subscription, initializes a new cursor, and trims old row
   });
   expect(upsert).toHaveBeenCalledWith(
     expect.objectContaining({
-      create: expect.objectContaining({ lastCourseChangeId: 7n }),
+      create: expect.objectContaining({ lastCourseChangeId: 7n, ...reminders }),
+      update: expect.objectContaining(reminders),
     }),
   );
   expect(deleteMany).not.toHaveBeenCalled();
@@ -283,6 +293,9 @@ test("resets delivery state when an endpoint is reassigned", async () => {
   expect(upsert).toHaveBeenCalledWith(
     expect.objectContaining({
       update: expect.objectContaining({
+        classReminderMinutes: null,
+        classEndReminder: false,
+        reminderKeys: [],
         lastCourseChangeId: 42n,
         lastDigestDate: null,
         failureCount: 0,
@@ -379,4 +392,18 @@ describe("push test rate limit", () => {
     expect(fourth.status).toBe(429);
     expect(queryRaw).toHaveBeenCalledTimes(4);
   });
+});
+
+test("rejects unsupported reminder settings before upsert", async () => {
+  const save = mock();
+  for (const prefs of [
+    { classReminderMinutes: 20 },
+    { classReminderMinutes: "10" },
+    { classEndReminder: 1 },
+  ]) {
+    expect(
+      (await requestSubscription(save, { endpoint, p256dh }, prefs)).status,
+    ).toBe(400);
+  }
+  expect(save).not.toHaveBeenCalled();
 });

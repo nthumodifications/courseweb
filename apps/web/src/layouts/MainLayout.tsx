@@ -34,6 +34,10 @@ const getMainRouteChildren = () => {
   return mainRoute?.children ?? [];
 };
 
+const InstallHint = lazyWithRetry(
+  () => import("@/components/PWA/PWAInstallPrompt"),
+);
+
 const WhatsNewDialogDynamic = lazyWithRetry(
   () => import("@/components/Changelog/WhatsNewDialog"),
 );
@@ -121,6 +125,7 @@ const MainLayout = () => {
               <CustomCSSInjector />
               <Suspense fallback={null}>
                 <WhatsNewDialogDynamic />
+                <InstallHint />
               </Suspense>
             </CourseDialogProvider>
           </SidebarProvider>

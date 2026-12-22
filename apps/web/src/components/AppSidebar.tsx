@@ -26,10 +26,6 @@ const MinifiedUpcomingEventsDynamic = lazyWithRetry(
   () => import("@/components/Calendar/MinifiedUpcomingEvents"),
 );
 
-const PWAInstallPromptDynamic = lazyWithRetry(
-  () => import("@/components/PWA/PWAInstallPrompt"),
-);
-
 const AppSidebar = ({ lang }: { lang: Language }) => {
   const isDevServer = import.meta.env.DEV;
   const dict = useDictionary();
@@ -48,11 +44,6 @@ const AppSidebar = ({ lang }: { lang: Language }) => {
         <SideNav />
       </SidebarContent>
       <SidebarFooter className="flex flex-col">
-        <div className="px-2 mb-2">
-          <Suspense fallback={null}>
-            <PWAInstallPromptDynamic />
-          </Suspense>
-        </div>
         <div className="pl-2">
           <CurrentSemesterLabel
             language={contentLanguage(lang)}
