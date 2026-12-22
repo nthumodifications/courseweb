@@ -102,7 +102,7 @@ function layoutCluster<T extends Interval>(cluster: T[], limit: number) {
     lane.push(event);
     active.push({ event, band });
   }
-  const items = bands.flatMap(placeBand<T>);
+  const items = bands.flatMap((band) => placeBand<T>(band));
   const order = new Map(cluster.map((e, i) => [e, i]));
   items.sort((a, b) => order.get(a.event)! - order.get(b.event)!);
   return { items, hidden };
