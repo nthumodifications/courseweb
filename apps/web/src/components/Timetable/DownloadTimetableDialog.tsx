@@ -25,16 +25,21 @@ import { setTimetableCourseCodeDisplay } from "./timetableExport";
 import { intlLocale } from "@/helpers/contentLanguage";
 import { trackEvent } from "@/lib/analytics";
 
-const DownloadTimetableComponent = () => {
+const DownloadTimetableComponent = ({
+  semester: semesterProp,
+}: {
+  semester?: string;
+}) => {
   const dict = useDictionary();
   const { language } = useSettings();
   const {
     getSemesterCourses,
     getSemesterCustomItems,
-    semester,
+    semester: timetableSemester,
     colorMap,
     preferences,
   } = useUserTimetable();
+  const semester = semesterProp ?? timetableSemester;
   const ref = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [generatedImg, setGeneratedImg] = useState<string | null>(null);
@@ -243,14 +248,23 @@ const DownloadTimetableComponent = () => {
 
 const DownloadTimetableDialog = ({
   icsfileLink,
+  semester: semesterProp,
   children,
 }: {
   icsfileLink: string;
+  /** Semester to export; defaults to the timetable's own. */
+  semester?: string;
   children?: ReactNode;
 }) => {
   const dict = useDictionary();
-  const { preferences, setPreferences, semesterCustomItems, semester } =
-    useUserTimetable();
+  const {
+    preferences,
+    setPreferences,
+    getSemesterCustomItems,
+    semester: timetableSemester,
+  } = useUserTimetable();
+  const semester = semesterProp ?? timetableSemester;
+  const semesterCustomItems = getSemesterCustomItems(semester);
 
   const handleDownloadCalendar = async () => {
     const filename = `${new Date().toISOString()}_timetable.ics`;
@@ -327,7 +341,7 @@ const DownloadTimetableDialog = ({
             <Download className="w-4 h-4 mr-2" />
             {dict.dialogs.DownloadTimetableDialog.buttons.ICS}
           </Button>
-          <DownloadTimetableComponent />
+          <DownloadTimetableComponent semester={semester} />
         </div>
       </DialogContent>
     </Dialog>

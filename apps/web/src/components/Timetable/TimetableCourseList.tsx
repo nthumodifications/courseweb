@@ -73,9 +73,12 @@ const DownloadTimetableDialogLazy = lazyWithRetry(
 );
 export const DownloadTimetableDialogDynamic = ({
   icsfileLink,
+  semester,
   children,
 }: {
   icsfileLink: string;
+  /** Semester to export; defaults to the timetable's own. */
+  semester?: string;
   children?: React.ReactNode;
 }) => {
   const dict = useDictionary();
@@ -93,7 +96,10 @@ export const DownloadTimetableDialogDynamic = ({
         </Button>
       }
     >
-      <DownloadTimetableDialogLazy icsfileLink={icsfileLink}>
+      <DownloadTimetableDialogLazy
+        icsfileLink={icsfileLink}
+        semester={semester}
+      >
         {children}
       </DownloadTimetableDialogLazy>
     </Suspense>
