@@ -1,3 +1,4 @@
+import { CalendarSources } from "./SubscriptionDialog";
 import {
   CalendarIcon,
   ChevronLeft,
@@ -173,11 +174,15 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
         </div>
 
         <div className="flex items-center">
+          <CalendarSources dates={displayDates} />
           <Tabs
             defaultValue={displayMode}
             value={displayMode}
             onValueChange={(v) =>
-              handleSwitchMode(v as "week" | "month" | "upcoming")
+              handleSwitchMode(
+                v as CalendarDisplayMode,
+                deepLink.date ? fromTaipeiDateKey(deepLink.date) : centerDate,
+              )
             }
             className="mr-2"
           >
@@ -226,7 +231,7 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     return () => {
       clearPortalContent();
     };
-  }, [displayDates, setDate, displayMode, language]); // Added displayMode as dependency
+  }, [displayDates, setDate, displayMode, language, deepLink.date]); // Added displayMode as dependency
 
   //week movers
   const moveBackward = () => {

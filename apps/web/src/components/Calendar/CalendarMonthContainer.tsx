@@ -1,14 +1,12 @@
+import { allDayLayout } from "./allDayLayout";
+import { useEventsWithSubscriptions } from "./useExternalCalendars";
 import { TaBadge } from "@/components/Timetable/TaBadge";
 import {
-  differenceInTaipeiCalendarDays,
   endOfTaipeiDay,
   formatTaipei,
   getTaipeiAcademicCalendarQuery,
   getTaipeiDateKey,
-  getTaipeiDay,
-  getTaipeiWeek,
   isSameTaipeiMonth,
-  isSameTaipeiWeek,
   startOfTaipeiDay,
   isTaipeiToday,
 } from "@/helpers/dates";
@@ -18,7 +16,7 @@ import { eventsToDisplay } from "@/components/Calendar/calendar_utils";
 import { getContrastColor } from "@/helpers/colors";
 import { EventPopover } from "./EventPopover";
 import { useMediaQuery } from "usehooks-ts";
-import { Fragment, useCallback, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSettings } from "@/hooks/contexts/settings";
 import client from "@/config/api";
@@ -36,7 +34,12 @@ export const CalendarMonthContainer = ({
   displayMonth: Date[];
   onChangeView: (view: "week", date: Date) => void;
 }) => {
-  const { events } = useCalendar();
+  const { events: localEvents } = useCalendar();
+  const events = useEventsWithSubscriptions(
+    localEvents,
+    displayMonth[0],
+    displayMonth[displayMonth.length - 1],
+  );
   const { language, showAcademicCalendar } = useSettings();
   const dict = useDictionary();
   const { courses } = useUserTimetable();
@@ -91,7 +94,7 @@ export const CalendarMonthContainer = ({
   const renderEventsInDay = useCallback(
     (day: Date, padding: number) => {
       const dayEvents = eventsToDisplay(
-        events,
+        events.filter((e) => !e.allDay),
         startOfTaipeiDay(day),
         endOfTaipeiDay(day),
       ).map((event) => {
@@ -103,35 +106,9 @@ export const CalendarMonthContainer = ({
         return { ...event, textColor, courseDate, isNoClass };
       });
 
-      // Group overlapping events
-      const groupedEvents: (typeof dayEvents)[] = [];
-      dayEvents.forEach((event) => {
-        let added = false;
-        for (const group of groupedEvents) {
-          if (
-            group.some(
-              (e) =>
-                (event.displayStart >= e.displayStart &&
-                  event.displayStart < e.displayEnd) ||
-                (event.displayEnd > e.displayStart &&
-                  event.displayEnd <= e.displayEnd) ||
-                (event.displayStart <= e.displayStart &&
-                  event.displayEnd >= e.displayEnd),
-            )
-          ) {
-            group.push(event);
-            added = true;
-            break;
-          }
-        }
-        if (!added) {
-          groupedEvents.push([event]);
-        }
-      }); // Flatten all events from all groups and sort them by start time
-      // This creates a single sorted array of all events for the day
-      const allSortedEvents = groupedEvents
-        .flat()
-        .sort((a, b) => a.displayStart.getTime() - b.displayStart.getTime());
+      const allSortedEvents = dayEvents.sort(
+        (a, b) => +a.displayStart - +b.displayStart,
+      );
 
       return (
         <div className="flex flex-col gap-0.5 mt-1" key={day.getTime()}>
@@ -176,118 +153,60 @@ export const CalendarMonthContainer = ({
     [events, isScreenMD, getCourseDateForDay, language],
   );
 
-  const renderAllDayEvents = useCallback(
-    (start: Date, end: Date) => {
-      const filteredEvents = eventsToDisplay(
-        showAcademicCalendar ? [...nthuCalendarEvents, ...events] : events,
-        startOfTaipeiDay(start),
-        endOfTaipeiDay(end),
-      ).filter((e) => e.allDay);
-
-      const allDayEvents = filteredEvents.map((event) => {
-        // Snap the event to the start if it starts before the start of the week
-        const snippetStart = isSameTaipeiWeek(start, event.start)
-          ? event.start
-          : startOfTaipeiDay(start);
-        // Snap the event to the end if it ends after the end of the week
-        const snippetEnd = isSameTaipeiWeek(end, event.end)
-          ? event.end
-          : endOfTaipeiDay(end);
-        // Determine the text color
-        // Use the event color to create a complementary color that is legible.
-        const textColor = getContrastColor(event.color);
-        const span = Math.min(
-          differenceInTaipeiCalendarDays(snippetEnd, snippetStart) + 1,
-          7 - getTaipeiDay(snippetStart) + 1,
-        );
-        const left = (100 / 7) * getTaipeiDay(snippetStart);
-        const width = (100 / 7) * span;
-        // calculate the index in that day, to determine the top position
-        const events = filteredEvents.filter(
-          (m) => m.start <= event.start && m.end >= event.end,
-        );
-        const index = events.indexOf(event);
-        const top = 33 + index * (isScreenMD ? 22 : 18);
-
-        return { ...event, textColor, left, width, top };
-      });
-
-      return allDayEvents.map((event, index) => (
-        <EventPopover key={index} event={event}>
-          <button
-            type="button"
-            className="border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+  const renderAllDayEvents = (bars: ReturnType<typeof allDayLayout>) =>
+    bars.map((event, index) => (
+      <EventPopover key={index} event={event}>
+        <button
+          type="button"
+          className="border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          style={{
+            position: "absolute",
+            top: `${33 + (event.gridRowStart - 1) * (isScreenMD ? 22 : 18)}px`,
+            left: `calc(${((event.gridColumnStart - 1) * 100) / 7}%)`,
+            width: `calc(${(event.span * 100) / 7}%)`,
+          }}
+        >
+          <div
+            className="bg-primary rounded-md p-0.5 md:p-1 flex flex-row gap-1 items-center hover:shadow-md cursor-pointer transition-shadow select-none"
             style={{
-              position: "absolute",
-              top: `${event.top}px`,
-              left: `calc(${event.left}%)`,
-              width: `calc(${event.width}%)`,
+              background: event.color,
+              color: getContrastColor(event.color),
             }}
           >
-            <div
-              className="bg-primary rounded-md p-0.5 md:p-1 flex flex-row gap-1 items-center hover:shadow-md cursor-pointer transition-shadow select-none"
-              style={{ background: event.color, color: event.textColor }}
-            >
-              <div className="text-xs leading-none whitespace-nowrap overflow-hidden">
-                {event.isTa && <TaBadge />}
-                {event.title}
-              </div>
+            <div className="text-xs leading-none whitespace-nowrap overflow-hidden">
+              {event.isTa && <TaBadge />}
+              {event.title}
             </div>
-          </button>
-        </EventPopover>
-      ));
-    },
-    [events, isScreenMD, nthuCalendarEvents, showAcademicCalendar],
-  );
-
-  const renderRow = useCallback(
-    (day: Date, colIndex: number) => {
-      //check for any allday events that exists in the day
-      const allDayEvents = eventsToDisplay(
-        showAcademicCalendar ? [...nthuCalendarEvents, ...events] : events,
-        startOfTaipeiDay(day),
-        endOfTaipeiDay(day),
-      ).filter((e) => e.allDay);
-
-      return (
-        <Fragment key={day.getTime()}>
-          {getTaipeiDay(day) === 0 &&
-            renderAllDayEvents(getTaipeiWeek(day)[0], getTaipeiWeek(day)[6])}
-          <div
-            className={cn(
-              "flex flex-col gap-1 min-h-[120px] border-t border-l border-border last:border-b last:border-r",
-              isSameTaipeiMonth(day, displayMonth[15]) ? "" : "bg-foreground/5",
-            )}
-          >
-            <button
-              type="button"
-              className={cn(
-                "border-0 bg-transparent text-sm font-medium cursor-pointer p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                isTaipeiToday(day)
-                  ? "w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center"
-                  : "",
-              )}
-              aria-label={dict.calendar.accessibility.open_day.replace(
-                "{date}",
-                formatTaipei(day, "PPP", { locale: getLocale(language) }),
-              )}
-              onClick={() => onChangeView("week", day)}
-            >
-              {formatTaipei(day, "d", { locale: getLocale(language) })}
-            </button>
-            {renderEventsInDay(day, allDayEvents.length)}
           </div>
-        </Fragment>
-      );
-    },
-    [
-      events,
-      displayMonth,
-      renderAllDayEvents,
-      renderEventsInDay,
-      onChangeView,
-      language,
-    ],
+        </button>
+      </EventPopover>
+    ));
+  const renderRow = (day: Date, padding: number) => (
+    <div
+      key={+day}
+      className={cn(
+        "flex flex-col gap-1 min-h-[120px] border-t border-l border-border last:border-b last:border-r",
+        isSameTaipeiMonth(day, displayMonth[15]) ? "" : "bg-foreground/5",
+      )}
+    >
+      <button
+        type="button"
+        className={cn(
+          "border-0 bg-transparent text-sm font-medium cursor-pointer p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          isTaipeiToday(day)
+            ? "w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center"
+            : "",
+        )}
+        aria-label={dict.calendar.accessibility.open_day.replace(
+          "{date}",
+          formatTaipei(day, "PPP", { locale: getLocale(language) }),
+        )}
+        onClick={() => onChangeView("week", day)}
+      >
+        {formatTaipei(day, "d", { locale: getLocale(language) })}
+      </button>
+      {renderEventsInDay(day, padding)}
+    </div>
   );
 
   return (
@@ -307,13 +226,35 @@ export const CalendarMonthContainer = ({
           className="grid flex-1"
           style={{ gridTemplateRows: `repeat(${rows_length}, 1fr)` }}
         >
-          {Array.from({ length: rows_length }).map((_, rowIndex) => (
-            <div key={rowIndex} className="grid grid-cols-7 relative">
-              {displayMonth
-                .slice(rowIndex * 7, rowIndex * 7 + 7)
-                .map((day, colIndex) => renderRow(day, colIndex))}
-            </div>
-          ))}
+          {Array.from({ length: rows_length }, (_, rowIndex) => {
+            const week = displayMonth.slice(rowIndex * 7, rowIndex * 7 + 7);
+            const bars = allDayLayout(
+              showAcademicCalendar
+                ? [...nthuCalendarEvents, ...events]
+                : events,
+              week,
+            );
+            return (
+              <div key={rowIndex} className="grid grid-cols-7 relative">
+                {renderAllDayEvents(bars)}
+                {week.map((day, i) =>
+                  renderRow(
+                    day,
+                    Math.max(
+                      0,
+                      ...bars
+                        .filter(
+                          (b) =>
+                            b.gridColumnStart <= i + 1 &&
+                            b.gridColumnStart + b.span > i + 1,
+                        )
+                        .map((b) => b.gridRowStart),
+                    ),
+                  ),
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

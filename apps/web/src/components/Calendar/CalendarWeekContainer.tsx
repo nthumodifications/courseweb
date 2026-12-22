@@ -1,8 +1,9 @@
+import { allDayLayout } from "./allDayLayout";
+import { useEventsWithSubscriptions } from "./useExternalCalendars";
 import { TaBadge } from "@/components/Timetable/TaBadge";
 import { eachHourOfInterval, format, addMinutes } from "date-fns";
 import { cn, Separator, getNearestTime } from "@courseweb/ui";
 import {
-  differenceInTaipeiCalendarDays,
   endOfTaipeiDay,
   formatTaipei,
   getTaipeiAcademicCalendarQuery,
@@ -46,7 +47,17 @@ export const CalendarWeekContainer = ({
   displayWeek: Date[];
   overlayEvents?: CalendarEventInternal[];
 }) => {
-  const { events, addEvent, displayContainer, HOUR_HEIGHT } = useCalendar();
+  const {
+    events: localEvents,
+    addEvent,
+    displayContainer,
+    HOUR_HEIGHT,
+  } = useCalendar();
+  const events = useEventsWithSubscriptions(
+    localEvents,
+    displayWeek[0],
+    displayWeek[displayWeek.length - 1],
+  );
   const { language, showAcademicCalendar } = useSettings();
   const dict = useDictionary();
   const { courses } = useUserTimetable();
@@ -259,19 +270,21 @@ export const CalendarWeekContainer = ({
               }}
             >
               <div
-                className="relative overflow-hidden rounded-md h-full p-1 flex flex-col gap-1 hover:shadow-md cursor-pointer transition-shadow select-none"
+                className="relative overflow-hidden rounded-md h-full py-1 text-center sm:text-left sm:p-1 flex flex-col gap-1 hover:shadow-md cursor-pointer transition-shadow select-none"
                 style={{ background: eventBackground, color: eventTextColor }}
               >
-                <div className="text-xs leading-none">
+                <div className="text-xs leading-tight shrink-0 break-all">
                   {event.isTa && <TaBadge />}
                   {event.title}
                 </div>
-                <div className="text-xs font-normal leading-none">
+                <div className="hidden sm:block text-xs font-normal leading-none">
                   {formatTaipei(event.displayStart, "HH:mm")} -{" "}
                   {formatTaipei(cappedEnd, "HH:mm")}
                 </div>
                 {event.location && (
-                  <div className="text-xs leading-none">{event.location}</div>
+                  <div className="hidden sm:block text-xs leading-none">
+                    {event.location}
+                  </div>
                 )}
                 {isSpecialDate && (
                   <div className="text-[9px] leading-none font-medium opacity-90 bg-black/20 rounded px-1 py-0.5 self-start">
@@ -345,109 +358,17 @@ export const CalendarWeekContainer = ({
     },
     [overlayEvents, HOUR_HEIGHT],
   );
-  const dayEvents = useMemo(() => {
-    // Step 1: Prepare events with display information
-    const dayEvents = eventsToDisplay(
-      showAcademicCalendar ? [...nthuCalendarEvents, ...events] : events,
-      startOfTaipeiDay(displayWeek[0]),
-      endOfTaipeiDay(displayWeek[6]),
-    )
-      .filter((e) => {
-        return e.allDay;
-      })
-      .map((event) => {
-        const textColor = getContrastColor(event.color);
-        let span =
-          differenceInTaipeiCalendarDays(event.displayEnd, event.displayStart) +
-          1;
-        // get start date wrt to this week
-        const dispStart =
-          differenceInTaipeiCalendarDays(event.displayStart, displayWeek[0]) > 0
-            ? event.displayStart
-            : displayWeek[0];
-        // Calculate which column this event starts at
-        let gridColumnStart: number = 1; // Start with 1 as grid columns are 1-indexed
-        if (
-          differenceInTaipeiCalendarDays(event.displayStart, displayWeek[0]) > 0
-        )
-          gridColumnStart =
-            differenceInTaipeiCalendarDays(event.displayStart, displayWeek[0]) +
-            1;
-        else {
-          gridColumnStart = 1; // Events starting before the week start at column 1
-          span =
-            differenceInTaipeiCalendarDays(event.displayEnd, displayWeek[0]) +
-            1;
-        }
-        if (span > 7) {
-          span = 7;
-        }
-
-        return {
-          ...event,
-          textColor,
-          span,
-          gridColumnStart,
-          dispStart,
-          gridRowStart: 0, // Will be assigned in next step
-        };
-      })
-      .sort((a, b) => {
-        // Sort by start date first, then by span length (longer events first)
-        const dateCompare = a.displayStart.getTime() - b.displayStart.getTime();
-        if (dateCompare === 0) {
-          return b.span - a.span; // Longer events first
-        }
-        return dateCompare;
-      });
-
-    // Step 2: Assign row positions to events to maximize row usage
-    const rows: number[][] = []; // Tracks occupied columns in each row
-
-    dayEvents.forEach((event) => {
-      const eventStart = event.gridColumnStart;
-      const eventEnd = eventStart + event.span - 1;
-
-      // Find the first row where this event can fit
-      let rowIndex = 0;
-      let foundRow = false;
-
-      while (!foundRow) {
-        // Initialize row if it doesn't exist
-        if (!rows[rowIndex]) {
-          rows[rowIndex] = new Array(8).fill(0); // 8 columns (1-indexed to match grid)
-        }
-
-        // Check if this row has space for the event
-        let hasSpace = true;
-        for (let col = eventStart; col <= eventEnd; col++) {
-          if (rows[rowIndex][col]) {
-            hasSpace = false;
-            break;
-          }
-        }
-
-        if (hasSpace) {
-          // Mark columns as occupied
-          for (let col = eventStart; col <= eventEnd; col++) {
-            rows[rowIndex][col] = 1;
-          }
-
-          // Assign row to event (1-indexed for CSS grid)
-          event.gridRowStart = rowIndex + 1;
-          foundRow = true;
-        } else {
-          // Try next row
-          rowIndex++;
-        }
-      }
-    });
-
-    return dayEvents;
-  }, [events, displayWeek, nthuCalendarEvents, showAcademicCalendar]);
+  const dayEvents = useMemo(
+    () =>
+      allDayLayout(
+        showAcademicCalendar ? [...nthuCalendarEvents, ...events] : events,
+        displayWeek,
+      ),
+    [events, displayWeek, nthuCalendarEvents, showAcademicCalendar],
+  );
   const renderAllDayEvents = useCallback(() => {
     return dayEvents.map((event, index) => (
-      <EventPopover key={event.id + event.dispStart.getDate()} event={event}>
+      <EventPopover key={event.id + event.displayStart.getTime()} event={event}>
         <button
           type="button"
           className="border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -458,7 +379,10 @@ export const CalendarWeekContainer = ({
         >
           <div
             className="overflow-hidden bg-nthu-500 rounded-md h-full p-1 sm:p-2 flex flex-col gap-1"
-            style={{ background: event.color, color: event.textColor }}
+            style={{
+              background: event.color,
+              color: getContrastColor(event.color),
+            }}
           >
             <div className="text-sm leading-none line-clamp-1">
               {event.isTa && <TaBadge />}
@@ -489,7 +413,7 @@ export const CalendarWeekContainer = ({
         <div style={{ paddingTop: HOUR_HEIGHT }}></div>
       </div>
       <Separator orientation="vertical" />
-      <div className="flex flex-col  md:min-w-0 w-full">
+      <div className="flex flex-col min-w-0 w-full">
         <div className="flex flex-col w-full" ref={headerRow}>
           <div className="flex flex-row justify-evenly h-8">
             {displayWeek.map((day, index) => (

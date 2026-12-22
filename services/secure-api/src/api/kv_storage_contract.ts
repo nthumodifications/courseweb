@@ -10,6 +10,7 @@ export const validKeys = [
   "talk_attendance",
   "talk_departments",
   "grades",
+  "external_calendars",
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

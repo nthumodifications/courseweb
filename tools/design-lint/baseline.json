@@ -6,7 +6,6 @@
         "apps/web/src/app/[lang]/(mods-pages)/courses/TimeSelectionFilter.tsx": 3,
         "apps/web/src/app/[lang]/(mods-pages)/timetable/view/page.tsx": 4,
         "apps/web/src/components/Calendar/CalendarWeekContainer.tsx": 2,
-        "apps/web/src/components/Calendar/EventPopover.tsx": 5,
         "apps/web/src/components/Calendar/UpcomingEventList.tsx": 6,
         "apps/web/src/components/Pages/AISError.tsx": 5,
         "apps/web/src/components/Pages/AISLoading.tsx": 5,

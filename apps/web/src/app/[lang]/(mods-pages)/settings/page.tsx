@@ -1,4 +1,5 @@
 "use client";
+import { ExternalCalendarSettings } from "./ExternalCalendarSettings";
 
 import {
   useInstallVariant,
@@ -407,6 +408,8 @@ const SettingsPage = () => {
                 />
               }
             />
+
+            <ExternalCalendarSettings />
 
             {installVariant && (
               <SettingActionRow

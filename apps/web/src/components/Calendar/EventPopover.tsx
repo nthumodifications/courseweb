@@ -1,5 +1,6 @@
 import { TaBadge } from "@/components/Timetable/TaBadge";
-import { format, isSameDay } from "date-fns";
+import { formatTaipei, getTaipeiDateKey } from "@/helpers/dates";
+import { getCampusMapHref } from "@/features/campusMap/navigation";
 import {
   cloneElement,
   FC,
@@ -189,7 +190,15 @@ export const EventPopover: FC<
   const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   const { language } = useSettings();
   const dict = useDictionary();
-  const eventDate = format(event.displayStart, "PPP", {
+  const start = event.external ? event.start : event.displayStart;
+  const end = event.external ? event.end : event.displayEnd;
+  const sameDay = getTaipeiDateKey(start) === getTaipeiDateKey(end);
+  const locationHref =
+    event.location &&
+    (getCampusMapHref(language, [event.location]) ??
+      "https://www.google.com/maps/search/?api=1&query=" +
+        encodeURIComponent(event.location));
+  const eventDate = formatTaipei(event.displayStart, "PPP", {
     locale: getLocale(language),
   });
   const eventTriggerLabel = dict.calendar.event.open_event
@@ -282,7 +291,7 @@ export const EventPopover: FC<
   return (
     <Popover>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="p-1">
+      <PopoverContent className="max-h-[75dvh] overflow-auto p-1">
         <UpdateRepeatedEventDialog
           open={updateDialogOpen}
           onClose={handleRepeatedEventUpdate}
@@ -325,19 +334,23 @@ export const EventPopover: FC<
                 </Button>
               </AddEventButton>
             )}
-            {event.repeat ? (
-              <Button
-                ref={deleteTriggerRef}
-                size="icon"
-                variant="ghost"
-                aria-label={dict.calendar.event.delete}
-                onClick={(_) => setDeleteDialogOpen(true)}
-              >
-                <Trash className="w-4 h-4" aria-hidden="true" />
-              </Button>
-            ) : (
-              <ConfirmDeleteEvent event={event} onDeleted={focusAfterDelete} />
-            )}
+            {!event.readonly &&
+              (event.repeat ? (
+                <Button
+                  ref={deleteTriggerRef}
+                  size="icon"
+                  variant="ghost"
+                  aria-label={dict.calendar.event.delete}
+                  onClick={(_) => setDeleteDialogOpen(true)}
+                >
+                  <Trash className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              ) : (
+                <ConfirmDeleteEvent
+                  event={event}
+                  onDeleted={focusAfterDelete}
+                />
+              ))}
             <PopoverClose asChild>
               <Button
                 size="icon"
@@ -355,52 +368,77 @@ export const EventPopover: FC<
                 style={{ background: event.color }}
               ></div>
             </div>
-            <div className="flex flex-col gap-1 flex-1">
+            <div className="flex flex-col gap-1 flex-1 min-w-0 break-words">
+              {event.external && (
+                <span className="text-sm text-muted-foreground">
+                  {event.external.name}
+                </span>
+              )}
               <h1 className="text-xl font-bold">
                 {event.isTa && <TaBadge />}
                 {event.title}
               </h1>
-              {event.allDay ? (
-                <p className="text-sm text-slate-500">
-                  {format(event.displayStart, "yyyy-M-d", {
-                    locale: getLocale(language),
-                  })}{" "}
-                  -{" "}
-                  {format(event.displayEnd, "yyyy-M-d", {
-                    locale: getLocale(language),
-                  })}
-                </p>
-              ) : isSameDay(event.start, event.end) ? (
-                <p className="text-sm text-slate-500">
-                  {format(event.displayStart, "yyyy-M-d", {
-                    locale: getLocale(language),
-                  })}{" "}
-                  ⋅ {format(event.displayStart, "HH:mm")} -{" "}
-                  {format(event.displayEnd, "HH:mm")}
-                </p>
-              ) : (
-                <p className="text-sm text-slate-500">
-                  {format(event.displayStart, "yyyy-M-d HH:mm", {
-                    locale: getLocale(language),
-                  })}{" "}
-                  -{" "}
-                  {format(event.displayEnd, "yyyy-LL-dd HH:mm", {
-                    locale: getLocale(language),
-                  })}
-                </p>
-              )}
-              {event.location && (
-                <p className="text-sm text-slate-500">
-                  <MapPin className="w-4 h-4 inline mr-1" />
+              <p className="text-sm text-muted-foreground">
+                {formatTaipei(
+                  start,
+                  event.allDay ? "yyyy/M/d" : "yyyy/M/d HH:mm",
+                )}
+                {(!event.allDay || !sameDay) &&
+                  " – " +
+                    formatTaipei(
+                      end,
+                      event.allDay
+                        ? "yyyy/M/d"
+                        : sameDay
+                          ? "HH:mm"
+                          : "yyyy/M/d HH:mm",
+                    )}
+                {event.allDay && " · " + dict.today.upcoming.all_day}
+              </p>
+              {locationHref && (
+                <a
+                  className="text-sm text-primary hover:underline"
+                  href={locationHref}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MapPin className="inline size-4 mr-1" />
                   {event.location}
-                </p>
+                </a>
               )}
               {event.details && (
-                <p className="text-sm text-slate-500">
-                  <Text className="w-4 h-4 inline mr-1" />
-                  {event.details}
+                <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+                  <Text className="inline size-4 mr-1" />
+                  {event.details
+                    .split(/(https?:\/\/[^\s<>]+)/gi)
+                    .map((part, i) =>
+                      i % 2 ? (
+                        <a
+                          key={i}
+                          href={part}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary underline"
+                        >
+                          {part}
+                        </a>
+                      ) : (
+                        part
+                      ),
+                    )}
                 </p>
               )}
+              {event.external?.url &&
+                /^https?:\/\//i.test(event.external.url) && (
+                  <a
+                    className="mt-2 text-sm font-medium text-primary hover:underline"
+                    href={event.external.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {dict.settings.calendar.external.original}
+                  </a>
+                )}
             </div>
           </div>
         </div>
