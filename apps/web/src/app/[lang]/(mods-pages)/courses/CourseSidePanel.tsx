@@ -33,7 +33,7 @@ const CourseSidePanel = () => {
         <ScrollArea className="h-full min-h-0 w-full min-w-0 overflow-auto [&_[data-radix-scroll-area-viewport]>div]:!block">
           <div className="min-h-full">
             <TimetableWithSemester semester={semester} />
-            <TimetableBottomBar />
+            <TimetableBottomBar semester={semester} />
           </div>
         </ScrollArea>
       </TabsContent>

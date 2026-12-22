@@ -13,9 +13,14 @@ import { Download, Palette, Share } from "lucide-react";
 const ACTION_CLASS =
   "h-9 w-full min-w-0 gap-1 bg-surface px-2 text-xs font-medium hover:bg-muted";
 
-const TimetableBottomBar = () => {
+/**
+ * `semester` is the one the course search shows. The timetable context keeps
+ * its own semester (the default one), so reading that here exported 115-1
+ * while the panel showed 115-2.
+ */
+const TimetableBottomBar = ({ semester }: { semester: string }) => {
   const dict = useDictionary();
-  const { semester, courses, colorMap, preferences } = useUserTimetable();
+  const { courses, colorMap, preferences } = useUserTimetable();
 
   const shareLink = `https://nthumods.com/timetable/view?${Object.keys(courses)
     .map(
@@ -34,7 +39,10 @@ const TimetableBottomBar = () => {
 
   return (
     <div className="grid grid-cols-3 gap-2 pt-2">
-      <DownloadTimetableDialogDynamic icsfileLink={icsfileLink}>
+      <DownloadTimetableDialogDynamic
+        icsfileLink={icsfileLink}
+        semester={semester}
+      >
         <Button variant="ghost" className={ACTION_CLASS}>
           <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{dict.timetable.actions.download}</span>
