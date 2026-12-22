@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { Failure, type Http } from "./oauth";
 export const calendarId = z
@@ -165,7 +166,7 @@ export function google(token: string, http: Http) {
             )))
       ) {
         await new Promise((resolve) =>
-          setTimeout(resolve, 250 * 2 ** i + Math.random() * 150),
+          setTimeout(resolve, 250 * 2 ** i + randomInt(150)),
         );
         continue;
       }

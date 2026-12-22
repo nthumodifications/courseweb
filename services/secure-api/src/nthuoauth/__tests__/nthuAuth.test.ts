@@ -16,6 +16,12 @@ import { AuthFlow as _RealAuthFlow } from "../authFlow";
 const _realAuthFlow = _RealAuthFlow;
 
 // Mock dependencies
+// bun keeps module mocks for every later test file, so put the real cookie
+// helpers back when this file is done.
+const realCookie = { ...(await import("hono/cookie")) };
+afterAll(() => {
+  mock.module("hono/cookie", () => realCookie);
+});
 mock.module("hono/cookie", () => ({
   getCookie: mock(() => "test_state"),
   setCookie: mock(() => {}),
