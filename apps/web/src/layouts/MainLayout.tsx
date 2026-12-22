@@ -16,6 +16,7 @@ import { useCookies } from "react-cookie";
 import { CourseDialogProvider } from "@/components/Courses/CourseDialog";
 import CommandPalette from "@/components/CommandPalette/CommandPalette";
 import CustomCSSInjector from "@/components/CustomCSS/CustomCSSInjector";
+import SeasonalEffects from "@/components/Seasonal/SeasonalEffects";
 import AnnouncementBar from "@/components/Alerts/AnnouncementBar";
 import CourseSelectionBar from "@/components/Alerts/CourseSelectionBar";
 import NewSemesterBar from "@/components/Alerts/NewSemesterBar";
@@ -123,6 +124,7 @@ const MainLayout = () => {
               <ChatFAB />
               <CommandPalette />
               <CustomCSSInjector />
+              <SeasonalEffects />
               <Suspense fallback={null}>
                 <WhatsNewDialogDynamic />
                 <InstallHint />
