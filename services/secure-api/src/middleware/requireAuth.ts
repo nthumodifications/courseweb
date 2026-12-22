@@ -25,6 +25,26 @@ export const verifyAccessToken = async (
   return { user, token };
 };
 
+/**
+ * Whether the request's token was issued to one of NTHUMods' own clients.
+ * Scopes alone do not say this: a third-party OIDC client can hold the same
+ * scope, and its user never agreed to more than that scope's own data.
+ */
+export const isFirstPartyRequest = async (c: Context): Promise<boolean> => {
+  const accessToken = getAccessToken(c);
+  if (!accessToken) return false;
+  try {
+    const { token } = await verifyAccessToken(accessToken);
+    const client = await prisma.client.findUnique({
+      where: { clientId: token.clientId },
+      select: { firstParty: true },
+    });
+    return client?.firstParty === true;
+  } catch {
+    return false;
+  }
+};
+
 /** Optional authentication for public endpoints that expose a `mine` flag. */
 export const getOptionalAuthUser = async (
   c: Context,

@@ -207,7 +207,20 @@ export const EventPopover: FC<
   const eventTriggerLabel = dict.calendar.event.open_event
     .replace("{title}", event.title)
     .replace("{date}", eventDate);
-  const { updateEvent, removeEvent, addEvent } = useCalendar();
+  const { updateEvent, removeEvent, addEvent, google } = useCalendar();
+  const repeated = event.repeat || event.google?.recurringEventId;
+  const duplicate = {
+    title: event.title,
+    start,
+    end,
+    location: event.location,
+    details: event.details,
+    color: event.color,
+    tag: event.tag,
+    allDay: event.allDay,
+    repeat: event.repeat,
+  };
+  const g = dict.googleCalendar;
 
   const focusAfterDelete = () => {
     const calendarRoot = document.querySelector<HTMLElement>(
@@ -231,7 +244,7 @@ export const EventPopover: FC<
   };
 
   const handleEventAdded = (newEvent: CalendarEvent) => {
-    if (!event.repeat) return updateEvent(newEvent, event);
+    if (!repeated) return updateEvent(newEvent, event);
     else {
       setUpdateDialogOpen(true);
       setWaitingUpdateEvent(newEvent);
@@ -345,15 +358,10 @@ export const EventPopover: FC<
             {canEdit(event) && (
               <AddEventButton
                 defaultEvent={{
-                  title: event.title,
-                  start,
-                  end,
-                  location: event.location,
-                  details: event.details,
-                  color: event.color,
-                  tag: event.tag,
-                  allDay: event.allDay,
-                  repeat: event.repeat,
+                  ...duplicate,
+                  google: event.google && {
+                    calendarId: event.google.calendarId,
+                  },
                 }}
                 onEventAdded={addEvent}
               >
@@ -397,7 +405,7 @@ export const EventPopover: FC<
               </AddEventButton>
             )}
             {canEdit(event) &&
-              (event.repeat ? (
+              (repeated ? (
                 <Button
                   ref={deleteTriggerRef}
                   size="icon"
@@ -432,6 +440,48 @@ export const EventPopover: FC<
             </div>
             <div className="flex flex-col gap-1 flex-1 min-w-0 break-words">
               <EventSource event={event} />
+              {event.google ? (
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {event.google.htmlLink?.startsWith("https://") && (
+                    <a
+                      className="text-primary hover:underline"
+                      target="_blank"
+                      rel="noreferrer"
+                      href={event.google.htmlLink}
+                    >
+                      {g.open}
+                    </a>
+                  )}
+                  {event.google.hangoutLink?.startsWith("https://") && (
+                    <a
+                      className="text-primary hover:underline"
+                      target="_blank"
+                      rel="noreferrer"
+                      href={event.google.hangoutLink}
+                    >
+                      {g.meeting}
+                    </a>
+                  )}
+                  <span>
+                    {g.guests} · {event.google.guests ?? 0}
+                  </span>
+                </div>
+              ) : (
+                canEdit(event) &&
+                !!google?.choices.length && (
+                  <AddEventButton
+                    defaultEvent={{
+                      ...duplicate,
+                      google: { calendarId: google.choices[0].id },
+                    }}
+                    onEventAdded={addEvent}
+                  >
+                    <Button size="sm" variant="secondary">
+                      {g.copy}
+                    </Button>
+                  </AddEventButton>
+                )
+              )}
               {event.courseId && (
                 <a
                   className="text-sm text-primary hover:underline"

@@ -1,3 +1,4 @@
+import { googleApp } from "./google";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
@@ -40,6 +41,7 @@ const app = new Hono()
   .route("/kv", createKvStorageApp({ mode: userStorageMode }))
   .route("/replication", replicationHandler)
   .route("/apikeys", apiKeysHandler)
+  .route("/calendar/google", googleApp())
   .route("/calendar", createCalendarApp(undefined, userStorageMode))
   .route("/course-dates", courseDatesHandler)
   .route("/reviews", reviewsHandler)

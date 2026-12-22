@@ -831,7 +831,11 @@
       "search_description": "跨学期搜索同一门课的开课纪录。",
       "search_placeholder": "搜索课号、课名或教师……",
       "search_prompt": "输入课号、课名或教师，寻找历年开课纪录。",
-      "search_examples": ["微积分", "程序", "CS 1355"],
+      "search_examples": [
+        "微积分",
+        "程序",
+        "CS 1355"
+      ],
       "search_no_results": "找不到符合的课程模块",
       "search_results": "个课程模块",
       "search_other_modules": "搜索其他课程",
@@ -1188,7 +1192,12 @@
     "add_keyword": "添加",
     "remove_keyword": "移除关键字",
     "keyword_suggestions": "建议关键字",
-    "suggested_keywords": ["奖学金", "交换", "实习", "征才"],
+    "suggested_keywords": [
+      "奖学金",
+      "交换",
+      "实习",
+      "征才"
+    ],
     "source_search_placeholder": "搜索来源",
     "source_language": {
       "zh_tw": "中文",
@@ -2269,7 +2278,11 @@
       "weather": "天气",
       "enrollment": "选课人数",
       "syllabus": "课纲",
-      "days": ["一", "二", "三"],
+      "days": [
+        "一",
+        "二",
+        "三"
+      ],
       "club": "社团",
       "course": "编程",
       "math": "线性代数"
@@ -2858,7 +2871,13 @@
       "unscheduled": "还没排学期",
       "unsorted": "还没分类",
       "dragHint": "拖曳课程",
-      "yearLabels": ["大一", "大二", "大三", "大四", "延毕"],
+      "yearLabels": [
+        "大一",
+        "大二",
+        "大三",
+        "大四",
+        "延毕"
+      ],
       "yearSummary": "已修 {credits} 学分 • {courses} 门",
       "failedCount": "{count} 门未通过",
       "currentTerm": "现在",
@@ -3495,9 +3514,34 @@
     ],
     "signature": "NTHUMods 团队"
   },
+  "googleCalendar": {
+    "name": "Google 日历",
+    "connect": "链接 Google 日历",
+    "disconnect": "中断链接",
+    "reconnect": "重新链接",
+    "notice": "我们会读取你的 Google 帐户电子邮件、日历清单和活动，并依你的操作修改活动，服务器不会保存 Google 活动。",
+    "readonly": "唯读",
+    "today": "显示在今日",
+    "duplicate": "你也通过 iCal 订阅了这个日历。请隐藏其中一个来源，以免活动重复显示。",
+    "failed": "Google 日历操作失败，请再试一次。",
+    "partial": "请允许所有要求的权限，才能链接 Google 日历。",
+    "offline": "Google 未授予离线访问权。请在 Google 帐户中移除 NTHUMods 的访问权，再重新链接。",
+    "denied": "已取消链接 Google 日历。",
+    "success": "已链接 Google 日历。",
+    "revocation": "已在本站中断链接，请到 Google 帐户移除 NTHUMods 的访问权。",
+    "conflict": "这项活动已在 Google 日历中变更。要重新加载最新版本吗？",
+    "notify": "这项活动有其他受邀者。要套用变更并寄送电子邮件通知他们吗？",
+    "guests": "其他受邀者",
+    "meeting": "加入会议",
+    "open": "在 Google 日历打开",
+    "copy": "复制到 Google 日历",
+    "untitled": "未命名活动",
+    "restoreFailed": "无法还原重复活动，请到 Google 日历确认原本的活动。",
+    "unsupported": "请到 Google 日历修改这组重复活动。"
+  },
   "privacy_page": {
     "title": "隐私权政策",
-    "updated_at": "更新时间：2025/02/20",
+    "updated_at": "更新时间：2026/12/22",
     "intro": "非常欢迎您光临 NTHUMods（以下简称本网站），为了让您能够安心使用本网站的各项服务与信息，特此向您说明本网站的隐私权保护政策，以保障您的权益，请您详阅下列内容：",
     "sections": [
       {
@@ -3547,6 +3591,16 @@
         "title": "六、隐私权保护政策之修正",
         "paragraphs": [
           "本网站隐私权保护政策将因应需求随时进行修正，修正后的条款将刊登于网站上。"
+        ],
+        "items": []
+      },
+      {
+        "title": "七、Google 日历",
+        "paragraphs": [
+          "链接后，我们会读取你的 Google 帐户电子邮件、日历清单与活动数据，包括会议链接和受邀者信息。这些数据仅用于显示日历及依你的操作修改 Google 日历。经你确认后，Google 可能会寄送通知给受邀者。",
+          "服务器会保存加密的刷新权杖、帐户电子邮件、授权范围、链接状态、时间戳记及对应的 NTHUMods 帐号。访问权杖仅保留在内存中。服务器不保存 Google 活动，浏览器只在 NTHUMods 打开时暂存于内存。",
+          "我们不会与第三方分享 Google 用户数据，也不会用于广告或 AI 训练。你可以在「行事历」菜单中中断链接，删除链接数据并要求 Google 撤销授权，也可以直接到 Google 帐户撤销访问权。",
+          "NTHUMods 使用及传输从 Google API 取得的信息时，将遵守《Google API 服务用户数据政策》（Google API Services User Data Policy），包括有限使用（Limited Use）的规定。"
         ],
         "items": []
       }

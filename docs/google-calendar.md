@@ -1,0 +1,20 @@
+# Google Calendar for NTHUMods
+
+Google remains authoritative. The web app requests expanded occurrences for the visible window through secure-api. It never sends those events through calendar replication. Google queries are excluded from the persisted React Query cache, so events live in browser memory only. The routes accept tokens issued to first-party clients only (`Client.firstParty`), because third-party OIDC clients can also hold the `calendar` scope.
+
+## Owner setup
+
+1. Create a Google Cloud project for this deployment and enable the Google Calendar API. In Google Auth Platform, configure Branding, Audience and Data Access. Add the verified website domain, support contact, public homepage and privacy policy. Choose External for public use and add test accounts while testing.
+2. Request only `openid`, `email`, `https://www.googleapis.com/auth/calendar.events` and `https://www.googleapis.com/auth/calendar.calendarlist.readonly`. Calendar event access enables live reads and writes. The calendar list supplies names, colours and access roles. Email identifies the connected account.
+3. Create a **Web application** OAuth client. Register the exact HTTPS redirect URI `https://auth.nthumods.com/api/calendar/google/callback`. The server returns to the fixed page `https://nthumods.com/zh/calendar`. The browser must be able to send the secure auth-host cookie on the callback. Use same-site HTTPS hosts and an explicitly allowed web origin.
+4. In the secure-api secret store set `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI` and `GOOGLE_CALENDAR_TOKEN_KEY`. Generate the last value once with `openssl rand -base64 32`. Keep a protected backup. Changing it without re-encrypting existing v1 records requires reconnecting accounts. Never put these values in Vite or logs. Missing settings disable the integration.
+5. Apply the secure-api Prisma migration, regenerate the client and deploy. Suppress callback query strings, bodies, authorization headers and cookies in access logs and tracing. OAuth state, refresh deduplication and rate limits assume the service's single Bun process. Restarts expire pending authorizations. Multiple replicas would need shared one-use state.
+6. Sign in with the calendar scope and connect from the Calendar menu. Test denied and partial consent, a read-only calendar, editing a disposable event, a recurring split, and disconnect. If revocation fails, remove the grant from the Google account's third-party connections. Disconnect removes the local connection regardless.
+
+## Launch and operations
+
+Plan for the [unverified app limit](https://support.google.com/cloud/answer/7454865) of 100 new users over the project's lifetime for unapproved sensitive scopes. Testing has a separate test-user list and refresh tokens can expire after seven days. Before public launch, publish the app and complete sensitive-scope verification. Provide domain ownership, the public privacy policy, scope-by-scope justification and a walkthrough showing consent, use and disconnect. Review the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy) and [web server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server).
+
+The connection record contains the account link, email, granted scopes, status, timestamps and an AES-256-GCM encrypted refresh token. Access tokens expire in memory. Deleting a User cascades to the connection. Any manual anonymisation procedure must delete the connection in the same transaction before redacting the account.
+
+[Splitting a recurring series](https://developers.google.com/workspace/calendar/api/guides/recurringevents) requires two Google operations. Google can reset future exceptions. For multiple recurrence lines, edit directly in Google Calendar. If insertion fails, the server attempts to restore the original rule with the shortened series' ETag. A restoreFailed response requires inspecting the series in Google Calendar before retrying. Changes and notifications already delivered by Google cannot be rolled back transactionally.

@@ -1,3 +1,4 @@
+import { useGoogleWindow } from "./useGoogleCalendar";
 import { useMemo, useState } from "react";
 import { useOnlineManager } from "./online";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,13 +33,14 @@ import { EventPopover } from "./EventPopover";
 import type { EventData } from "@/types/calendar_event";
 
 export function useCalendarRange(dates: Date[]) {
-  const { events: local, replicationStatus } = useCalendar();
+  const { events: local, replicationStatus, google } = useCalendar();
   const clientCache = useQueryClient();
   const [mine] = useMyEvents();
   const { showAcademicCalendar } = useSettings();
   const dict = useDictionary();
   const first = dates[0],
     last = dates.at(-1)!;
+  const live = useGoogleWindow(google, first, last);
   const feeds = useExternalCalendars(first, last);
   const start = getTaipeiDateKey(first),
     end = getTaipeiDateKey(last);
@@ -69,14 +71,16 @@ export function useCalendarRange(dates: Date[]) {
       ...(mine ? local : local.filter((e) => e.courseId)),
       ...school,
       ...feeds.events,
+      ...live.events,
     ],
-    [mine, local, school, feeds.events],
+    [mine, local, school, feeds.events, live.events],
   );
   const sources: CalendarSource[] = feeds.results.flatMap((result, i) =>
     feeds.calendars[i].hidden
       ? []
       : [{ name: feeds.calendars[i].name, result }],
   );
+  sources.push(...live.sources);
   if (showAcademicCalendar)
     sources.push({ name: dict.calendar.school, result: academic });
   if (mine)

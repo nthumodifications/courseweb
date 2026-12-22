@@ -1,3 +1,4 @@
+import { useGoogleCalendar, type Google } from "./useGoogleCalendar";
 import { datedEvents } from "@/helpers/datedItems";
 import {
   useContext,
@@ -101,6 +102,7 @@ export enum UpdateType {
 export const calendarContext = createContext<
   ReturnType<typeof useCalendarProvider>
 >({
+  google: undefined as Google | undefined,
   events: [],
   persistedEvents: [],
   addEvent: async () => {},
@@ -119,7 +121,7 @@ export const calendarContext = createContext<
 
 export const useCalendar = () => useContext(calendarContext);
 
-export const useCalendarProvider = () => {
+export const useCalendarProvider = (google?: Google) => {
   const [HOUR_HEIGHT] = useState(64);
   const [labels] = useState([
     "Event",
@@ -467,6 +469,7 @@ export const useCalendarProvider = () => {
   const displayContainer = useRef<HTMLDivElement>(null);
 
   const addEvent = async (event: CalendarEvent) => {
+    if (event.google) return google?.write(event, event);
     if (!eventsCol) return;
     await eventsCol.upsert({
       ...serializeEvent(event),
@@ -500,6 +503,7 @@ export const useCalendarProvider = () => {
     event: DisplayCalendarEvent,
     type?: UpdateType,
   ) => {
+    if (event.google) return google?.write(event, undefined, type);
     trackEvent("calendar_action", {
       action: "event_delete",
       detail: type ?? "single",
@@ -561,6 +565,8 @@ export const useCalendarProvider = () => {
     operationEvent: DisplayCalendarEvent,
     type?: UpdateType,
   ) => {
+    if (operationEvent.google)
+      return google?.write(operationEvent, newEvent, type);
     const oldEvent = events.find((e) => e.id === newEvent.id);
     if (!oldEvent) return;
     trackEvent("calendar_action", {
@@ -679,6 +685,7 @@ export const useCalendarProvider = () => {
   };
 
   return {
+    google,
     events: displayEvents,
     persistedEvents: events,
     addEvent,
@@ -739,7 +746,15 @@ const CalendarReplicationIndicator = ({
 };
 
 export const CalendarProvider: FC<PropsWithChildren> = ({ children }) => {
-  const value = useCalendarProvider();
+  const auth = useAuth();
+  const user = auth.isAuthenticated ? auth.user : null;
+  const { currentColors } = useUserTimetable();
+  const google = useGoogleCalendar(
+    user?.profile.sub,
+    hasCalendarScope(user?.scope) ? user?.access_token : undefined,
+    currentColors,
+  );
+  const value = useCalendarProvider(google);
   return (
     <calendarContext.Provider value={value}>
       <CalendarReplicationIndicator

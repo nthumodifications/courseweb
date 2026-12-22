@@ -214,7 +214,13 @@ export const EventForm = ({
   open: boolean;
 }) => {
   const { currentColors } = useUserTimetable();
-  const { labels } = useCalendar();
+  const { labels, google } = useCalendar();
+  const [selected, setSelected] = useState(
+    defaultEvent?.google?.calendarId ?? google?.last ?? "",
+  );
+  const destination = google?.choices.some((c) => c.id === selected)
+    ? selected
+    : "";
   const { language } = useSettings();
   const dict = useDictionary();
   // Event generation logic moved from AddEventButton
@@ -279,6 +285,10 @@ export const EventForm = ({
       details: data.details ?? "",
       repeat: data.repeat.type == null ? null : data.repeat,
     };
+    if (!defaultEvent?.id) {
+      if (google?.choices.length) google.remember(destination);
+      if (destination) eventDef.google = { calendarId: destination };
+    }
     return onSubmit(eventDef);
   };
 
@@ -709,6 +719,33 @@ export const EventForm = ({
       >
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           <div className="space-y-3 p-1">
+            {!defaultEvent?.id && !!google?.choices.length && (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {dict.settings.calendar.external.menu}
+                <Select
+                  value={destination || "mine"}
+                  onValueChange={(value) =>
+                    setSelected(value === "mine" ? "" : value)
+                  }
+                >
+                  <SelectTrigger
+                    aria-label={dict.settings.calendar.external.menu}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="mine">
+                      {dict.settings.calendar.external.mine}
+                    </SelectItem>
+                    {google.choices.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.summary}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            )}
             {/* Title */}
             <FormField
               control={form.control}
@@ -780,115 +817,118 @@ export const EventForm = ({
             {/* Date/Time Selection - different UI based on all day setting */}
             {allDay ? renderAllDayDatePicker() : renderTimeDatePicker()}
 
-            {/* Repeat Settings */}
-            <FormField
-              control={form.control}
-              name="repeat.type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{dict.calendar.form.repeat}</FormLabel>
-                  <Select
-                    value={String(field.value || "null")}
-                    onValueChange={(v) =>
-                      field.onChange(v === "null" ? null : v)
-                    }
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          placeholder={dict.calendar.form.select_repeat}
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="null">
-                        {dict.calendar.form.no_repeat}
-                      </SelectItem>
-                      <SelectItem value="daily">
-                        {dict.calendar.form.daily}
-                      </SelectItem>
-                      <SelectItem value="weekly">
-                        {dict.calendar.form.weekly}
-                      </SelectItem>
-                      <SelectItem value="monthly">
-                        {dict.calendar.form.monthly}
-                      </SelectItem>
-                      <SelectItem value="yearly">
-                        {dict.calendar.form.yearly}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Conditional rendering of repeat settings */}
-            {renderRepeatSection()}
-
-            {/* Color and Tag */}
-            <div className="grid grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="color"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{dict.calendar.form.color}</FormLabel>
-                    <Popover modal={true}>
-                      <PopoverTrigger asChild>
+            {!defaultEvent?.google?.recurringEventId && (
+              <>
+                <FormField
+                  control={form.control}
+                  name="repeat.type"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{dict.calendar.form.repeat}</FormLabel>
+                      <Select
+                        value={String(field.value || "null")}
+                        onValueChange={(v) =>
+                          field.onChange(v === "null" ? null : v)
+                        }
+                      >
                         <FormControl>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="w-full"
-                            aria-label={dict.calendar.form.choose_color}
-                            aria-haspopup="dialog"
-                          >
-                            <div
-                              className="w-6 h-6 rounded-full mr-2"
-                              style={{ background: field.value }}
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={dict.calendar.form.select_repeat}
                             />
-                            <ChevronDown className="h-4 w-4" />
-                          </Button>
+                          </SelectTrigger>
                         </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent>
-                        <AccessibleColorPicker
-                          color={field.value}
-                          colors={currentColors}
-                          colorLabel={(color) =>
-                            dict.calendar.form.color_option.replace(
-                              "{color}",
-                              color,
-                            )
-                          }
-                          onChange={field.onChange}
+                        <SelectContent>
+                          <SelectItem value="null">
+                            {dict.calendar.form.no_repeat}
+                          </SelectItem>
+                          <SelectItem value="daily">
+                            {dict.calendar.form.daily}
+                          </SelectItem>
+                          <SelectItem value="weekly">
+                            {dict.calendar.form.weekly}
+                          </SelectItem>
+                          <SelectItem value="monthly">
+                            {dict.calendar.form.monthly}
+                          </SelectItem>
+                          <SelectItem value="yearly">
+                            {dict.calendar.form.yearly}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Conditional rendering of repeat settings */}
+                {renderRepeatSection()}
+              </>
+            )}
+
+            {!(defaultEvent?.id ? defaultEvent.google : destination) && (
+              <div className="grid grid-cols-3 gap-4">
+                <FormField
+                  control={form.control}
+                  name="color"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{dict.calendar.form.color}</FormLabel>
+                      <Popover modal={true}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="w-full"
+                              aria-label={dict.calendar.form.choose_color}
+                              aria-haspopup="dialog"
+                            >
+                              <div
+                                className="w-6 h-6 rounded-full mr-2"
+                                style={{ background: field.value }}
+                              />
+                              <ChevronDown className="h-4 w-4" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent>
+                          <AccessibleColorPicker
+                            color={field.value}
+                            colors={currentColors}
+                            colorLabel={(color) =>
+                              dict.calendar.form.color_option.replace(
+                                "{color}",
+                                color,
+                              )
+                            }
+                            onChange={field.onChange}
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="tag"
+                  render={({ field }) => (
+                    <FormItem className="col-span-2">
+                      <FormLabel>{dict.calendar.form.label}</FormLabel>
+                      <FormControl>
+                        <EventLabelPicker
+                          value={field.value}
+                          setValue={field.onChange}
                         />
-                      </PopoverContent>
-                    </Popover>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="tag"
-                render={({ field }) => (
-                  <FormItem className="col-span-2">
-                    <FormLabel>{dict.calendar.form.label}</FormLabel>
-                    <FormControl>
-                      <EventLabelPicker
-                        value={field.value}
-                        setValue={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
             {/* Details */}
             <FormField
               control={form.control}

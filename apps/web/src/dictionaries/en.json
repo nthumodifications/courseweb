@@ -3501,9 +3501,34 @@
     ],
     "signature": "The NTHUMods team"
   },
+  "googleCalendar": {
+    "name": "Google Calendar",
+    "connect": "Connect Google Calendar",
+    "disconnect": "Disconnect",
+    "reconnect": "Reconnect",
+    "notice": "We read your Google account email, calendar list and events and make edits you request, without storing Google events on our servers.",
+    "readonly": "Read only",
+    "today": "Show in Today",
+    "duplicate": "This calendar is also subscribed via iCal. Hide one source to avoid duplicate events.",
+    "failed": "Couldn’t complete the Google Calendar request. Try again.",
+    "partial": "Grant all requested permissions to connect Google Calendar.",
+    "offline": "Google didn’t grant offline access. Remove NTHUMods access in your Google account and reconnect.",
+    "denied": "Google Calendar connection cancelled.",
+    "success": "Google Calendar connected.",
+    "revocation": "Disconnected locally. Remove NTHUMods access in your Google account too.",
+    "conflict": "This event changed in Google Calendar. Reload the latest version?",
+    "notify": "This event has guests. Apply the change and send email updates to guests?",
+    "guests": "Other guests",
+    "meeting": "Join meeting",
+    "open": "Open in Google Calendar",
+    "copy": "Copy to Google Calendar",
+    "untitled": "Untitled event",
+    "restoreFailed": "Google could not restore the series. Check the original in Google Calendar.",
+    "unsupported": "Edit this complex series in Google Calendar."
+  },
   "privacy_page": {
     "title": "Privacy Policy",
-    "updated_at": "Last updated: 2025/02/20",
+    "updated_at": "Last updated: 2026/12/22",
     "intro": "Welcome to NTHUMods (hereinafter referred to as \"this website\"). To ensure you can use the services and information on this website with peace of mind, we hereby explain the privacy protection policy of this website to protect your rights. Please read the following content carefully:",
     "sections": [
       {
@@ -3553,6 +3578,16 @@
         "title": "6. Amendments to the Privacy Protection Policy",
         "paragraphs": [
           "The privacy protection policy of this website will be revised at any time according to needs. The revised terms will be published on the website."
+        ],
+        "items": []
+      },
+      {
+        "title": "7. Google Calendar",
+        "paragraphs": [
+          "When you connect, we read your Google account email, calendar list and events, including meeting links and guest information. We use this data only to display calendars and carry out your requested changes in Google Calendar. Google may notify guests when you confirm an update.",
+          "Our server stores an encrypted refresh token, your account email, granted permissions, connection status, timestamps and the link to your NTHUMods account. Access tokens stay in memory. We do not store Google events on our servers. Your browser keeps them in memory only while NTHUMods is open.",
+          "We do not share Google user data with third parties or use it for advertising or AI training. Disconnect in the Calendar menu to remove the connection and request revocation. You can also revoke access in your Google account.",
+          "NTHUMods’ use and transfer of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements."
         ],
         "items": []
       }
