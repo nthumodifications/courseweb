@@ -36,7 +36,9 @@ export function useLiveTimetable(first: Date, last: Date, local: Event[]) {
     () =>
       new Map(
         filterHiddenCourses(
-          Object.keys(courses).flatMap(getSemesterCourses) as MinimalCourse[],
+          Object.keys(courses).flatMap((semester) =>
+            getSemesterCourses(semester),
+          ) as MinimalCourse[],
           preferences.hiddenCourses,
         ).map((c) => [c.raw_id, c]),
       ),
