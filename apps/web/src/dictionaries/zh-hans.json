@@ -2384,7 +2384,7 @@
     "add_event": "添加行程",
     "accessibility": {
       "calendar": "行事历",
-      "shortcuts": "行事历键盘快速键：方向键可卷动或切换期间，T 前往今天，W 显示周查看，M 显示月查看。",
+      "shortcuts": "行事历键盘快速键：方向键可卷动或切换期间，T 前往今天，W 显示周查看，M 显示月查看。 D 显示日查看。",
       "previous_period": "上一个期间",
       "next_period": "下一个期间",
       "today": "前往今天",
@@ -2392,7 +2392,7 @@
       "view_week": "显示周查看",
       "view_month": "显示月查看",
       "select_period": "选择行事历日期",
-      "open_day": "打开 {date} 的周查看",
+      "open_day": "查看 {date} 的行程",
       "create_event_on_date": "在 {date} 添加行程"
     },
     "updating": "数据更新中",
@@ -2502,7 +2502,27 @@
     },
     "minified": {
       "no_events": "没有即将到来的行程"
-    }
+    },
+    "day": "日查看",
+    "more": "更多",
+    "search": "搜索行程或地点",
+    "empty": "没有符合的行程",
+    "free": "近期没有行程",
+    "offline": "离线中，显示已保存的行程",
+    "failed": "无法更新",
+    "duplicate": "复制为新行程",
+    "copy": "复制行程信息",
+    "copied": "已复制行程信息",
+    "course": "课程信息",
+    "collapse": "收合",
+    "school": "校历",
+    "title_required": "请输入行程名称",
+    "hours": "时",
+    "minutes": "分",
+    "weekdays": "每周重复的日期",
+    "period": "yyyy年M月",
+    "end_error": "结束时间必须晚于开始时间",
+    "until_error": "重复结束日期不可早于开始日期"
   },
   "cancel": "取消",
   "privacy_policy": "隐私权政策",

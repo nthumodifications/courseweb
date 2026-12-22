@@ -1,515 +1,449 @@
-import { allDayLayout } from "./allDayLayout";
-import { useEventsWithSubscriptions } from "./useExternalCalendars";
-import { TaBadge } from "@/components/Timetable/TaBadge";
-import { eachHourOfInterval, format, addMinutes } from "date-fns";
-import { cn, Separator, getNearestTime } from "@courseweb/ui";
 import {
-  endOfTaipeiDay,
-  formatTaipei,
-  getTaipeiAcademicCalendarQuery,
-  getTaipeiDateKey,
-  isSameTaipeiMonth,
-  isTaipeiToday,
-  setTaipeiWallClock,
-  startOfTaipeiDay,
-  toTaipeiWallClock,
-} from "@/helpers/dates";
-import { useCalendar } from "./calendar_hook";
-import { CurrentTimePointer } from "./CurrentTimePointer";
-import { eventsToDisplay } from "@/components/Calendar/calendar_utils";
-import { getContrastColor } from "@/helpers/colors";
-import { EventPopover } from "./EventPopover";
-import {
-  UIEventHandler,
-  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent,
 } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { CalendarEventInternal } from "./calendar.types";
-import { useSettings } from "@/hooks/contexts/settings";
-import client from "@/config/api";
-import { AddEventButton } from "./AddEventButton";
-import useUserTimetable from "@/hooks/contexts/useUserTimetable";
-import useCourseDates from "@/hooks/useCourseDates";
-import { getLocale } from "@/helpers/dateLocale";
+import { cn } from "@courseweb/ui";
+import {
+  formatTaipei,
+  isTaipeiToday,
+  startOfTaipeiDay,
+  toTaipeiWallClock,
+} from "@/helpers/dates";
 import useDictionary from "@/dictionaries/useDictionary";
-import { toAcademicCalendarEvents } from "./academicCalendarEvents";
-import type { EventData } from "@/types/calendar_event";
+import { UpdateType, useCalendar } from "./calendar_hook";
+import { AddEventButton } from "./AddEventButton";
+import { allDayLayout } from "./allDayLayout";
+import { canEdit, snapMinutes, timedGroups } from "./calendarLayout";
+import { Spans, useGridLabels } from "./GridEvents";
+import { EventOverflow, eventTint, timedForDay } from "./CalendarRange";
+import { CurrentTimePointer } from "./CurrentTimePointer";
+import { EventPopover } from "./EventPopover";
+import { EventSource } from "./EventSource";
+import type {
+  CalendarEventInternal,
+  DisplayCalendarEvent,
+} from "./calendar.types";
 
-export const CalendarWeekContainer = ({
-  displayWeek,
+type Range = { start: Date; end: Date };
+type Drag = {
+  x: number;
+  y: number;
+  day: number;
+  minute: number;
+  event?: DisplayCalendarEvent;
+  resize: boolean;
+};
+const hours = Array.from({ length: 24 }, (_, i) => i);
+const at = (day: Date, minutes: number) =>
+  new Date(+startOfTaipeiDay(day) + minutes * 60000);
+
+export function CalendarWeekContainer({
+  displayWeek: days,
+  events,
   overlayEvents = [],
+  focusTime,
 }: {
   displayWeek: Date[];
+  events: CalendarEventInternal[];
   overlayEvents?: CalendarEventInternal[];
-}) => {
+  focusTime?: Date;
+}) {
   const {
-    events: localEvents,
     addEvent,
+    updateEvent,
+    persistedEvents,
     displayContainer,
-    HOUR_HEIGHT,
+    HOUR_HEIGHT: h,
   } = useCalendar();
-  const events = useEventsWithSubscriptions(
-    localEvents,
-    displayWeek[0],
-    displayWeek[displayWeek.length - 1],
-  );
-  const { language, showAcademicCalendar } = useSettings();
-  const dict = useDictionary();
-  const { courses } = useUserTimetable();
-  const enrolledCourseIds = useMemo(
-    () => Object.values(courses).flat(),
-    [courses],
-  );
-  const { getCourseDateForDay } = useCourseDates(enrolledCourseIds);
-  const [eventFormOpen, setEventFormOpen] = useState(false);
-  const [newEventTime, setNewEventTime] = useState<Date | null>(null);
-  const eventFormTriggerRef = useRef<HTMLElement | null>(null);
-
-  // Function to handle clicks on empty time slots
-  const handleEmptySlotClick = useCallback(
-    (day: Date, clientY: number, e: React.MouseEvent) => {
-      // Don't open form if clicked on an existing event
-      if ((e.target as HTMLElement).closest(".event-item")) {
-        return;
-      }
-
-      eventFormTriggerRef.current = e.currentTarget as HTMLElement;
-
-      // Calculate the time based on the click position
-      const containerRect = displayContainer.current?.getBoundingClientRect();
-      if (!containerRect) return;
-
-      const scrollTop = displayContainer.current?.scrollTop || 0;
-      const offsetY = clientY - containerRect.top + scrollTop;
-
-      // Convert the Y position to hours and minutes
-      const totalMinutes = (offsetY / HOUR_HEIGHT) * 60;
-      const hours = Math.floor(totalMinutes / 60);
-      const minutes = Math.floor(totalMinutes % 60);
-
-      // Create a new date with the day and calculated time
-      const clickedTime = setTaipeiWallClock(day, {
-        hours,
-        minutes,
-        seconds: 0,
-        milliseconds: 0,
-      });
-
-      // Round to nearest 10 minutes
-      const roundedTime = getNearestTime(toTaipeiWallClock(clickedTime), 10);
-      const newTime = setTaipeiWallClock(day, {
-        hours: roundedTime.hours,
-        minutes: roundedTime.minutes,
-        seconds: 0,
-        milliseconds: 0,
-      });
-
-      setNewEventTime(newTime);
-      setEventFormOpen(true);
-    },
-    [displayContainer, HOUR_HEIGHT],
-  );
-
-  const handleEmptySlotKeyDown = useCallback(
-    (day: Date, event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-
-      event.preventDefault();
-      eventFormTriggerRef.current = event.currentTarget;
-      const nearestTime = getNearestTime(toTaipeiWallClock(new Date()), 10);
-      const keyboardTime = setTaipeiWallClock(day, {
-        hours: nearestTime.hours,
-        minutes: nearestTime.minutes,
-        seconds: 0,
-        milliseconds: 0,
-      });
-      setNewEventTime(keyboardTime);
-      setEventFormOpen(true);
-    },
-    [],
-  );
-
-  const { data: academicCalendar = [] } = useQuery<EventData[]>({
-    queryKey: [
-      "event",
-      getTaipeiDateKey(displayWeek[0]),
-      getTaipeiDateKey(displayWeek[6]),
-    ],
-    queryFn: async () => {
-      const query = getTaipeiAcademicCalendarQuery(
-        getTaipeiDateKey(displayWeek[0]),
-        getTaipeiDateKey(displayWeek[6]),
-      );
-      if (!query) return [];
-
-      const res = await client.acacalendar.$get({
-        query,
-      });
-      return res.json();
-    },
-    enabled: showAcademicCalendar,
-  });
-  const nthuCalendarEvents = useMemo(
-    () =>
-      toAcademicCalendarEvents(
-        academicCalendar,
-        "#A973D9",
-        (period) => dict.course.selection_period.phases[period.phase],
-      ),
-    [academicCalendar, dict.course.selection_period.phases],
-  );
-
-  const hours = eachHourOfInterval({
-    start: new Date(2024, 2, 3, 0),
-    end: new Date(2024, 2, 3, 23),
-  });
-
-  const timeLabelContainer = useRef<HTMLDivElement>(null);
-  const headerRow = useRef<HTMLDivElement>(null);
-  const [headerHeight, setHeaderHeight] = useState(0);
-
-  // Get the height of the headerRow whenever it changes
+  const { label, special } = useGridLabels();
+  const t = useDictionary().calendar;
+  const [expanded, expand] = useState(false);
+  const [draft, setDraft] = useState<Range>();
+  const [preview, setPreview] = useState<Range>();
+  const [limit, setLimit] = useState(1);
+  const drag = useRef<Drag>();
+  const pressTimer = useRef<number>();
+  const held = useRef(false);
+  function clearPress() {
+    window.clearTimeout(pressTimer.current);
+    held.current = false;
+  }
+  const moved = useRef(false);
+  const grid = useRef<HTMLDivElement>(null);
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const hourLabels = useRef<HTMLDivElement>(null);
+  // A tap creates an hour. After a hold, keep the touch sequence for
+  // range selection while ordinary vertical swipes scroll the schedule.
   useEffect(() => {
-    // observe the resize of the headerRow
-    const observer = new ResizeObserver((entries) => {
-      for (let entry of entries) {
-        setHeaderHeight(entry.contentRect.height);
-      }
-    });
-    observer.observe(headerRow.current!);
-    return () => {
-      observer.disconnect();
+    const node = grid.current!;
+    const onMove = (e: TouchEvent) => {
+      if (held.current && e.cancelable) e.preventDefault();
     };
-  }, [headerRow.current?.offsetHeight]);
-
-  // Sync displayContainer scroll with timeLabelContainer
-  const handleScroll: UIEventHandler<HTMLDivElement> = (e) => {
-    timeLabelContainer.current!.scrollTop = e.currentTarget.scrollTop;
-  };
-
-  const renderEventsInDay = useCallback(
-    (day: Date) => {
-      const dayEnd = endOfTaipeiDay(day);
-      const dayEvents = eventsToDisplay(events, startOfTaipeiDay(day), dayEnd)
-        .filter((e) => !e.allDay)
-        .map((event) => {
-          const textColor = getContrastColor(event.color);
-          return { ...event, textColor };
-        })
-        .sort((a, b) => a.displayStart.getTime() - b.displayStart.getTime());
-
-      // Assign columns with greedy interval-graph coloring
-      const colEndTimes: number[] = [];
-      const eventsWithCol = dayEvents.map((event) => {
-        let colIndex = colEndTimes.findIndex(
-          (t) => t <= event.displayStart.getTime(),
-        );
-        if (colIndex === -1) {
-          colIndex = colEndTimes.length;
-          colEndTimes.push(event.displayEnd.getTime());
-        } else {
-          colEndTimes[colIndex] = event.displayEnd.getTime();
-        }
-        return { ...event, colIndex };
-      });
-
-      // Determine total concurrent columns for each event's time span
-      const eventsWithLayout = eventsWithCol.map((event) => {
-        const concurrent = eventsWithCol.filter(
-          (other) =>
-            other.displayStart < event.displayEnd &&
-            other.displayEnd > event.displayStart,
-        );
-        const totalCols = Math.max(...concurrent.map((e) => e.colIndex)) + 1;
-        return { ...event, totalCols };
-      });
-
-      return eventsWithLayout.map((event, index) => {
-        // Cap display end at midnight to avoid negative heights for events crossing midnight
-        const cappedEnd = new Date(
-          Math.min(event.displayEnd.getTime(), dayEnd.getTime()),
-        );
-        const heightMs = cappedEnd.getTime() - event.displayStart.getTime();
-        const height = Math.max(
-          HOUR_HEIGHT / 2,
-          (heightMs / (1000 * 60 * 60)) * HOUR_HEIGHT,
-        );
-        const displayStart = toTaipeiWallClock(event.displayStart);
-
-        const courseDate = event.courseId
-          ? getCourseDateForDay(event.courseId, day)
-          : null;
-        const isNoClass = courseDate?.type === "no_class";
-        const isSpecialDate = courseDate && !isNoClass;
-
-        const eventBackground = isNoClass
-          ? "repeating-linear-gradient(-45deg, #9ca3af, #9ca3af 4px, #6b7280 4px, #6b7280 8px)"
-          : event.color;
-        const eventTextColor = isNoClass ? "#fff" : event.textColor;
-
-        return (
-          <EventPopover
-            key={`${event.id}-${event.displayStart.getTime()}`}
-            event={event}
-          >
-            <button
-              type="button"
-              className="absolute border-0 bg-transparent p-0 pr-0.5 text-left event-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              style={{
-                top:
-                  displayStart.getHours() * HOUR_HEIGHT +
-                  (displayStart.getMinutes() * HOUR_HEIGHT) / 60,
-                height,
-                width: `calc(${100 / event.totalCols}% - 2px)`,
-                left: `calc(${(100 / event.totalCols) * event.colIndex}% + 1px)`,
-              }}
-            >
-              <div
-                className="relative overflow-hidden rounded-md h-full py-1 text-center sm:text-left sm:p-1 flex flex-col gap-1 hover:shadow-md cursor-pointer transition-shadow select-none"
-                style={{ background: eventBackground, color: eventTextColor }}
-              >
-                <div className="text-xs leading-tight shrink-0 break-all">
-                  {event.isTa && <TaBadge />}
-                  {event.title}
-                </div>
-                <div className="hidden sm:block text-xs font-normal leading-none">
-                  {formatTaipei(event.displayStart, "HH:mm")} -{" "}
-                  {formatTaipei(cappedEnd, "HH:mm")}
-                </div>
-                {event.location && (
-                  <div className="hidden sm:block text-xs leading-none">
-                    {event.location}
-                  </div>
-                )}
-                {isSpecialDate && (
-                  <div className="text-[9px] leading-none font-medium opacity-90 bg-black/20 rounded px-1 py-0.5 self-start">
-                    {courseDate.type}
-                  </div>
-                )}
-              </div>
-            </button>
-          </EventPopover>
-        );
-      });
-    },
-    [events, HOUR_HEIGHT, getCourseDateForDay],
+    node.addEventListener("touchmove", onMove, { passive: false });
+    return () => {
+      clearPress();
+      node.removeEventListener("touchmove", onMove);
+    };
+  }, []);
+  const count = days.length;
+  const bars = useMemo(() => allDayLayout(events, days), [events, days]);
+  const lanes = Math.max(0, ...bars.map((e) => e.gridRowStart));
+  const rows = expanded ? lanes : Math.min(2, lanes);
+  const layout = useMemo(
+    () => days.map((day) => timedGroups(timedForDay(events, day), limit)),
+    [events, days, limit],
   );
-
-  const renderOverlayEventsInDay = useCallback(
-    (day: Date) => {
-      const dayEnd = endOfTaipeiDay(day);
-      const dayOverlayEvents = eventsToDisplay(
-        overlayEvents,
-        startOfTaipeiDay(day),
-        dayEnd,
-      )
-        .filter((e) => !e.allDay)
-        .sort((a, b) => a.displayStart.getTime() - b.displayStart.getTime());
-
-      return dayOverlayEvents.map((event) => {
-        const textColor = getContrastColor(event.color);
-        const cappedEnd = new Date(
-          Math.min(event.displayEnd.getTime(), dayEnd.getTime()),
-        );
-        const heightMs = cappedEnd.getTime() - event.displayStart.getTime();
-        const height = Math.max(
-          HOUR_HEIGHT / 2,
-          (heightMs / (1000 * 60 * 60)) * HOUR_HEIGHT,
-        );
-        const displayStart = toTaipeiWallClock(event.displayStart);
-        return (
-          <div
-            key={`overlay-${event.id}-${event.displayStart.getTime()}`}
-            className="absolute pr-0.5 pointer-events-none"
-            style={{
-              top:
-                displayStart.getHours() * HOUR_HEIGHT +
-                (displayStart.getMinutes() * HOUR_HEIGHT) / 60,
-              height,
-              width: "calc(100% - 2px)",
-              left: "1px",
-              opacity: 0.45,
-              zIndex: 1,
-            }}
-          >
-            <div
-              className="rounded-md h-full p-1 flex flex-col gap-1 border-2"
-              style={{
-                borderColor: event.color,
-                background: `${event.color}33`,
-              }}
-            >
-              <div
-                className="text-xs leading-none font-medium"
-                style={{ color: textColor }}
-              >
-                {event.isTa && <TaBadge />}
-                {event.title}
-              </div>
-            </div>
-          </div>
-        );
-      });
-    },
-    [overlayEvents, HOUR_HEIGHT],
+  const overlays = useMemo(
+    () => days.map((day) => timedForDay(overlayEvents, day)),
+    [days, overlayEvents],
   );
-  const dayEvents = useMemo(
-    () =>
-      allDayLayout(
-        showAcademicCalendar ? [...nthuCalendarEvents, ...events] : events,
-        displayWeek,
+  const anchor = +startOfTaipeiDay(days[0]);
+  useLayoutEffect(() => {
+    const node = grid.current!;
+    const observer = new ResizeObserver(([entry]) =>
+      setLimit(
+        Math.max(
+          1,
+          Math.floor(entry.contentRect.width / count / (count === 1 ? 96 : 52)),
+        ),
       ),
-    [events, displayWeek, nthuCalendarEvents, showAcademicCalendar],
-  );
-  const renderAllDayEvents = useCallback(() => {
-    return dayEvents.map((event, index) => (
-      <EventPopover key={event.id + event.displayStart.getTime()} event={event}>
-        <button
-          type="button"
-          className="border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          style={{
-            gridColumn: `${event.gridColumnStart} / span ${event.span}`,
-            gridRow: event.gridRowStart,
-          }}
-        >
-          <div
-            className="overflow-hidden bg-nthu-500 rounded-md h-full p-1 sm:p-2 flex flex-col gap-1"
-            style={{
-              background: event.color,
-              color: getContrastColor(event.color),
-            }}
-          >
-            <div className="text-sm leading-none line-clamp-1">
-              {event.isTa && <TaBadge />}
-              {event.title}
-            </div>
-          </div>
-        </button>
-      </EventPopover>
-    ));
-  }, [dayEvents]);
-
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [count]);
+  useLayoutEffect(() => {
+    const el = displayContainer.current!;
+    const today = days.findIndex((d) => isTaipeiToday(d));
+    const scroller = scrollArea.current;
+    if (scroller && today >= 0)
+      scroller.scrollLeft =
+        ((today + 0.5) * grid.current!.clientWidth) / count -
+        scroller.clientWidth / 2 +
+        48;
+    const now = toTaipeiWallClock(focusTime ?? new Date());
+    const hour = now.getHours() + now.getMinutes() / 60;
+    const target =
+      focusTime ||
+      (days.some((d) => isTaipeiToday(d)) && hour >= 7 && hour < 22)
+        ? hour
+        : 8;
+    el.scrollTop = target * h - el.clientHeight / 3;
+  }, [anchor, count, h, focusTime]);
+  function pointer(e: PointerEvent) {
+    const rect = grid.current!.getBoundingClientRect();
+    return {
+      day: Math.max(
+        0,
+        Math.min(
+          count - 1,
+          Math.floor(((e.clientX - rect.left) * count) / rect.width),
+        ),
+      ),
+      minute: Math.max(
+        0,
+        Math.min(1440, snapMinutes(((e.clientY - rect.top) * 60) / h)),
+      ),
+    };
+  }
+  function begin(e: PointerEvent, event?: DisplayCalendarEvent) {
+    moved.current = false;
+    if (e.button !== 0 || !e.isPrimary || (event && !canEdit(event))) return;
+    const point = pointer(e);
+    drag.current = {
+      ...point,
+      x: e.clientX,
+      y: e.clientY,
+      event,
+      resize: (e.target as HTMLElement).hasAttribute("data-resize"),
+    };
+    if (e.pointerType === "touch" && !event) {
+      clearPress();
+      pressTimer.current = window.setTimeout(() => {
+        held.current = true;
+        const start = at(days[point.day], Math.min(point.minute, 1425));
+        setPreview({ start, end: new Date(+start + 900000) });
+      }, 350);
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function range(e: PointerEvent, d: Drag) {
+    const p = pointer(e);
+    const origin = at(days[d.day], Math.min(1425, d.minute));
+    const cursor = at(days[p.day], p.minute);
+    if (!d.event)
+      return +origin === +cursor
+        ? { start: origin, end: new Date(+origin + 3600000) }
+        : {
+            start: new Date(Math.min(+origin, +cursor)),
+            end: new Date(Math.max(+origin, +cursor)),
+          };
+    const event = d.event;
+    const start = event.occurrenceStart ?? event.displayStart;
+    if (d.resize)
+      return { start, end: new Date(Math.max(+start + 900000, +cursor)) };
+    const next = new Date(
+      snapMinutes((+start + +cursor - +origin) / 60000) * 60000,
+    );
+    return { start: next, end: new Date(+next + (+event.end - +event.start)) };
+  }
+  function finish(e: PointerEvent) {
+    const d = drag.current;
+    clearPress();
+    drag.current = undefined;
+    setPreview(undefined);
+    if (!d) return;
+    const next = range(e, d);
+    if (!d.event) {
+      setDraft(next);
+      return;
+    }
+    if (!moved.current) return;
+    const event = d.event;
+    const original = persistedEvents.find((item) => item.id === event.id);
+    if (original)
+      void updateEvent(
+        { ...original, ...next },
+        { ...event, displayStart: event.occurrenceStart ?? event.displayStart },
+        UpdateType.THIS,
+      );
+  }
+  const position = (day: Date, start: Date, end: Date) => ({
+    top: ((+start - +startOfTaipeiDay(day)) * h) / 3600000,
+    height: Math.max(16, ((+end - +start) * h) / 3600000),
+  });
   return (
-    <div className="flex flex-row w-full overflow-x-scroll h-full pl-2 md:pl-0">
+    <div
+      className="h-full overflow-x-auto"
+      ref={scrollArea}
+      onScroll={(e) => {
+        if (hourLabels.current)
+          hourLabels.current.style.transform =
+            "translateX(" + e.currentTarget.scrollLeft + "px)";
+      }}
+    >
       <div
-        className="flex flex-col min-w-9 sticky left-0 shadow-md z-20 h-full overflow-y-hidden"
-        ref={timeLabelContainer}
-        style={{
-          paddingTop: headerHeight + 10,
-        }}
+        className="flex h-full flex-col"
+        style={{ minWidth: count * 104 + 48 }}
       >
-        {[...hours].splice(1).map((hour, index) => (
-          <div key={hour.getTime()} style={{ paddingTop: HOUR_HEIGHT - 16 }}>
-            <div className="text-slate-500 text-xs select-none">
-              {format(hour, "HH:mm")}
+        <div className="ml-12 flex">
+          {days.map((day) => (
+            <div
+              key={+day}
+              className="flex flex-1 items-center justify-center gap-1 py-2 text-xs text-muted-foreground"
+            >
+              {label(day)}
+              <span
+                className={cn(
+                  "grid size-6 place-items-center rounded-full text-sm font-medium text-foreground",
+                  isTaipeiToday(day) && "bg-primary text-primary-foreground",
+                )}
+              >
+                {label(day, "d")}
+              </span>
+            </div>
+          ))}
+        </div>
+        {lanes > 0 && (
+          <div className="flex max-h-[25dvh] shrink-0 overflow-auto pb-1">
+            <div className="sticky left-0 z-20 w-12 shrink-0 bg-background text-center text-xs text-muted-foreground">
+              {t.form.all_day}
+              {lanes > 2 && (
+                <button
+                  className="block w-full text-primary"
+                  onClick={() => expand(!expanded)}
+                  aria-expanded={expanded}
+                >
+                  {expanded ? t.collapse : "+" + (lanes - 2)}
+                </button>
+              )}
+            </div>
+            <div className="relative flex-1" style={{ height: rows * 22 }}>
+              <Spans bars={bars} columns={count} limit={rows} />
             </div>
           </div>
-        ))}
-        <div style={{ paddingTop: HOUR_HEIGHT }}></div>
-      </div>
-      <Separator orientation="vertical" />
-      <div className="flex flex-col min-w-0 w-full">
-        <div className="flex flex-col w-full" ref={headerRow}>
-          <div className="flex flex-row justify-evenly h-8">
-            {displayWeek.map((day, index) => (
-              <div
-                key={day.getTime()}
-                className="flex flex-col flex-1 items-center justify-center h-full select-none"
-              >
-                <div className="md:hidden text-xs font-medium">
-                  {formatTaipei(day, "EEEEE", { locale: getLocale(language) })}
+        )}
+        <div
+          ref={displayContainer}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t"
+        >
+          <div className="flex" style={{ height: 24 * h }}>
+            <div
+              ref={hourLabels}
+              className="relative z-20 w-12 shrink-0 bg-background text-center text-xs tabular-nums text-muted-foreground"
+            >
+              {hours.map((hour) => (
+                <div key={hour} style={{ height: h }}>
+                  {String(hour).padStart(2, "0")}:00
                 </div>
-                <div className="hidden md:inline text-xs font-medium">
-                  {formatTaipei(day, "E", { locale: getLocale(language) })}
-                </div>
+              ))}
+            </div>
+            <div
+              ref={grid}
+              className="flex flex-1 select-none"
+              onContextMenu={(e) => {
+                if (held.current) e.preventDefault();
+              }}
+              onPointerCancel={() => {
+                clearPress();
+                drag.current = undefined;
+                setPreview(undefined);
+              }}
+              onPointerMove={(e) => {
+                const d = drag.current;
+                if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5)
+                  return;
+                if (e.pointerType === "touch" && !d.event && !held.current) {
+                  clearPress();
+                  return;
+                }
+                moved.current = true;
+                setPreview(range(e, d));
+              }}
+              onPointerUp={finish}
+              onClickCapture={(e) => {
+                if (moved.current && e.detail) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  moved.current = false;
+                }
+              }}
+            >
+              {days.map((day, i) => (
                 <div
+                  key={+day}
                   className={cn(
-                    "text-slate-500 text-xs text-center align-baseline",
-                    isTaipeiToday(day)
-                      ? "rounded-full bg-nthu-500 text-white aspect-square"
-                      : "",
+                    "relative min-w-0 flex-1 overflow-hidden border-l",
+                    isTaipeiToday(day) && "bg-primary/[0.035]",
                   )}
                 >
-                  {formatTaipei(
-                    day,
-                    isSameTaipeiMonth(day, new Date()) ? "d" : "MMM d",
-                    { locale: getLocale(language) },
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>{" "}
-          <div className="flex flex-row justify-evenly">
-            <div className="grid grid-cols-7 grid-auto-rows-max gap-1 flex-1">
-              {renderAllDayEvents()}
-            </div>
-          </div>
-        </div>
-        <Separator orientation="horizontal" />
-        <div
-          className="w-full flex flex-row overflow-y-auto scrollbar-none"
-          onScroll={handleScroll}
-          ref={displayContainer}
-        >
-          <div className="flex flex-row w-full h-max">
-            <div className="flex-1 relative h-full">
-              <div className="flex flex-row">
-                {displayWeek.map((day, index) => (
-                  <div key={day.getTime()} className="relative flex-1">
-                    <div
-                      className="flex flex-col border-r border-border flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                      role="button"
-                      tabIndex={0}
-                      aria-label={dict.calendar.accessibility.create_event_on_date.replace(
+                  {hours.map((hour) => (
+                    <button
+                      key={hour}
+                      className="block w-full border-b hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      style={{ height: h }}
+                      aria-label={t.accessibility.create_event_on_date.replace(
                         "{date}",
-                        formatTaipei(day, "PPP", {
-                          locale: getLocale(language),
-                        }),
+                        label(day, "PPP") + " " + hour + ":00",
                       )}
-                      onClick={(e) => handleEmptySlotClick(day, e.clientY, e)}
-                      onKeyDown={(event) => handleEmptySlotKeyDown(day, event)}
+                      onPointerDown={(e) => begin(e)}
+                      onClick={(e) => {
+                        if (!e.detail)
+                          setDraft({
+                            start: at(day, hour * 60),
+                            end: at(day, hour * 60 + 60),
+                          });
+                      }}
+                    />
+                  ))}
+                  {overlays[i].map((e) => (
+                    <div
+                      key={e.id}
+                      className="pointer-events-none absolute inset-x-0 truncate rounded text-xs opacity-60"
+                      style={{
+                        ...position(day, e.displayStart, e.displayEnd),
+                        ...eventTint(e.color),
+                      }}
                     >
-                      {hours.map((hour, index) => (
-                        <div
-                          key={hour.getTime()}
-                          className="border-b border-border"
-                          style={{ height: HOUR_HEIGHT }}
-                        ></div>
-                      ))}
+                      {e.title}
                     </div>
-                    {renderEventsInDay(day)}
-                    {renderOverlayEventsInDay(day)}
-                  </div>
-                ))}
-              </div>
-              <CurrentTimePointer />
+                  ))}
+                  {layout[i].map(({ items, columns, hidden }) => (
+                    <div key={items[0].event.id + +items[0].event.displayStart}>
+                      {items.map(({ event: e, column }) => {
+                        const info = special(e);
+                        const editable = canEdit(e);
+                        return (
+                          <EventPopover key={e.id + +e.displayStart} event={e}>
+                            <button
+                              onPointerDown={(ev) => begin(ev, e)}
+                              className={cn(
+                                "absolute flex flex-col overflow-hidden rounded-md px-1 py-0.5 text-left text-xs leading-4 hover:brightness-95",
+                                editable && "touch-none cursor-grab",
+                                info?.type === "no_class" && "line-through",
+                              )}
+                              style={{
+                                ...position(day, e.displayStart, e.displayEnd),
+                                ...eventTint(e.color),
+                                left: (column * 100) / columns + "%",
+                                width: "calc(" + 100 / columns + "% - 2px)",
+                              }}
+                            >
+                              <span
+                                className={cn(
+                                  "w-full shrink-0 font-medium",
+                                  count === 1
+                                    ? "line-clamp-2 break-words"
+                                    : "truncate",
+                                )}
+                              >
+                                {e.title}
+                              </span>
+                              <span className="w-full shrink-0 truncate text-[11px] tabular-nums text-muted-foreground">
+                                {formatTaipei(e.displayStart, "HH:mm")}–
+                                {formatTaipei(e.displayEnd, "HH:mm")}
+                              </span>
+                              {(info || e.location) && (
+                                <span className="w-full shrink-0 truncate text-[11px] text-muted-foreground">
+                                  {info?.title ?? e.location}
+                                </span>
+                              )}
+                              <EventSource event={e} />
+                              {editable && (
+                                <span
+                                  data-resize
+                                  className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize hover:bg-foreground/20"
+                                />
+                              )}
+                            </button>
+                          </EventPopover>
+                        );
+                      })}
+                      {!!hidden.length && (
+                        <div
+                          className="absolute right-0 z-10"
+                          style={{
+                            top: position(
+                              day,
+                              hidden[0].displayStart,
+                              hidden[0].displayEnd,
+                            ).top,
+                          }}
+                        >
+                          <EventOverflow compact events={hidden} />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {preview &&
+                    preview.end > startOfTaipeiDay(day) &&
+                    preview.start < at(day, 1440) && (
+                      <div
+                        className="pointer-events-none absolute inset-x-0 z-20 rounded bg-primary/80 p-1 text-xs text-primary-foreground"
+                        style={position(day, preview.start, preview.end)}
+                      >
+                        {formatTaipei(preview.start, "HH:mm")}–
+                        {formatTaipei(preview.end, "HH:mm")}
+                      </div>
+                    )}
+                  {isTaipeiToday(day) && <CurrentTimePointer />}
+                </div>
+              ))}
             </div>
           </div>
         </div>
-
-        {/* Event form that opens when clicking on an empty time slot */}
-        {newEventTime && (
-          <AddEventButton
-            openDialog={eventFormOpen}
-            onOpenChange={setEventFormOpen}
-            defaultEvent={{
-              start: newEventTime,
-              end: addMinutes(newEventTime, 30),
-              allDay: false,
-            }}
-            returnFocusRef={eventFormTriggerRef}
-            onEventAdded={(event) => {
-              addEvent(event);
-              setNewEventTime(null);
-            }}
-          />
-        )}
       </div>
+      {draft && (
+        <AddEventButton
+          openDialog
+          defaultEvent={{ ...draft, allDay: false }}
+          onOpenChange={() => setDraft(undefined)}
+          onEventAdded={addEvent}
+        />
+      )}
     </div>
   );
-};
+}

@@ -2,6 +2,7 @@ import { CourseTimeslotData } from "@/types/timetable";
 export interface RepeatDefinition {
   type: "daily" | "weekly" | "monthly" | "yearly";
   interval: number;
+  weekdays?: number[];
   /** Total occurrence slots when mode is count; inclusive local date cutoff when mode is date. */
   value: number;
   mode: "count" | "date";
@@ -32,6 +33,7 @@ export interface CalendarEventInternal extends CalendarEvent {
 }
 
 export interface DisplayCalendarEvent extends CalendarEventInternal {
+  occurrenceStart?: Date;
   displayStart: Date;
   displayEnd: Date;
 }

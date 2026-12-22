@@ -62,6 +62,7 @@ function SourceList({
   edit?: (item: Subscription) => void;
 }) {
   const { calendars, results, refresh, update } = feeds;
+  const empty = useDictionary().calendar.no_events;
   const t = useDictionary().settings.calendar.external;
   const { language } = useSettings();
   const now = useTime(30000);
@@ -99,6 +100,15 @@ function SourceList({
               />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{item.name}</div>
+                {result.isLoading && (
+                  <div
+                    aria-busy
+                    className="h-4 animate-pulse rounded bg-muted"
+                  />
+                )}
+                {result.data?.events.length === 0 && (
+                  <p className="text-xs text-muted-foreground">{empty}</p>
+                )}
                 {age && (
                   <p className="text-xs text-muted-foreground">
                     {(age.stale ? t.stale : t.updated).replace("{time}", time)}

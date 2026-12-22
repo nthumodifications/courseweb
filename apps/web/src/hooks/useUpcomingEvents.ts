@@ -123,6 +123,7 @@ export type UseUpcomingEventsResult = {
   windowEnd: Date;
   isLoading: boolean;
   error: Error | null;
+  feedsFailed: boolean;
 };
 
 type BaseUpcomingEvent = Omit<UpcomingEvent, "state" | "startsInMinutes">;
@@ -202,7 +203,7 @@ export const expandCalendarEvent = (
               },
             }
           : {}),
-        ...(source === "calendar"
+        ...(source === "calendar" || source === "class"
           ? {
               calendarEvent: toDisplayCalendarEvent(
                 event,
@@ -274,7 +275,11 @@ const useUpcomingEvents = (
     () => addTaipeiDays(windowStart, windowDays),
     [windowStart, windowDays],
   );
-  const calendarEvents = useEventsWithSubscriptions(
+  const {
+    combined: calendarEvents,
+    loading: feedsLoading,
+    failed: feedsFailed,
+  } = useEventsWithSubscriptions(
     localEvents,
     windowStart,
     new Date(+windowEnd - 1),
@@ -298,10 +303,11 @@ const useUpcomingEvents = (
           end: toAcademicCalendarBoundary(endKey),
         },
       });
+      if (!response.ok) throw Error(response.statusText);
       return response.json();
     },
     enabled: includeAcademicCalendar,
-    initialData: [],
+    retry: 1,
   });
 
   const semesters = useMemo(
@@ -359,13 +365,19 @@ const useUpcomingEvents = (
         event,
         source: "calendar" as const,
       })),
-      ...classEvents.map((event) => ({
-        event,
-        source: "class" as const,
-        course: timetableData.find(
-          (slot) => slot.course.raw_id === event.courseId,
-        )?.course,
-      })),
+      ...classEvents
+        .filter(
+          (e) =>
+            !options.calendarPage ||
+            !calendarEvents.some((existing) => existing.id === e.id),
+        )
+        .map((event) => ({
+          event,
+          source: "class" as const,
+          course: timetableData.find(
+            (slot) => slot.course.raw_id === event.courseId,
+          )?.course,
+        })),
     ];
     const expandedEvents = descriptors.flatMap((descriptor) =>
       expandCalendarEvent(
@@ -398,7 +410,7 @@ const useUpcomingEvents = (
           start: dayStart,
           end: addTaipeiDays(dayStart, 1),
           allDay: true,
-          color: "#64748b",
+          color: "hsl(var(--muted-foreground))",
           courseId: slot.course.raw_id,
           course: slot.course,
           courseDate: { type: courseDate.type, title: courseDate.title },
@@ -411,11 +423,12 @@ const useUpcomingEvents = (
           academicCalendar.filter(
             (event) => event.summary && isTaipeiDateKey(event.date),
           ),
-          "#0ea5e9",
+          "var(--color-nthu-event)",
           (period) => dict.course.selection_period.phases[period.phase],
         ).map((event) => ({
           id: `academic:${event.id}`,
           source: "academic" as const,
+          calendarEvent: toDisplayCalendarEvent(event, event.start, event.end),
           title: event.title,
           start: event.start,
           end: event.end,
@@ -428,6 +441,7 @@ const useUpcomingEvents = (
   }, [
     academicCalendar,
     calendarEvents,
+    options.calendarPage,
     classEvents,
     dayStarts,
     getCourseDateForDay,
@@ -480,7 +494,8 @@ const useUpcomingEvents = (
     nextEvent,
     windowStart,
     windowEnd,
-    isLoading: academicLoading || timetableLoading,
+    isLoading: academicLoading || timetableLoading || feedsLoading,
+    feedsFailed,
     error: toError(academicError) ?? toError(timetableError),
   };
 };

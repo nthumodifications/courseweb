@@ -720,6 +720,7 @@
             "en": "Calendar display mode."
           },
           "values": [
+            "day",
             "week",
             "month",
             "upcoming"

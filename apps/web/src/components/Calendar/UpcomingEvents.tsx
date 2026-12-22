@@ -17,9 +17,13 @@ import useUpcomingEvents, {
 
 const UpcomingEvents = () => {
   const { language, showAcademicCalendar } = useSettings();
-  const today = useTime();
+  const today = useTime(60000);
   const dict = useDictionary();
-  const { events, windowStart } = useUpcomingEvents({ calendarPage: true });
+  const { events, windowStart, isLoading, error, feedsFailed } =
+    useUpcomingEvents({
+      calendarPage: true,
+      windowDays: 5,
+    });
   const days = [0, 1, 2, 3, 4].map((index) =>
     addTaipeiDays(windowStart, index),
   );
@@ -46,7 +50,7 @@ const UpcomingEvents = () => {
       !weatherItem.weatherData.Wx
     ) {
       return (
-        <div className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-sm">
+        <div className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs">
           <Cloud className="h-5 w-5 text-muted-foreground" />
           <span className="text-muted-foreground text-xs">
             {dict.calendar.updating}
@@ -56,7 +60,7 @@ const UpcomingEvents = () => {
     }
 
     return (
-      <div className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-sm">
+      <div className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs">
         <WeatherIcon wxCode={weatherItem.weatherData.Wx} />
         <span className="font-medium">{weatherItem.weatherData.MaxT}°</span>
         <span className="text-muted-foreground text-xs">
@@ -70,15 +74,27 @@ const UpcomingEvents = () => {
   };
 
   return (
-    <div className="flex-col justify-start items-start gap-2 flex w-full md:h-full px-2">
-      <div className="self-stretch font-bold leading-7">
-        {dict.calendar.upcoming_events}
-      </div>
-      <div className="self-stretch flex-col justify-start items-start gap-4 flex overflow-x-hidden overflow-y-auto max-h-[calc(100vh-12rem)]">
+    <div className="flex h-full min-h-0 w-full flex-col rounded-xl bg-muted/70 p-2">
+      <div className="flex-1 overflow-y-auto overscroll-contain rounded-lg bg-background px-2 pb-4">
+        {isLoading && (
+          <div
+            aria-busy
+            className="my-2 h-16 animate-pulse rounded-lg bg-muted"
+          />
+        )}
+        {error && (
+          <p role="status" className="p-2 text-sm text-destructive">
+            {dict.calendar.failed}
+          </p>
+        )}
+        {!events.length && !isLoading && !error && !feedsFailed && (
+          <p className="p-4 text-sm text-muted-foreground">
+            {dict.calendar.free}
+          </p>
+        )}
         {days.map((day) => {
           const dayEvents = events.filter(
             (event) =>
-              event.source !== "class" &&
               (event.source !== "academic" || showAcademicCalendar) &&
               event.start < addTaipeiDays(day, 1) &&
               event.end > day,
@@ -87,12 +103,12 @@ const UpcomingEvents = () => {
 
           return (
             <div
-              className="flex w-full flex-col gap-2 pb-4"
+              className="flex w-full flex-col pb-2"
               key={getTaipeiDateKey(day)}
             >
-              <div className="flex flex-row justify-between">
+              <div className="sticky top-0 z-10 flex min-h-10 items-center justify-between bg-background py-1">
                 <div className="flex flex-row flex-1 items-baseline gap-2">
-                  <div className="whitespace-nowrap font-bold">
+                  <div className="whitespace-nowrap text-sm font-medium">
                     {getTaipeiDateKey(day) === getTaipeiDateKey(today)
                       ? dict.today.upcoming.today
                       : getTaipeiDateKey(day) ===
@@ -102,15 +118,19 @@ const UpcomingEvents = () => {
                             locale: getLocale(language),
                           })}
                   </div>
-                  <div className="text-sm text-muted-foreground whitespace-nowrap">
-                    {formatInTimeZone(day, UPCOMING_TIME_ZONE, "MMM do", {
+                  <div className="text-xs text-muted-foreground whitespace-nowrap">
+                    {formatInTimeZone(day, UPCOMING_TIME_ZONE, "M/d", {
                       locale: getLocale(language),
                     })}
                   </div>
                 </div>
                 {!weatherLoading && weatherData && renderWeather(day)}
               </div>
-              <UpcomingEventList events={dayEvents} showDayGroups={false} />
+              <UpcomingEventList
+                includeClasses
+                events={dayEvents}
+                showDayGroups={false}
+              />
             </div>
           );
         })}
