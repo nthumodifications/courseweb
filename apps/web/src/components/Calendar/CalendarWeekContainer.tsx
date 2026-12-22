@@ -6,6 +6,7 @@ import {
   useState,
   type PointerEvent,
 } from "react";
+import { TaBadge } from "../Timetable/TaBadge";
 import { cn } from "@courseweb/ui";
 import {
   formatTaipei,
@@ -261,7 +262,9 @@ export function CalendarWeekContainer({
     >
       <div
         className="flex h-full flex-col"
-        style={{ minWidth: count * 104 + 48 }}
+        style={{
+          minWidth: count === 1 ? undefined : "min(776px, max(100%, 622px))",
+        }}
       >
         <div className="ml-12 flex">
           {days.map((day) => (
@@ -418,6 +421,7 @@ export function CalendarWeekContainer({
                                     : "truncate",
                                 )}
                               >
+                                {e.isTa && <TaBadge />}
                                 {e.title}
                               </span>
                               <span className="w-full shrink-0 truncate text-[11px] tabular-nums text-muted-foreground">
@@ -429,7 +433,7 @@ export function CalendarWeekContainer({
                                   {info?.title ?? e.location}
                                 </span>
                               )}
-                              <EventSource event={e} />
+                              {!e.isTa && <EventSource event={e} />}
                               {editable && (
                                 <span
                                   data-resize

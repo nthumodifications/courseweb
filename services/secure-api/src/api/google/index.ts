@@ -7,6 +7,7 @@ import { config, oauth, Failure, type Http, type Store } from "./oauth";
 import { google, windowSchema, writeSchema } from "./events";
 type Env = { Variables: { user: { userId: string } } };
 const cookie = "__Host-gcal";
+const languages = ["zh", "en", "zh-cn"];
 const transport: Http = (url, init) =>
   fetch(url, {
     ...init,
@@ -55,7 +56,10 @@ export function googleApp(
     if (result !== "invalid")
       deleteCookie(c, cookie, { path: "/", secure: true });
     c.header("Referrer-Policy", "no-referrer");
-    return c.redirect("https://nthumods.com/zh/calendar?google=" + result);
+    const lang = (state ?? "").split(".")[0];
+    return c.redirect(
+      `https://nthumods.com/${languages.includes(lang) ? lang : "zh"}/calendar?google=${result}`,
+    );
   });
   app.use(
     auth,
@@ -73,7 +77,11 @@ export function googleApp(
     return next();
   });
   app.post("/connect", (c) => {
-    const { url, browser } = flow!.start(c.get("user").userId);
+    const lang = c.req.query("lang") ?? "";
+    const { url, browser } = flow!.start(
+      c.get("user").userId,
+      languages.includes(lang) ? lang : undefined,
+    );
     setCookie(c, cookie, browser, {
       path: "/",
       httpOnly: true,

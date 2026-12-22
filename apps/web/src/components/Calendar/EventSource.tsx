@@ -6,11 +6,9 @@ export function EventSource({ event }: { event: CalendarEventInternal }) {
     event.external?.name ??
     (event.isTa
       ? "TA"
-      : event.courseId
-        ? d.today.upcoming.source.class
-        : event.id.startsWith("nthu-")
-          ? d.calendar.school
-          : d.today.upcoming.source.calendar);
+      : d.calendar.eco[
+          event.sourceId ?? (event.courseId ? "timetable" : "mine")
+        ]);
   return (
     <span
       title={name}

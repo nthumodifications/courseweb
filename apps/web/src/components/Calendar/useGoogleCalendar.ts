@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocalStorage } from "usehooks-ts";
 import { toast } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
@@ -110,7 +110,10 @@ export function useGoogleCalendar(
   async function connection(disconnect: boolean) {
     try {
       if (!disconnect) {
-        const { url } = await call<{ url: string }>("connect", "POST");
+        const { url } = await call<{ url: string }>(
+          "connect?lang=" + (window.location.pathname.split("/")[1] ?? ""),
+          "POST",
+        );
         window.location.assign(url);
         return;
       }
@@ -228,22 +231,34 @@ export function useGoogleWindow(
     staleTime: 60000,
     refetchInterval: 300000,
   });
-  const events: CalendarEventInternal[] = [];
-  const sources = calendars.map((c) => {
-    const batch = result.data?.find((b) => b.id === c.id);
-    for (const item of batch?.events ?? []) {
-      const e = convert(item, c, c.color, g!.t.untitled);
-      if (!Object.hasOwn(g!.changes, e.id)) events.push(e);
-    }
-    return {
-      name: c.summary,
-      result: {
-        isError: !!batch?.error || result.isError,
-        isLoading: result.isLoading,
-      },
-    };
-  });
-  for (const e of Object.values(g?.changes ?? {}))
-    if (e && ids.includes(e.google!.calendarId)) events.push(e);
+  const data = result.data;
+  const changes = g?.changes;
+  const untitled = g?.t.untitled ?? "";
+  // `calendars` is rebuilt on every render; its content is what matters.
+  const shown = JSON.stringify(calendars);
+  const events = useMemo(() => {
+    const pending = changes ?? {};
+    const visible = JSON.parse(shown) as typeof calendars;
+    const fetched = visible.flatMap((c) =>
+      (data?.find((batch) => batch.id === c.id)?.events ?? []).map((item) =>
+        convert(item, c, c.color, untitled),
+      ),
+    );
+    return [
+      ...fetched.filter((e) => !Object.hasOwn(pending, e.id)),
+      ...Object.values(pending).filter(
+        (e): e is CalendarEventInternal =>
+          !!e && visible.some((c) => c.id === e.google?.calendarId),
+      ),
+    ];
+  }, [shown, data, changes, untitled]);
+  const sources = calendars.map((c) => ({
+    name: c.summary,
+    result: {
+      isError:
+        !!data?.find((batch) => batch.id === c.id)?.error || result.isError,
+      isLoading: result.isLoading,
+    },
+  }));
   return { events, sources };
 }

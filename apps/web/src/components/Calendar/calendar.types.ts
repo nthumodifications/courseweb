@@ -27,6 +27,11 @@ export interface CalendarEvent {
 }
 
 export interface CalendarEventInternal extends CalendarEvent {
+  sourceId?: import("@/hooks/useCalendarSources").CalendarSourceId;
+  courseDate?: Pick<
+    import("@/hooks/useCourseDates").CourseDate,
+    "type" | "title"
+  >;
   isTa?: boolean;
   external?: { name: string; url?: string };
   /** Materialized recurrence bound written by getActualEndDate for storage/query compatibility. */

@@ -1,3 +1,4 @@
+import { BuiltInSources } from "./BuiltInSources";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -37,7 +38,6 @@ import {
 } from "@/components/Calendar/externalCalendars";
 import {
   loadFeed,
-  useMyEvents,
   useExternalCalendars,
 } from "@/components/Calendar/useExternalCalendars";
 import { useCalendar } from "./calendar_hook";
@@ -192,8 +192,6 @@ export function CalendarSources({ dates }: { dates: Date[] }) {
   const feeds = useExternalCalendars(dates[0], dates.at(-1));
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [mine, setMine] = useMyEvents();
-  const { showAcademicCalendar, setShowAcademicCalendar } = useSettings();
   const calendar = useDictionary().settings.calendar;
   const t = calendar.external;
   return (
@@ -209,22 +207,7 @@ export function CalendarSources({ dates }: { dates: Date[] }) {
           align="end"
           className="max-h-[80dvh] overflow-auto space-y-3 p-3 text-sm"
         >
-          <div className="flex justify-between">
-            {t.mine}
-            <Switch
-              aria-label={t.mine}
-              checked={mine}
-              onCheckedChange={setMine}
-            />
-          </div>
-          <div className="flex justify-between">
-            {calendar.academic_calendar.title}
-            <Switch
-              aria-label={calendar.academic_calendar.title}
-              checked={showAcademicCalendar}
-              onCheckedChange={setShowAcademicCalendar}
-            />
-          </div>
+          <BuiltInSources />
           <GoogleSources feeds={feeds} />
           {!!feeds.calendars.length && <SourceList feeds={feeds} />}
           <Button

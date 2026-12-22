@@ -375,3 +375,41 @@ test("holiday and birthday calendar ids are accepted and escaped", async () => {
     "/calendar/v3/calendars/" + encodeURIComponent(id) + "/events",
   );
 });
+
+test("returns to the page language, and only to a known one", async () => {
+  const app = googleApp(
+    settings,
+    {} as Store,
+    async () => json({}),
+    async (c, next) => {
+      c.set("user", { userId: "a" });
+      await next();
+    },
+    async () => true,
+  );
+  for (const [lang, expected] of [
+    ["en", "en"],
+    ["zh-cn", "zh-cn"],
+    ["//evil.invalid", "zh"],
+  ]) {
+    const response = await app.request(
+      "/connect?lang=" + encodeURIComponent(lang),
+      { method: "POST", headers: { Authorization: "Bearer mock" } },
+    );
+    const { url } = (await response.json()) as { url: string };
+    const state = new URL(url).searchParams.get("state")!;
+    const back = await app.request(
+      "/callback?error=access_denied&state=" + state,
+      {
+        headers: { cookie: response.headers.get("set-cookie")!.split(";")[0] },
+      },
+    );
+    expect(back.headers.get("location")).toBe(
+      `https://nthumods.com/${expected}/calendar?google=denied`,
+    );
+  }
+  const forged = await app.request("/callback?state=..%2F..%2Fx.y");
+  expect(forged.headers.get("location")).toBe(
+    "https://nthumods.com/zh/calendar?google=invalid",
+  );
+});

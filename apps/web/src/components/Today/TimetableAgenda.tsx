@@ -40,7 +40,7 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
 }) => {
   const daysToShow = Math.min(5, Math.max(1, Math.floor(requestedDays)));
   const { isCoursesEmpty } = useUserTimetable();
-  const { language, showAcademicCalendar } = useSettings();
+  const { language } = useSettings();
   const dict = useDictionary();
   const date = useTime();
   const [isClient, setIsClient] = useState(false);
@@ -82,7 +82,6 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
           (event) =>
             event.state !== "past" &&
             event.source !== "class" &&
-            (event.source !== "academic" || showAcademicCalendar) &&
             event.start < addTaipeiDays(day, 1) &&
             event.end > day,
         ),
@@ -94,7 +93,7 @@ const TimetableAgenda: FC<TimetableAgendaProps> = ({
             ),
           ),
       })),
-    [agendaDays, events, isClient, showAcademicCalendar, weather],
+    [agendaDays, events, isClient, weather],
   );
 
   const dayGroups = useMemo(

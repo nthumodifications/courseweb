@@ -2378,6 +2378,25 @@
     "points": "Points"
   },
   "calendar": {
+    "eco": {
+      "mine": "My events",
+      "timetable": "Timetable",
+      "dates": "Important dates",
+      "academic": "NTHU calendar",
+      "selection": "Course selection",
+      "talks": "Department talks",
+      "addTalk": "Add to calendar",
+      "remove": "Remove {count} timetable copies",
+      "confirm": "This also removes your edits to these copies. Your timetable stays intact and live classes will appear. Continue?",
+      "quick": "Quick add",
+      "example": "Fri 3pm lab meeting @Delta",
+      "free": "Find free time",
+      "hours": "This week, 08:00–22:00, at least 30 minutes",
+      "none": "No free slots",
+      "undo": "Undo",
+      "updated": "Event updated",
+      "deleted": "Event deleted"
+    },
     "upcoming_events": "Upcoming Events",
     "no_events": "No Upcoming Events",
     "no_events_sub": "There are no scheduled events",

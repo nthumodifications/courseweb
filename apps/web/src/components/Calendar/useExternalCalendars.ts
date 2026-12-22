@@ -1,8 +1,6 @@
-import { useGoogleWindow } from "./useGoogleCalendar";
-import { useCalendar } from "./calendar_hook";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useCallback } from "react";
-import { useLocalStorage } from "usehooks-ts";
+
 import useSyncedStorage from "@/hooks/useSyncedStorage";
 import {
   startOfTaipeiDay,
@@ -52,7 +50,7 @@ export async function loadFeed(
 }
 
 const empty: Subscription[] = [];
-export const useMyEvents = () => useLocalStorage("calendar_show_mine", true);
+
 export function useExternalCalendars(
   first = new Date(),
   last = first,
@@ -150,30 +148,5 @@ export function useExternalCalendars(
     refresh,
     update,
     allEvents: () => collect(true),
-  };
-}
-export function useEventsWithSubscriptions(
-  local: CalendarEventInternal[],
-  first: Date,
-  last: Date,
-  today = false,
-) {
-  const [mine] = useMyEvents();
-  const { events, results } = useExternalCalendars(first, last, today);
-  const live = useGoogleWindow(useCalendar().google, first, last, today);
-  const combined = useMemo(() => {
-    const own = mine ? local : local.filter((event) => event.courseId);
-    return events.length || live.events.length
-      ? [...own, ...events, ...live.events]
-      : own;
-  }, [events, local, mine, live.events]);
-  return {
-    combined,
-    loading:
-      live.sources.some((s) => s.result.isLoading) ||
-      results.some((r) => r.isLoading),
-    failed:
-      live.sources.some((s) => s.result.isError) ||
-      results.some((r) => r.isError && r.fetchStatus !== "paused"),
   };
 }

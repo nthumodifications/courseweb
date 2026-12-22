@@ -1,3 +1,5 @@
+import useCalendarSources from "@/hooks/useCalendarSources";
+import { TaBadge } from "../Timetable/TaBadge";
 import { useMemo } from "react";
 import { allDayLayout } from "./allDayLayout";
 import { EventPopover } from "./EventPopover";
@@ -12,6 +14,7 @@ import type { DisplayCalendarEvent } from "./calendar.types";
 
 export function useGridLabels() {
   const { language } = useSettings();
+  const { visible } = useCalendarSources();
   const { courses } = useUserTimetable();
   const ids = useMemo(() => Object.values(courses).flat(), [courses]);
   const { getCourseDateForDay } = useCourseDates(ids);
@@ -19,7 +22,9 @@ export function useGridLabels() {
     label: (day: Date, pattern = "EEE") =>
       formatTaipei(day, pattern, { locale: getLocale(language) }),
     special: (e: DisplayCalendarEvent) =>
-      e.courseId ? getCourseDateForDay(e.courseId, e.displayStart) : null,
+      visible.dates && e.courseId
+        ? getCourseDateForDay(e.courseId, e.displayStart)
+        : null,
   };
 }
 export function GridStrip({
@@ -38,15 +43,16 @@ export function GridStrip({
         style={{ ...eventTint(event.color), ...style }}
       >
         {!event.allDay && (
-          <span className="hidden text-[10px] lg:inline">
+          <span className="hidden text-[10px] 2xl:inline">
             {formatTaipei(event.displayStart, "HH:mm")}
           </span>
         )}
         <span className={cancelled ? "truncate line-through" : "truncate"}>
+          {event.isTa && <TaBadge />}
           {event.title}
         </span>
-        <span className="ml-auto hidden max-w-[35%] truncate lg:block">
-          <EventSource event={event} />
+        <span className="ml-auto hidden max-w-[35%] truncate 2xl:block">
+          {!event.isTa && <EventSource event={event} />}
         </span>
       </button>
     </EventPopover>

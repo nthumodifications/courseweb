@@ -156,13 +156,14 @@ export default function TalksWidget(
 function AddTalk({ talk }: { talk: Talk }) {
   const copy =
     useDictionary().settings.calendar.widget_dashboard.widget_options.talks;
+  const calendarCopy = useDictionary().calendar.eco.addTalk;
   const { customItems, addCustomItem, currentColors } = useUserTimetable();
   const semester = getDefaultSemester(new Date(talk.date + "T12:00:00")).id;
   const color =
     currentColors.find((c) => getBrightness(c) < 135) ?? currentColors[0];
   const item = useMemo(
     () => ({
-      id: "custom-" + crypto.randomUUID(),
+      id: "custom-talk-" + crypto.randomUUID(),
       date: talk.date,
       title: talk.title.slice(0, 80),
       note: talk.speaker?.slice(0, 200),
@@ -193,7 +194,7 @@ function AddTalk({ talk }: { talk: Talk }) {
       className="shrink-0 px-2 text-xs"
       onClick={complete ? () => addCustomItem(item, semester) : undefined}
     >
-      {added ? copy.added : copy.add}
+      {added ? copy.added : calendarCopy}
     </Button>
   );
   return complete || added ? (

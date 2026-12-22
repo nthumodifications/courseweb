@@ -88,9 +88,10 @@ export function oauth(
     for (const [id, item] of pending)
       if (item.user === user || item.expires <= now()) pending.delete(id);
   }
-  function start(user: string) {
+  function start(user: string, lang = "zh") {
     clear(user);
-    const state = random(),
+    // The page language to return to; read back through an allowlist.
+    const state = lang + "." + random(),
       browser = random(),
       verifier = random();
     pending.set(state, { user, browser, verifier, expires: now() + 600000 });
