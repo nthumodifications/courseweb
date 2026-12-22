@@ -8,6 +8,7 @@ import { router } from "@/router";
 import * as Sentry from "@sentry/browser";
 import "@/lib/chunk-recovery";
 import { recordClientError } from "@/lib/client-diagnostics";
+import { registerSW } from "virtual:pwa-register";
 
 import "./app/globals.css";
 
@@ -29,6 +30,17 @@ if (import.meta.env.PROD) {
       if (error) recordClientError(error.type);
       return event;
     },
+  });
+}
+
+// Offline cache + push. Registration can fail for reasons outside our control
+// (blocked or dropped sw.js download, private modes, headless crawlers); the
+// app works without it, so record the failure locally instead of throwing an
+// unhandled rejection into error monitoring.
+if ("serviceWorker" in navigator) {
+  registerSW({
+    immediate: true,
+    onRegisterError: (error) => recordClientError(error),
   });
 }
 

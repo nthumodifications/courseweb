@@ -42,6 +42,9 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // Registered in src/main.tsx with an error handler: the injected
+      // registerSW.js left failed registrations as unhandled rejections.
+      injectRegister: false,
       workbox: {
         disableDevLogs: true,
         navigateFallback: "/index.html",
