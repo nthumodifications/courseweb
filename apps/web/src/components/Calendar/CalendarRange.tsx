@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useOnlineManager } from "./online";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Popover,
   PopoverContent,
@@ -9,19 +8,12 @@ import {
   Button,
 } from "@courseweb/ui";
 import { Search } from "lucide-react";
-import client from "@/config/api";
 import {
-  getTaipeiDateKey,
-  getTaipeiAcademicCalendarQuery,
   formatTaipei,
   startOfTaipeiDay,
   endOfTaipeiDay,
 } from "@/helpers/dates";
-import { useSettings } from "@/hooks/contexts/settings";
 import useDictionary from "@/dictionaries/useDictionary";
-import { useCalendar } from "./calendar_hook";
-import { useExternalCalendars, useMyEvents } from "./useExternalCalendars";
-import { toAcademicCalendarEvents } from "./academicCalendarEvents";
 import { matchesEvent } from "./calendarLayout";
 import type {
   CalendarEventInternal,
@@ -29,82 +21,8 @@ import type {
 } from "./calendar.types";
 import { eventsToDisplay } from "./calendar_utils";
 import { EventPopover } from "./EventPopover";
-import type { EventData } from "@/types/calendar_event";
-
-export function useCalendarRange(dates: Date[]) {
-  const { events: local, replicationStatus } = useCalendar();
-  const clientCache = useQueryClient();
-  const [mine] = useMyEvents();
-  const { showAcademicCalendar } = useSettings();
-  const dict = useDictionary();
-  const first = dates[0],
-    last = dates.at(-1)!;
-  const feeds = useExternalCalendars(first, last);
-  const start = getTaipeiDateKey(first),
-    end = getTaipeiDateKey(last);
-  const academic = useQuery<EventData[]>({
-    queryKey: ["event", start, end],
-    enabled: showAcademicCalendar,
-    retry: 1,
-    queryFn: async () => {
-      const query = getTaipeiAcademicCalendarQuery(start, end);
-      if (!query) return [];
-      const res = await client.acacalendar.$get({ query });
-      if (!res.ok) throw Error(res.statusText);
-      return res.json();
-    },
-  });
-  const convertSchool = (data: EventData[]) =>
-    toAcademicCalendarEvents(
-      data,
-      "var(--color-nthu-event)",
-      (p) => dict.course.selection_period.phases[p.phase],
-    );
-  const school = useMemo(
-    () => (showAcademicCalendar ? convertSchool(academic.data ?? []) : []),
-    [academic.data, showAcademicCalendar, dict],
-  );
-  const events = useMemo(
-    () => [
-      ...(mine ? local : local.filter((e) => e.courseId)),
-      ...school,
-      ...feeds.events,
-    ],
-    [mine, local, school, feeds.events],
-  );
-  const sources: CalendarSource[] = feeds.results.flatMap((result, i) =>
-    feeds.calendars[i].hidden
-      ? []
-      : [{ name: feeds.calendars[i].name, result }],
-  );
-  if (showAcademicCalendar)
-    sources.push({ name: dict.calendar.school, result: academic });
-  if (mine)
-    sources.push({
-      name: dict.today.upcoming.source.calendar,
-      result: {
-        isLoading: replicationStatus === "syncing",
-        isError: replicationStatus === "error",
-      },
-    });
-  function searchEvents() {
-    const cached = showAcademicCalendar
-      ? clientCache
-          .getQueriesData<EventData[]>({ queryKey: ["event"] })
-          .flatMap(([, data]) => convertSchool(data ?? []))
-      : [];
-    return [
-      ...new Map(
-        [...events, ...cached, ...feeds.allEvents()].map((e) => [e.id, e]),
-      ).values(),
-    ];
-  }
-  return { events, sources, searchEvents };
-}
-type CalendarSource = {
-  name: string;
-  result: { isError: boolean; isLoading: boolean };
-};
+import type { CalendarSource } from "./useCalendarRange";
+export { useCalendarRange } from "./useCalendarRange";
 export function SourceStatus({ sources }: { sources: CalendarSource[] }) {
   const t = useDictionary().calendar;
   const online = useOnlineManager();

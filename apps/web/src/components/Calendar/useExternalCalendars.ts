@@ -1,6 +1,6 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useCallback } from "react";
-import { useLocalStorage } from "usehooks-ts";
+
 import useSyncedStorage from "@/hooks/useSyncedStorage";
 import {
   startOfTaipeiDay,
@@ -50,7 +50,7 @@ export async function loadFeed(
 }
 
 const empty: Subscription[] = [];
-export const useMyEvents = () => useLocalStorage("calendar_show_mine", true);
+
 export function useExternalCalendars(
   first = new Date(),
   last = first,
@@ -148,23 +148,5 @@ export function useExternalCalendars(
     refresh,
     update,
     allEvents: () => collect(true),
-  };
-}
-export function useEventsWithSubscriptions(
-  local: CalendarEventInternal[],
-  first: Date,
-  last: Date,
-  today = false,
-) {
-  const [mine] = useMyEvents();
-  const { events, results } = useExternalCalendars(first, last, today);
-  const combined = useMemo(() => {
-    const own = mine ? local : local.filter((event) => event.courseId);
-    return events.length ? [...own, ...events] : own;
-  }, [events, local, mine]);
-  return {
-    combined,
-    loading: results.some((r) => r.isLoading),
-    failed: results.some((r) => r.isError && r.fetchStatus !== "paused"),
   };
 }

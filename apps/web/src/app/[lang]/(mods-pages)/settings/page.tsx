@@ -1,4 +1,5 @@
-"use client";
+import useCalendarSources from "@/hooks/useCalendarSources";
+("use client");
 import { ExternalCalendarSettings } from "./ExternalCalendarSettings";
 
 import {
@@ -67,11 +68,10 @@ const SettingsPage = () => {
     setLanguage,
     homeCampus,
     setHomeCampus,
-    showAcademicCalendar,
-    setShowAcademicCalendar,
     analytics,
     setAnalytics,
   } = useSettings();
+  const { visible, setVisible } = useCalendarSources();
   const {
     config: themeConfig,
     compactHeader,
@@ -403,8 +403,8 @@ const SettingsPage = () => {
               searchKeywords={[dict.settings.calendar.title]}
               control={
                 <Switch
-                  checked={showAcademicCalendar}
-                  onCheckedChange={setShowAcademicCalendar}
+                  checked={visible.academic}
+                  onCheckedChange={(value) => setVisible("academic", value)}
                 />
               }
             />

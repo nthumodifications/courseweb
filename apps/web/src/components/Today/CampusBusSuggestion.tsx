@@ -17,6 +17,7 @@ import {
   hasNoClassToday,
   planNextCampusBus,
   type CampusClass,
+  type CampusTransferSuggestion,
 } from "@/helpers/campusBusSuggestion";
 
 type CampusBusSuggestionProps = {
@@ -124,32 +125,6 @@ const CampusBusSuggestion: FC<CampusBusSuggestionProps> = ({
         })()
       : null;
 
-  const transferMessage = (transfer: (typeof transfers)[number]) => {
-    const from =
-      transfer.fromCampus === "nanda" ? dict.bus.nanda : dict.bus.main_campus;
-    const to =
-      transfer.toCampus === "nanda" ? dict.bus.nanda : dict.bus.main_campus;
-    return transfer.status === "scheduled"
-      ? dict.bus.campus_transfer
-          .replace("{from}", from)
-          .replace("{to}", to)
-          .replace(
-            "{line}",
-            transfer.line === "route1"
-              ? dict.bus.route1_line
-              : dict.bus.route2_line,
-          )
-          .replace("{departure}", transfer.departureTime ?? "")
-          .replace("{arrival}", transfer.arrivalTime ?? "")
-      : dict.bus[
-          transfer.status === "too_short"
-            ? "campus_transfer_too_short"
-            : "campus_transfer_no_bus"
-        ]
-          .replace("{from}", from)
-          .replace("{to}", to);
-  };
-
   const noBusMessage = suggestion?.status === "no_bus" && {
     from:
       suggestion.fromCampus === "nanda" ? dict.bus.nanda : dict.bus.main_campus,
@@ -173,7 +148,7 @@ const CampusBusSuggestion: FC<CampusBusSuggestionProps> = ({
           )}
           {transferMessages.map((transfer) => (
             <div key={`${transfer.from.id}-${transfer.to.id}`}>
-              {transferMessage(transfer)}
+              <TransferMessage transfer={transfer} />
             </div>
           ))}
         </div>
@@ -181,5 +156,36 @@ const CampusBusSuggestion: FC<CampusBusSuggestionProps> = ({
     </div>
   );
 };
+
+export function TransferMessage({
+  transfer,
+}: {
+  transfer: CampusTransferSuggestion;
+}) {
+  const dict = useDictionary();
+  const from =
+    transfer.fromCampus === "nanda" ? dict.bus.nanda : dict.bus.main_campus;
+  const to =
+    transfer.toCampus === "nanda" ? dict.bus.nanda : dict.bus.main_campus;
+  return transfer.status === "scheduled"
+    ? dict.bus.campus_transfer
+        .replace("{from}", from)
+        .replace("{to}", to)
+        .replace(
+          "{line}",
+          transfer.line === "route1"
+            ? dict.bus.route1_line
+            : dict.bus.route2_line,
+        )
+        .replace("{departure}", transfer.departureTime ?? "")
+        .replace("{arrival}", transfer.arrivalTime ?? "")
+    : dict.bus[
+        transfer.status === "too_short"
+          ? "campus_transfer_too_short"
+          : "campus_transfer_no_bus"
+      ]
+        .replace("{from}", from)
+        .replace("{to}", to);
+}
 
 export default CampusBusSuggestion;

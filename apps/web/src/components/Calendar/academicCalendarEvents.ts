@@ -35,6 +35,7 @@ export const toAcademicCalendarEvents = (
         allDay: true,
         color,
         tag: "NTHU",
+        sourceId: period ? "selection" : "academic",
         actualEnd: end,
         repeat: null,
         readonly: true,

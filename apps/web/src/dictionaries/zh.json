@@ -2378,6 +2378,25 @@
     "points": "點數"
   },
   "calendar": {
+    "eco": {
+      "mine": "我的行程",
+      "timetable": "課表",
+      "dates": "重要日期",
+      "academic": "清大校曆",
+      "selection": "選課時程",
+      "talks": "系所演講",
+      "addTalk": "加入行事曆",
+      "remove": "移除 {count} 筆舊課表副本",
+      "confirm": "這也會移除你對副本的修改。原課表會保留，並自動顯示最新課程。確定要移除嗎？",
+      "quick": "快速新增",
+      "example": "明天下午3點到5點 跟教授開會 @台達館",
+      "free": "找空檔",
+      "hours": "本週每天 08:00–22:00，至少 30 分鐘",
+      "none": "沒有符合的空檔",
+      "undo": "復原",
+      "updated": "已更新行程",
+      "deleted": "已刪除行程"
+    },
     "upcoming_events": "即將到來的行程",
     "no_events": "無行程",
     "no_events_sub": "今天沒有任何行程",

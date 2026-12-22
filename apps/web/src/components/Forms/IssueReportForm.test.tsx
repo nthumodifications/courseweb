@@ -72,8 +72,6 @@ const mockSettings = {
   language: "en",
   darkMode: false,
   pinnedApps: [],
-  showAcademicCalendar: true,
-  setShowAcademicCalendar: () => {},
   setLanguage: () => {},
   setDarkMode: () => {},
   setTimetableTheme: () => {},

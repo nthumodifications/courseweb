@@ -29,7 +29,7 @@ export function CalendarMonthContainer({
   const { addEvent } = useCalendar();
   const [selected, select] = useState<Date>();
   const t = useDictionary().calendar;
-  const small = useMediaQuery("(max-height: 780px), (max-width: 767px)");
+  const small = useMediaQuery("(max-height: 780px)");
   const capacity = small || displayMonth.length > 35 ? 2 : 3;
   const weeks = useMemo(
     () =>

@@ -19,7 +19,7 @@ const UpcomingEventsWidget: FC<UpcomingEventsWidgetProps> = ({
   isDragging,
 }) => {
   const dict = useDictionary();
-  const { language, showAcademicCalendar } = useSettings();
+  const { language } = useSettings();
   const [storedWindowDays] = useLocalStorage("widget_upcoming_window_days", 7);
   const [storedMaxEvents] = useLocalStorage("widget_upcoming_max_events", 5);
   const windowDays = [3, 7, 14, 30].includes(storedWindowDays)
@@ -30,13 +30,8 @@ const UpcomingEventsWidget: FC<UpcomingEventsWidgetProps> = ({
     : 5;
   const { events, isLoading, error } = useUpcomingEvents({ windowDays });
   const visibleEvents = useMemo(
-    () =>
-      events.filter(
-        (event) =>
-          event.source !== "class" &&
-          (event.source !== "academic" || showAcademicCalendar),
-      ),
-    [events, showAcademicCalendar],
+    () => events.filter((event) => event.source !== "class"),
+    [events],
   );
   const title =
     dict.settings.calendar.widget_dashboard.widget_options["upcoming-events"]

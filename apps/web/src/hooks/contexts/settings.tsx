@@ -19,10 +19,8 @@ const settingsContext = createContext<ReturnType<typeof useSettingsProvider>>({
   language: "zh",
   darkMode: false,
   pinnedApps: [],
-  showAcademicCalendar: true,
   homeCampus: "none",
   setHomeCampus: () => {},
-  setShowAcademicCalendar: () => {},
   setLanguage: () => {},
   setDarkMode: () => {},
   setTimetableTheme: () => {},
@@ -52,26 +50,9 @@ const useSettingsProvider = () => {
     [],
   );
   const [analytics, setAnalytics] = useLocalStorage<boolean>("analytics", true);
-  const [showAcademicCalendar, _setShowAcademicCalendar] =
-    useLocalStorage<boolean>("show_academic_calendar", true);
   const [homeCampus, _setHomeCampus] = useLocalStorage<
     "none" | "main" | "nanda"
   >("bus_home_campus", "none");
-
-  const setShowAcademicCalendar: typeof _setShowAcademicCalendar = (value) => {
-    const next =
-      typeof value === "function" ? value(showAcademicCalendar) : value;
-    _setShowAcademicCalendar(next);
-    trackEvent("calendar_action", {
-      action: "academic_toggle",
-      detail: next ? "on" : "off",
-    });
-    trackEvent("setting_change", {
-      setting_category: "calendar",
-      setting_name: "show_academic_calendar",
-      setting_value: next,
-    });
-  };
 
   const setHomeCampus: typeof _setHomeCampus = (value) => {
     const next = typeof value === "function" ? value(homeCampus) : value;
@@ -211,10 +192,8 @@ const useSettingsProvider = () => {
     language,
     darkMode,
     pinnedApps,
-    showAcademicCalendar,
     homeCampus,
     setHomeCampus,
-    setShowAcademicCalendar,
     setLanguage,
     setDarkMode,
     setTimetableTheme,

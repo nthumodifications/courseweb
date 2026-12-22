@@ -1,3 +1,4 @@
+import { PlanningTools } from "./PlanningTools";
 import { CalendarSources } from "./SubscriptionDialog";
 import {
   Square,
@@ -17,14 +18,10 @@ import {
   endOfTaipeiDay,
 } from "@/helpers/dates";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Tabs, TabsList, TabsTrigger, toast } from "@courseweb/ui";
+import { Button, Tabs, TabsList, TabsTrigger } from "@courseweb/ui";
 import { useSearchParams } from "react-router-dom";
 
-import {
-  CalendarEvent,
-  CalendarEventInternal,
-  TimetableSyncRequest,
-} from "./calendar.types";
+import { CalendarEvent, CalendarEventInternal } from "./calendar.types";
 import { useCalendar } from "./calendar_hook";
 import { AddEventButton } from "./AddEventButton";
 import {
@@ -39,26 +36,13 @@ import { CalendarDateSelector } from "@/components/Calendar/CalendarDateSelector
 import { CalendarWeekContainer } from "./CalendarWeekContainer";
 import { CalendarMonthContainer } from "./CalendarMonthContainer";
 import { timetableToCalendarEvent } from "./timetableToCalendarEvent";
-import useUserTimetable from "@/hooks/contexts/useUserTimetable";
-import { createTimetableFromCourses } from "@/helpers/timetable";
-import { MinimalCourse } from "@/types/courses";
 import { ErrorBoundary } from "react-error-boundary";
 import { useSettings } from "@/hooks/contexts/settings";
 import { useSwipeable } from "react-swipeable";
-import { useRxCollection } from "rxdb-hooks";
-import { TimetableSyncDocType } from "@/config/rxdb";
-import CalendarTimetableSyncDialog from "./CalendarTimetableSyncDialog";
-import { toPrettySemester } from "@/helpers/semester";
-import { semesterInfo } from "@courseweb/shared";
 import { useHeaderPortal } from "@/components/Portal/HeaderPortal";
 import UpcomingEvents from "./UpcomingEvents";
 import useDictionary from "@/dictionaries/useDictionary";
 import type { OverlayEntry } from "./OthersTimetablePanel";
-import {
-  getTimetableSyncSemesters,
-  reconcileTimetableEvents,
-} from "./timetableReconcile";
-import { filterHiddenCourses } from "@/helpers/timetableVisibility";
 import {
   getCalendarDeepLinkRequest,
   getCalendarTransition,
@@ -68,10 +52,6 @@ import {
   type CalendarDisplayMode,
 } from "./deep-link";
 import { hasDeepLinkRequestChanged } from "@/lib/deep-links/deep-link";
-
-type TimetableSyncPrompt = TimetableSyncRequest & {
-  deletionCount: number;
-};
 
 const CalendarError = ({
   error,
@@ -124,24 +104,7 @@ const Calendar = ({
     displayMode === "month"
       ? isSameTaipeiMonth(center, new Date())
       : displayDates.some((d) => isTaipeiToday(d));
-  const {
-    addEvent,
-    displayContainer,
-    persistedEvents,
-    eventSyncReady,
-    HOUR_HEIGHT,
-    removeEvents,
-    timetableSyncReady,
-  } = useCalendar();
-  const {
-    courses,
-    colorMap,
-    getSemesterCourses,
-    preferences,
-    error: coursesError,
-    isLoading: coursesLoading,
-    timetableDataReady,
-  } = useUserTimetable();
+  const { addEvent, displayContainer, HOUR_HEIGHT } = useCalendar();
   const { language } = useSettings();
   const dict = useDictionary();
 
@@ -386,193 +349,8 @@ const Calendar = ({
     },
   });
 
-  const timetableSync = useRxCollection<TimetableSyncDocType>("timetablesync");
-
-  const [availableSync, setAvailableSync] = useState<TimetableSyncPrompt[]>([]);
-  const applyingSyncRef = useRef(false);
-
-  const getCurrentTimetable = (semester: string) =>
-    createTimetableFromCourses(
-      filterHiddenCourses(
-        getSemesterCourses(semester),
-        preferences.hiddenCourses,
-      ) as MinimalCourse[],
-      colorMap,
-    );
-
-  /**
-   * useUserTimetable retains cached course data while its current-user query
-   * settles. Do not treat a partially materialized semester as an empty one:
-   * that would make reconciliation delete another user's generated events.
-   */
-  const isTimetableDataSettled = () => {
-    if (coursesError || !timetableDataReady) return false;
-    return Object.entries(courses).every(([semester, courseIds]) => {
-      if (!Array.isArray(courseIds)) return false;
-      const loadedCourseIds = getSemesterCourses(semester).map(
-        (course) => course.raw_id,
-      );
-      return (
-        loadedCourseIds.length === courseIds.length &&
-        courseIds.every((courseId) => loadedCourseIds.includes(courseId))
-      );
-    });
-  };
-
-  /**
-   * Without semester dates the generator yields no events, which would read as
-   * "every course was removed" and offer to delete the whole timetable.
-   */
-  const canGenerateSemester = (semester: string, slotCount: number) =>
-    slotCount === 0 || semesterInfo.some((row) => row.id === semester);
-
-  const persistedEventsForSemester = (semester: string) =>
-    persistedEvents.filter((event) => event.courseId?.slice(0, 5) === semester);
-
-  const syncTimetable = async () => {
-    if (
-      !timetableSync ||
-      !timetableSyncReady ||
-      !eventSyncReady ||
-      coursesLoading ||
-      !isTimetableDataSettled()
-    )
-      return;
-
-    const syncDocuments = await timetableSync.find().exec();
-    const syncBySemester = new Map(
-      syncDocuments.map((document) => [document.semester, document]),
-    );
-    const timetableCourses: TimetableSyncPrompt[] = [];
-    const semesters = getTimetableSyncSemesters(
-      Object.keys(courses),
-      syncDocuments,
-    );
-
-    for (const semester of semesters) {
-      const currentCourses = getCurrentTimetable(semester);
-      if (!canGenerateSemester(semester, currentCourses.length)) continue;
-      const diff = reconcileTimetableEvents({
-        generated: timetableToCalendarEvent(currentCourses, language),
-        persisted: persistedEventsForSemester(semester),
-        semester,
-      });
-      const syncData = syncBySemester.get(semester);
-      const hasChanges = diff.toUpsert.length > 0 || diff.toDelete.length > 0;
-
-      if (!syncData && currentCourses.length === 0 && !hasChanges) continue;
-      if (syncData && !hasChanges) continue;
-
-      timetableCourses.push({
-        semester,
-        courses: currentCourses,
-        reason: syncData ? "modified" : "new",
-        deletionCount: diff.toDelete.length,
-      });
-    }
-
-    setAvailableSync(timetableCourses);
-  };
-
-  useEffect(() => {
-    if (
-      timetableSyncReady &&
-      eventSyncReady &&
-      !coursesLoading &&
-      !coursesError &&
-      !applyingSyncRef.current
-    ) {
-      void syncTimetable();
-    }
-  }, [
-    courses,
-    coursesError,
-    coursesLoading,
-    persistedEvents,
-    eventSyncReady,
-    timetableSync,
-    timetableSyncReady,
-  ]);
-
-  const handleSyncAccept = async (
-    request: TimetableSyncRequest,
-    accept: boolean,
-  ) => {
-    if (
-      !timetableSync ||
-      !timetableSyncReady ||
-      !eventSyncReady ||
-      coursesLoading ||
-      !isTimetableDataSettled()
-    ) {
-      return;
-    }
-
-    const currentCourses = getCurrentTimetable(request.semester);
-    if (!canGenerateSemester(request.semester, currentCourses.length)) return;
-    const currentEvents = timetableToCalendarEvent(currentCourses, language);
-    const diff = reconcileTimetableEvents({
-      generated: currentEvents,
-      persisted: persistedEventsForSemester(request.semester),
-      semester: request.semester,
-    });
-
-    if (accept) {
-      applyingSyncRef.current = true;
-      try {
-        await removeEvents(diff.toDelete);
-        await Promise.all(diff.toUpsert.map((event) => addEvent(event)));
-      } catch {
-        toast({
-          title: dict.common.error,
-          description: dict.calendar.sync.failed_description,
-        });
-        applyingSyncRef.current = false;
-        return;
-      }
-      applyingSyncRef.current = false;
-    } else {
-      toast({
-        title: dict.calendar.sync.cancelled_title.replace(
-          "{semester}",
-          toPrettySemester(request.semester),
-        ),
-        description: dict.calendar.sync.cancelled_description,
-      });
-    }
-
-    // Record the current generated course set only after accepted event writes
-    // have completed. The next pass still compares event content, so a
-    // dismissed diff remains eligible for a later reconciliation prompt.
-    try {
-      await timetableSync.upsert({
-        semester: request.semester,
-        courses: currentCourses.map((c) => c.course.raw_id),
-        lastSync: new Date().toISOString(),
-      });
-    } catch {
-      toast({
-        title: dict.common.error,
-        description: dict.calendar.sync.failed_description,
-      });
-      return;
-    }
-
-    setAvailableSync((s) => s.filter((r) => r.semester != request.semester));
-  };
-
   return (
     <ErrorBoundary FallbackComponent={CalendarError}>
-      {availableSync.length > 0 &&
-        timetableSyncReady &&
-        eventSyncReady &&
-        !coursesLoading && (
-          <CalendarTimetableSyncDialog
-            request={availableSync[0]}
-            deletionCount={availableSync[0].deletionCount}
-            onSyncAccept={handleSyncAccept}
-          />
-        )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1 px-2 md:px-1">
           <EventSearch
@@ -583,19 +361,12 @@ const Calendar = ({
             }}
           />
           {tools}
+          <PlanningTools
+            days={displayMode === "week" ? displayDates : []}
+            events={range.events}
+          />
           <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-            <SourceStatus
-              sources={[
-                ...range.sources,
-                {
-                  name: dict.today.upcoming.source.class,
-                  result: {
-                    isError: Boolean(coursesError),
-                    isLoading: coursesLoading,
-                  },
-                },
-              ]}
-            />
+            <SourceStatus sources={range.sources} />
           </div>
           <Button
             variant="ghost"

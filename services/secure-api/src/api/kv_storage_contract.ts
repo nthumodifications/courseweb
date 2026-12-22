@@ -11,6 +11,7 @@ export const validKeys = [
   "talk_departments",
   "grades",
   "external_calendars",
+  "calendar_sources",
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
