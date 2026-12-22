@@ -1796,18 +1796,21 @@
   },
   "pwa": {
     "install": "安装",
-    "title": "安装 NTHUMods",
-    "description": "将 NTHUMods 加到主画面，方便快速打开。",
-    "ios": {
-      "share": "点击 Safari 底部的分享按钮",
-      "home_screen": "向下卷动并点击「加入主画面」",
-      "confirm": "点击「加入」确认"
-    },
-    "android": {
-      "intro": "在设备上安装此应用程序：",
-      "address_bar": "点击浏览器网址列中的安装图标",
-      "menu": "或从浏览器菜单选择「安装应用程序」"
-    }
+    "settings": "安装 NTHUMods",
+    "title": "把 NTHUMods 加到主画面",
+    "decline": "不用了",
+    "done": "知道了",
+    "launch": "像 App 一样，轻点图标就能打开",
+    "timetable": "不用开浏览器，快速查看课表",
+    "reminders": "打开推播通知，掌握课程异动",
+    "share": "点击 Safari 的「分享」按钮",
+    "home_screen": "向下卷动，选择「加入主画面」",
+    "confirm": "点击右上角的「加入」",
+    "safari": "复制链接，用 Safari 打开，再从「分享」菜单选择「加入主画面」。",
+    "copy": "复制链接",
+    "copied": "已复制链接",
+    "manual": "请手动复制下方链接",
+    "error": "无法启动安装，请刷新后再试。"
   },
   "static": {
     "team_title": "团队",
