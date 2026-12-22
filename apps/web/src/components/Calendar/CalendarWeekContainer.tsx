@@ -41,6 +41,10 @@ const hours = Array.from({ length: 24 }, (_, i) => i);
 const at = (day: Date, minutes: number) =>
   new Date(+startOfTaipeiDay(day) + minutes * 60000);
 
+function horizontal({ left, width }: { left: number; width: number }) {
+  return { left: left * 100 + "%", width: "calc(" + width * 100 + "% - 2px)" };
+}
+
 export function CalendarWeekContainer({
   displayWeek: days,
   events,
@@ -97,6 +101,34 @@ export function CalendarWeekContainer({
     () => days.map((day) => timedGroups(timedForDay(events, day), limit)),
     [events, days, limit],
   );
+  // Keep the pointer-capturing button mounted while projecting the drop.
+  function ghost(day: Date, index: number, range: Range) {
+    const source = drag.current?.event;
+    const peers = layout[index]
+      .flatMap((group) => [
+        ...group.items.map((item) => item.event),
+        ...group.hidden,
+      ])
+      .filter(
+        (e) =>
+          !source ||
+          e.id !== source.id ||
+          e.occurrenceStart?.getTime() !== source.occurrenceStart?.getTime(),
+      );
+    const event = {
+      displayStart: new Date(Math.max(+range.start, +startOfTaipeiDay(day))),
+      displayEnd: new Date(Math.min(+range.end, +at(day, 1440))),
+    };
+    const group = timedGroups([...peers, event], limit).find(
+      (g) => g.hidden.includes(event) || g.items.some((i) => i.event === event),
+    )!;
+    const slot =
+      group.items.find((i) => i.event === event) ?? group.items.at(-1)!;
+    return {
+      ...position(day, event.displayStart, event.displayEnd),
+      ...horizontal(slot),
+    };
+  }
   const overlays = useMemo(
     () => days.map((day) => timedForDay(overlayEvents, day)),
     [days, overlayEvents],
@@ -351,9 +383,13 @@ export function CalendarWeekContainer({
                       {e.title}
                     </div>
                   ))}
-                  {layout[i].map(({ items, columns, hidden }) => (
-                    <div key={items[0].event.id + +items[0].event.displayStart}>
-                      {items.map(({ event: e, column }) => {
+                  {layout[i].map(({ items, hidden }) => (
+                    <div
+                      className="isolate"
+                      key={items[0].event.id + +items[0].event.displayStart}
+                    >
+                      {items.map((item, index) => {
+                        const e = item.event;
                         const info = special(e);
                         const editable = canEdit(e);
                         return (
@@ -361,15 +397,15 @@ export function CalendarWeekContainer({
                             <button
                               onPointerDown={(ev) => begin(ev, e)}
                               className={cn(
-                                "absolute flex flex-col overflow-hidden rounded-md px-1 py-0.5 text-left text-xs leading-4 hover:brightness-95",
+                                "absolute flex flex-col overflow-hidden rounded-md px-1 py-0.5 text-left text-xs leading-4 ring-1 ring-background hover:brightness-95 focus-visible:!z-[999] focus-visible:ring-2 focus-visible:ring-ring",
                                 editable && "touch-none cursor-grab",
                                 info?.type === "no_class" && "line-through",
                               )}
                               style={{
                                 ...position(day, e.displayStart, e.displayEnd),
                                 ...eventTint(e.color),
-                                left: (column * 100) / columns + "%",
-                                width: "calc(" + 100 / columns + "% - 2px)",
+                                ...horizontal(item),
+                                zIndex: index + 1,
                               }}
                             >
                               <span
@@ -404,8 +440,9 @@ export function CalendarWeekContainer({
                       })}
                       {!!hidden.length && (
                         <div
-                          className="absolute right-0 z-10"
+                          className="absolute right-0"
                           style={{
+                            zIndex: items.length + 1,
                             top: position(
                               day,
                               hidden[0].displayStart,
@@ -422,8 +459,8 @@ export function CalendarWeekContainer({
                     preview.end > startOfTaipeiDay(day) &&
                     preview.start < at(day, 1440) && (
                       <div
-                        className="pointer-events-none absolute inset-x-0 z-20 rounded bg-primary/80 p-1 text-xs text-primary-foreground"
-                        style={position(day, preview.start, preview.end)}
+                        className="pointer-events-none absolute z-[5] rounded bg-primary/80 p-1 text-xs text-primary-foreground"
+                        style={ghost(day, i, preview)}
                       >
                         {formatTaipei(preview.start, "HH:mm")}–
                         {formatTaipei(preview.end, "HH:mm")}

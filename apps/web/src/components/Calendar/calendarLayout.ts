@@ -35,30 +35,89 @@ export function monthSlots(
     count > available || hiddenBars ? Math.max(0, available - 1) : count;
   return { visible, more: count - visible + hiddenBars };
 }
-// A connected group shares a column count, even when its peak occurs midway through.
-export function timedGroups(items: DisplayCalendarEvent[], limit: number) {
-  const groups: {
-    end: number;
-    ends: number[];
-    items: { event: DisplayCalendarEvent; column: number }[];
-  }[] = [];
-  for (const event of [...items].sort(
-    (a, b) => +a.displayStart - +b.displayStart,
-  )) {
-    let group = groups.at(-1);
-    if (!group || group.end <= +event.displayStart) {
-      group = { end: 0, ends: [], items: [] };
-      groups.push(group);
+
+const stackStep = 0.22;
+const nearStart = 30 * 60000;
+type Interval = Pick<DisplayCalendarEvent, "displayStart" | "displayEnd">;
+type Band<T extends Interval> = {
+  depth: number;
+  columns: T[][];
+};
+const overlaps = (a: Interval, b: Interval) =>
+  a.displayStart < b.displayEnd && b.displayStart < a.displayEnd;
+
+function placeBand<T extends Interval>({ depth, columns }: Band<T>) {
+  const inset = depth * stackStep;
+  const unit = (1 - inset) / columns.length;
+  return columns.flatMap((lane, column) =>
+    lane.map((event) => {
+      let right = column + 1;
+      while (
+        right < columns.length &&
+        !columns[right].some((other) => overlaps(event, other))
+      )
+        right++;
+      return {
+        event,
+        left: inset + column * unit,
+        width: (right - column) * unit,
+      };
+    }),
+  );
+}
+
+function layoutCluster<T extends Interval>(cluster: T[], limit: number) {
+  const bands: Band<T>[] = [];
+  const hidden: T[] = [];
+  let active: { event: T; band: Band<T> }[] = [];
+  for (const event of cluster) {
+    active = active.filter((a) => a.event.displayEnd > event.displayStart);
+    const previous = active.at(-1);
+    let band =
+      previous &&
+      +event.displayStart - +previous.event.displayStart <= nearStart
+        ? previous.band
+        : undefined;
+    // Count live layers, not the previous rectangle's offset. An expired
+    // ancestor in an overlap chain must not push later events farther right.
+    const depth = band?.depth ?? new Set(active.map((a) => a.band)).size;
+    // A stack only consumes its inset. Reserve a full readable slot
+    // for each simultaneous column in the remaining width.
+    const capacity = Math.floor(limit * (1 - depth * stackStep));
+    if (depth > 3 || active.filter((a) => a.band === band).length >= capacity) {
+      hidden.push(event);
+      continue;
     }
-    let column = group.ends.findIndex((end) => end <= +event.displayStart);
-    if (column < 0) column = group.ends.length;
-    group.ends[column] = +event.displayEnd;
-    group.end = Math.max(group.end, +event.displayEnd);
-    group.items.push({ event, column });
+    if (!band) {
+      band = { depth, columns: [] };
+      bands.push(band);
+    }
+    let lane = band.columns.find(
+      (c) => c.at(-1)!.displayEnd <= event.displayStart,
+    );
+    if (!lane) {
+      lane = [];
+      band.columns.push(lane);
+    }
+    lane.push(event);
+    active.push({ event, band });
   }
-  return groups.map(({ items, ends }) => ({
-    items: items.filter((i) => i.column < limit),
-    columns: Math.min(ends.length, limit),
-    hidden: items.filter((i) => i.column >= limit).map((i) => i.event),
-  }));
+  const items = bands.flatMap(placeBand<T>);
+  const order = new Map(cluster.map((e, i) => [e, i]));
+  items.sort((a, b) => order.get(a.event)! - order.get(b.event)!);
+  return { items, hidden };
+}
+
+export function timedGroups<T extends Interval>(items: T[], limit: number) {
+  const clusters: T[][] = [];
+  let end = -Infinity;
+  for (const event of [...items].sort(
+    (a, b) =>
+      +a.displayStart - +b.displayStart || +b.displayEnd - +a.displayEnd,
+  )) {
+    if (+event.displayStart >= end) clusters.push([]);
+    clusters.at(-1)!.push(event);
+    end = Math.max(end, +event.displayEnd);
+  }
+  return clusters.map((cluster) => layoutCluster(cluster, limit));
 }

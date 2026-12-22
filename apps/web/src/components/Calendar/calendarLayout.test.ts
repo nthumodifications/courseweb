@@ -37,14 +37,56 @@ test("next half hour is strictly future, even at midnight rollover", () => {
 test("drag rounds to closest quarter hour", () => {
   expect([0, 7, 8, 23, 1439].map(snapMinutes)).toEqual([0, 0, 15, 30, 1440]);
 });
-test("overlap chains share lanes and overflow, adjacent intervals reset", () => {
+const slots = (...events: DisplayCalendarEvent[]) =>
+  timedGroups(events, 3)[0].items;
+
+test("equal and nearby starts share columns, longest first on ties", () => {
+  const long = item(9, 12);
+  const items = slots(item(9, 10), long, item(9.5, 11));
+  expect(items[0].event).toBe(long);
+  expect(items.map((i) => i.left)).toEqual([0, 1 / 3, 2 / 3]);
+  expect(items.every((i) => i.width === 1 / 3)).toBe(true);
+});
+test("later starts stack to the right edge, one step per live level", () => {
+  const [{ items }] = timedGroups([item(9, 13), item(10, 12), item(11, 12)], 2);
+  expect(items.map((i) => i.left)).toEqual([0, 0.22, 0.44]);
+  for (const i of items) expect(i.left + i.width).toBeCloseTo(1);
+});
+test("chain drops the expired ancestor and adjacent events reset", () => {
   const groups = timedGroups(
-    [item(13, 14), item(9, 11), item(10, 12), item(10.5, 11), item(11, 13)],
+    [item(13, 14), item(9, 11), item(10, 12), item(11, 13)],
     2,
   );
-  expect(groups.map((g) => g.columns)).toEqual([2, 1]);
-  expect(groups[0].hidden.map((e) => e.id)).toEqual(["10.5"]);
-  expect(groups[0].items.map((e) => e.column)).toEqual([0, 1, 0]);
+  expect(groups.map((g) => g.items.map((i) => i.left))).toEqual([
+    [0, 0.22, 0.22],
+    [0],
+  ]);
+});
+test("reuse expands across columns free for the entire interval", () => {
+  const items = slots(item(9, 12), item(9, 9.5), item(9, 9.25), item(9.5, 11));
+  expect(items.at(-1)).toMatchObject({ left: 1 / 3, width: 2 / 3 });
+});
+test("dense overlaps keep overflow in start order", () => {
+  const group = timedGroups(
+    Array.from({ length: 5 }, (_, i) => item(9, 10 + i)),
+    3,
+  )[0];
+  expect(group.items).toHaveLength(3);
+  expect(group.hidden.map((e) => e.end)).toEqual([hour(11), hour(10)]);
+});
+test("midnight slices are laid out independently", () => {
+  const events = [item(21, 24), item(23, 26)];
+  const slice = (n: number) =>
+    slots(...eventsToDisplay(events, hour(n), hour(n + 24)));
+  expect(slice(0)[1]).toMatchObject({
+    left: 0.22,
+    event: { displayEnd: hour(24) },
+  });
+  expect(slice(24)[0]).toMatchObject({
+    left: 0,
+    width: 1,
+    event: { displayStart: hour(24) },
+  });
 });
 test("month reserves a slot only when needed and includes clipped bars", () => {
   expect(monthSlots(2, 1, 3)).toEqual({ visible: 2, more: 0 });
