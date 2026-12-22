@@ -19,13 +19,17 @@ import { WIDGET_SETTINGS_REGISTRY } from "./WidgetSettingsRegistry";
 
 const WidgetSettingsButton = ({
   label,
+  open,
+  setOpen,
   children,
 }: {
   label: string;
+  open: boolean;
+  setOpen: (value: boolean) => void;
   children: ReactNode;
 }) => {
   const isMobile = useIsMobile();
-  const [open, setOpen] = useState(false);
+
   const trigger = (
     <button
       type="button"
@@ -60,7 +64,7 @@ const WidgetSettingsButton = ({
 
 interface WidgetShellProps {
   title: ReactNode;
-  children: ReactNode;
+  children: ReactNode | ((openSettings: () => void) => ReactNode);
   className?: string;
   onRemove?: () => void;
   dragHandleProps?: Record<string, unknown>;
@@ -77,6 +81,7 @@ export const WidgetShell: FC<WidgetShellProps> = ({
   isDragging,
   widgetType,
 }) => {
+  const [open, setOpen] = useState(false);
   const dict = useDictionary();
   const SettingsComponent = widgetType
     ? WIDGET_SETTINGS_REGISTRY[widgetType]
@@ -108,7 +113,11 @@ export const WidgetShell: FC<WidgetShellProps> = ({
             </button>
           )}
           {SettingsComponent && (
-            <WidgetSettingsButton label={settingsLabel}>
+            <WidgetSettingsButton
+              label={settingsLabel}
+              open={open}
+              setOpen={setOpen}
+            >
               <SettingsComponent />
             </WidgetSettingsButton>
           )}
@@ -125,7 +134,9 @@ export const WidgetShell: FC<WidgetShellProps> = ({
       </div>
       {/* Widget body */}
       <div className="flex-1 overflow-hidden rounded-lg bg-background py-2">
-        {children}
+        {typeof children === "function"
+          ? children(() => setOpen(true))
+          : children}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { isTaipeiDateKey } from "@/helpers/dates";
 import { scheduleTimeSlots } from "@courseweb/shared";
 import {
   CustomTimetableItem,
@@ -255,6 +256,12 @@ export const normalizeCustomTimetableItem = (
     ? value.slots.filter(isValidCustomSlot)
     : legacyScheduleToSlots(value.schedule);
   if (slots.length === 0) return null;
+  const date = value.date;
+  if (
+    date !== undefined &&
+    (typeof date !== "string" || !isTaipeiDateKey(date))
+  )
+    return null;
 
   return {
     id: value.id,
@@ -263,7 +270,13 @@ export const normalizeCustomTimetableItem = (
     ...(typeof value.venue === "string" && { venue: value.venue }),
     ...(typeof value.note === "string" && { note: value.note }),
     color: typeof value.color === "string" ? value.color : "#555555",
-    slots,
+    ...(date && { date }),
+    slots: date
+      ? slots.map((slot) => ({
+          ...slot,
+          day: (new Date(date).getUTCDay() + 6) % 7,
+        }))
+      : slots,
   };
 };
 

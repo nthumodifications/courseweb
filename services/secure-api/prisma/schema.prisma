@@ -61,6 +61,10 @@ model PushSubscription {
   announcementSources  String[] @default([])
   lastCourseChangeId   BigInt   @default(0)
   lastDigestDate       String?
+  classReminderMinutes Int?
+  classEndReminder     Boolean @default(false)
+  reminderDate         String?
+  reminderKeys         String[] @default([])
   failureCount         Int      @default(0)
   testWindowStartedAt  DateTime? @db.Timestamptz(3)
   testCount            Int      @default(0)

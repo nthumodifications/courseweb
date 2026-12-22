@@ -34,8 +34,9 @@ mock.module("@/lib/announcements", () => ({
     sources.map((source) => source.id),
 }));
 
-const { usePushAnnouncementPreferences, usePushNotifications } =
-  await import("./usePushNotifications");
+const { usePushAnnouncementPreferences, usePushNotifications } = await import(
+  "./usePushNotifications"
+);
 
 mock.module("react-oidc-context", () => actualOidcContext);
 mock.module("@/hooks/contexts/settings", () => actualSettings);
@@ -237,7 +238,7 @@ describe("push notification preference synchronization", () => {
     await waitFor(() => active?.getResult()?.status === "ready");
 
     await act(async () => {
-      await active?.getResult()?.subscribe();
+      await active?.getResult()?.subscribe({ classReminderMinutes: 15 });
     });
 
     const subscriptionPut = active.requests.find(
@@ -246,6 +247,7 @@ describe("push notification preference synchronization", () => {
     expect(subscriptionPut).toBeDefined();
     expect(await subscriptionPut?.json()).toMatchObject({
       prefs: {
+        classReminderMinutes: 15,
         courseChanges: true,
         announcementSources: [],
       },

@@ -1476,6 +1476,20 @@
       "device": {
         "title": "Notifications on this device"
       },
+      "class_start": "Class reminders",
+      "class_end": "End of class and next class",
+      "prompt": {
+        "title": "Get a reminder before class?",
+        "description": "Get the time and room before class. You can also turn on end-of-class alerts in settings to see what’s next.",
+        "enable": "Enable reminders",
+        "signin": "Sign in to enable reminders",
+        "decline": "No thanks",
+        "later": "Maybe later",
+        "minutes": "{minutes} min"
+      },
+      "class_hint": "Enable push notifications on this device to set class reminders.",
+      "class_off": "Off",
+      "class_before": "{minutes} min before",
       "course_changes": {
         "title": "Course changes in my timetable",
         "description": "Room, time, or cancellation changes."
@@ -1734,6 +1748,23 @@
           "grades": {
             "title": "Grades and GPA"
           },
+          "talks": {
+            "title": "Department talks",
+            "choose": "Choose departments in settings",
+            "follow": "Departments to follow",
+            "search": "Search departments",
+            "empty": "No upcoming talks",
+            "add": "Add to timetable",
+            "added": "Added",
+            "goal": "Semester goal (0 turns it off)",
+            "progress": "Attended this semester",
+            "attended": "Attended",
+            "mark": "Mark attended",
+            "loading": "Loading…",
+            "tba": "Time TBA",
+            "upcoming": "Upcoming",
+            "past": "Past"
+          },
           "announcements": {
             "title": "Campus announcements"
           }
@@ -1799,18 +1830,21 @@
   },
   "pwa": {
     "install": "Install",
-    "title": "Install NTHUMods",
-    "description": "Add NTHUMods to your home screen for quick access.",
-    "ios": {
-      "share": "Tap the Share button at the bottom of Safari",
-      "home_screen": "Scroll down and tap \"Add to Home Screen\"",
-      "confirm": "Tap \"Add\" to confirm"
-    },
-    "android": {
-      "intro": "To install this app on your device:",
-      "address_bar": "Look for the install icon in your browser's address bar",
-      "menu": "Or choose \"Install app\" from your browser's menu"
-    }
+    "settings": "Install NTHUMods",
+    "title": "Add NTHUMods to your home screen",
+    "decline": "No thanks",
+    "done": "Got it",
+    "launch": "Launch it like an app with one tap",
+    "timetable": "Check your timetable without opening a browser",
+    "reminders": "Get notified when your classes change",
+    "share": "Tap Share in Safari",
+    "home_screen": "Scroll down and select “Add to Home Screen”",
+    "confirm": "Tap “Add” in the top right",
+    "safari": "Copy the link and open it in Safari. Tap Share, then “Add to Home Screen”.",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "manual": "Copy the link below manually",
+    "error": "Installation failed. Refresh the page and try again."
   },
   "static": {
     "team_title": "Team",

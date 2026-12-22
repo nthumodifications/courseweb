@@ -21,7 +21,7 @@ import {
 } from "../storage/userStore";
 
 const TIMETABLE_FEED_NAME = "__timetable_feed__";
-const DEFAULT_TIMETABLE_API_URL = "https://api.nthumods.com";
+export const DEFAULT_TIMETABLE_API_URL = "https://api.nthumods.com";
 const CALENDAR_FEED_CACHE_CONTROL = "private, max-age=900";
 const ACADEMIC_CALENDAR_CACHE_TTL_MS = 60 * 60 * 1000;
 const ACADEMIC_CALENDAR_FAILURE_RETRY_MS = 5 * 60 * 1000;
@@ -411,7 +411,7 @@ export const getSemesterInfo = async (
   return request;
 };
 
-const normalizeStoredCourses = (value: unknown): StoredCourses => {
+export const normalizeStoredCourses = (value: unknown): StoredCourses => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return Object.fromEntries(
     Object.entries(value).flatMap(([semester, courseIds]) => {

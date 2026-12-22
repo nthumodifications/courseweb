@@ -1,0 +1,15 @@
+{
+  "keyword": "演講|講座|書報討論|\\b(?:seminars?|colloqui(?:um|a)|talks?)\\b",
+  "exclude": "講座教授|演講(?:費|比賽|競賽|稿)|講座費|取消|停辦|延期|活動回顧|成果報告|補助申請|cancel(?:led|ed|lation)|postponed|recap",
+  "numericDate": "(?<!\\d)(?:(\\d{3,4})\\s*[年./-]\\s*)?(\\d{1,2})\\s*[月./-]\\s*(\\d{1,2})(?!\\d|:)",
+  "clock": "(上午|早上|下午|晚上|中午|am|pm)?\\s*(?<!\\d)([01]?\\d|2[0-3])\\s*(?::\\s*([0-5]\\d)|[點時](?:([0-5]?\\d)分?|半)?)\\s*(am|pm)?",
+  "afternoon": "下午|晚上|中午|pm",
+  "morning": "上午|早上|am",
+  "dateLabel": "(?:日期|時間|date|time)\\s*:?\\s*([^\\n]+)",
+  "rangeSeparator": "^\\s*[-–—~至到]\\s*(.*)",
+  "speakerWithTitle": "(?:^|[\\s】)\\d])([\\p{Script=Han}]{2,4}(?:副?教授|院士|博士|老師))",
+  "halfHour": "半",
+  "venue": "地點|場地|location|venue|@",
+  "speaker": "講者|主講人?|演講者|speaker",
+  "labels": "日期|時間|地點|講者|主講人|講題|speaker|venue|time|location"
+}

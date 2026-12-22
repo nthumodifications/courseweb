@@ -1,3 +1,5 @@
+import { getTaipeiDateKey } from "./dates";
+import { isSameWeek, parseISO } from "date-fns";
 import { timetableDayCodes, splitPeriods, type TaSlots } from "./taSlots";
 import { scheduleTimeSlots, timetableColors } from "@courseweb/shared";
 import {
@@ -523,6 +525,7 @@ const nearestPeriodIndex = (minutes: number, end = false) => {
 
 export const createTimetableFromCustomItems = (
   items: CustomTimetableItemInput[],
+  today = getTaipeiDateKey(new Date()),
 ): CourseTimeslotData[] => {
   const timetableData: CourseTimeslotData[] = [];
   const normalizedItems = items
@@ -530,6 +533,11 @@ export const createTimetableFromCustomItems = (
     .filter((item): item is CustomTimetableItem => item !== null);
 
   normalizedItems.forEach((item) => {
+    if (
+      item.date &&
+      !isSameWeek(parseISO(item.date), parseISO(today), { weekStartsOn: 1 })
+    )
+      return;
     const customCourse = customItemAsCourse(item);
     item.slots.forEach((customSlot) => {
       const range = getCustomSlotTimeRange(customSlot);

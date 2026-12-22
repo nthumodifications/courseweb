@@ -1476,6 +1476,20 @@
       "device": {
         "title": "在此裝置開啟通知"
       },
+      "class_start": "上課提醒",
+      "class_end": "下課提醒（含下一堂課）",
+      "prompt": {
+        "title": "要在上課前提醒你嗎？",
+        "description": "上課前通知你時間和教室。也可以在通知設定中開啟下課提醒，查看下一堂課。",
+        "enable": "開啟提醒",
+        "signin": "登入後開啟提醒",
+        "decline": "不用了",
+        "later": "之後再說",
+        "minutes": "{minutes} 分鐘"
+      },
+      "class_hint": "請先開啟此裝置的推播通知，才能設定課程提醒。",
+      "class_off": "關閉",
+      "class_before": "提前 {minutes} 分鐘",
       "course_changes": {
         "title": "課表中的課程變更",
         "description": "教室、時間或取消的變更。"
@@ -1734,6 +1748,23 @@
           "grades": {
             "title": "成績與 GPA"
           },
+          "talks": {
+            "title": "系所演講",
+            "choose": "到設定選擇要追蹤的系所",
+            "follow": "追蹤的系所",
+            "search": "搜尋系所",
+            "empty": "近期沒有演講",
+            "add": "加入課表",
+            "added": "已加入",
+            "goal": "本學期目標（0 表示關閉）",
+            "progress": "本學期已參加",
+            "attended": "已參加",
+            "mark": "標記為已參加",
+            "loading": "載入中…",
+            "tba": "時間未定",
+            "upcoming": "近期演講",
+            "past": "已結束"
+          },
           "announcements": {
             "title": "校園公告"
           }
@@ -1799,18 +1830,21 @@
   },
   "pwa": {
     "install": "安裝",
-    "title": "安裝 NTHUMods",
-    "description": "將 NTHUMods 加到主畫面，方便快速開啟。",
-    "ios": {
-      "share": "點選 Safari 底部的分享按鈕",
-      "home_screen": "向下捲動並點選「加入主畫面」",
-      "confirm": "點選「加入」確認"
-    },
-    "android": {
-      "intro": "在裝置上安裝此應用程式：",
-      "address_bar": "點選瀏覽器網址列中的安裝圖示",
-      "menu": "或從瀏覽器選單選擇「安裝應用程式」"
-    }
+    "settings": "安裝 NTHUMods",
+    "title": "把 NTHUMods 加到主畫面",
+    "decline": "不用了",
+    "done": "知道了",
+    "launch": "像 App 一樣，輕點圖示就能開啟",
+    "timetable": "不用開瀏覽器，快速查看課表",
+    "reminders": "開啟推播通知，掌握課程異動",
+    "share": "點選 Safari 的「分享」按鈕",
+    "home_screen": "向下捲動，選擇「加入主畫面」",
+    "confirm": "點選右上角的「加入」",
+    "safari": "複製連結，用 Safari 開啟，再從「分享」選單選擇「加入主畫面」。",
+    "copy": "複製連結",
+    "copied": "已複製連結",
+    "manual": "請手動複製下方連結",
+    "error": "無法啟動安裝，請重新整理後再試。"
   },
   "static": {
     "team_title": "團隊",
