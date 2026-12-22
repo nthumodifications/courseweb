@@ -1,5 +1,5 @@
+"use client";
 import useCalendarSources from "@/hooks/useCalendarSources";
-("use client");
 import { ExternalCalendarSettings } from "./ExternalCalendarSettings";
 
 import {
