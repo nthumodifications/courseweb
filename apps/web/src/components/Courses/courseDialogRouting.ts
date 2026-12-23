@@ -77,7 +77,9 @@ export const parseCourseDialogPath = (
   path: string,
 ): CourseDialogView | null => {
   const url = new URL(path, "https://courseweb.local");
-  const courseMatch = /^(?:\/(en|zh)\/courses\/([^/]+))$/.exec(url.pathname);
+  const courseMatch = /^(?:\/(en|zh-cn|zh)\/courses\/([^/]+))$/.exec(
+    url.pathname,
+  );
   if (courseMatch) {
     return {
       type: "course",
@@ -87,9 +89,8 @@ export const parseCourseDialogPath = (
     };
   }
 
-  const instructorMatch = /^(?:\/(en|zh)\/courses\/instructor\/([^/]+))$/.exec(
-    url.pathname,
-  );
+  const instructorMatch =
+    /^(?:\/(en|zh-cn|zh)\/courses\/instructor\/([^/]+))$/.exec(url.pathname);
   if (instructorMatch) {
     return {
       type: "instructor",
@@ -99,7 +100,7 @@ export const parseCourseDialogPath = (
     };
   }
 
-  const moduleMatch = /^(?:\/(en|zh)\/courses\/module\/([^/]+))$/.exec(
+  const moduleMatch = /^(?:\/(en|zh-cn|zh)\/courses\/module\/([^/]+))$/.exec(
     url.pathname,
   );
   if (moduleMatch) {

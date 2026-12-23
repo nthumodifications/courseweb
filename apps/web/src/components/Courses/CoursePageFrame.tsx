@@ -3,7 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { Button, ErrorState, Fade, cn } from "@courseweb/ui";
 import useDictionary from "@/dictionaries/useDictionary";
-import { ChevronLeft } from "lucide-react";
+import BackToCoursesButton from "./BackToCoursesButton";
 
 type Dictionary = ReturnType<typeof useDictionary>;
 
@@ -85,12 +85,7 @@ export const CoursePageShell = ({
   >
     {!inDialog && (
       <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" asChild size="sm" className="min-h-10 w-fit">
-          <Link to={`/${lang}/courses`}>
-            <ChevronLeft className="mr-2 h-4 w-4" />
-            {dict.common.back}
-          </Link>
-        </Button>
+        <BackToCoursesButton lang={lang} className="min-h-10" />
         <Button variant="ghost" asChild size="sm" className="min-h-10 w-fit">
           <Link to={`/${lang}/courses/modules`}>
             {dict.course.module.search_other_modules}

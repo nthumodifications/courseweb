@@ -1,9 +1,8 @@
-import { chromium, type Page, type Route } from "playwright-core";
-import { extname, join, relative, resolve, dirname } from "node:path";
-import { mkdir } from "node:fs/promises";
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import type { Page, Route } from "playwright-core";
+import { join, resolve, dirname } from "node:path";
+import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { launchBrowser, staticServer } from "./guard/harness.ts";
 
 const COURSE_ID = "11110EE  231001";
 const WIDTHS = [
@@ -15,7 +14,6 @@ const API_ORIGIN = "https://api.nthumods.com";
 const SUPABASE_ORIGIN = "https://cmzdlrqfpuktcczvsobs.supabase.co";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ARTIFACT_DIR = resolve(SCRIPT_DIR, "..", "layout-guard-artifacts");
-const DIST_DIR = resolve(SCRIPT_DIR, "..", "dist");
 
 type FixtureName = "production" | "stress" | "insights";
 type Language = "zh" | "en";
@@ -122,90 +120,6 @@ const fulfillFixture = async (
   return true;
 };
 
-const staticServer = async () => {
-  const indexPath = join(DIST_DIR, "index.html");
-  try {
-    await readFile(indexPath);
-  } catch {
-    throw new Error(
-      `Missing built app at ${join(DIST_DIR, "index.html")}; run bun run build first.`,
-    );
-  }
-
-  const getFilePath = (requestPath: string) => {
-    const requestedPath = decodeURIComponent(requestPath);
-    const candidatePath =
-      requestedPath === "/" || !requestedPath.includes(".")
-        ? indexPath
-        : resolve(DIST_DIR, `.${requestedPath}`);
-    const relativePath = relative(DIST_DIR, candidatePath);
-    if (
-      relativePath === ".." ||
-      relativePath.startsWith("..\\") ||
-      relativePath.startsWith("../") ||
-      /^[A-Za-z]:/.test(relativePath)
-    ) {
-      return undefined;
-    }
-    return candidatePath;
-  };
-
-  const contentTypeFor = (filePath: string) => {
-    switch (extname(filePath).toLowerCase()) {
-      case ".css":
-        return "text/css";
-      case ".html":
-        return "text/html";
-      case ".js":
-        return "text/javascript";
-      case ".json":
-        return "application/json";
-      case ".map":
-        return "application/json";
-      case ".svg":
-        return "image/svg+xml";
-      case ".png":
-        return "image/png";
-      case ".jpg":
-      case ".jpeg":
-        return "image/jpeg";
-      case ".webp":
-        return "image/webp";
-      case ".woff":
-        return "font/woff";
-      case ".woff2":
-        return "font/woff2";
-      default:
-        return "application/octet-stream";
-    }
-  };
-
-  const server = createServer(async (request, response) => {
-    const candidatePath =
-      getFilePath(new URL(request.url ?? "/", "http://127.0.0.1").pathname) ??
-      indexPath;
-    try {
-      response.writeHead(200, {
-        "Content-Type": contentTypeFor(candidatePath),
-      });
-      response.end(await readFile(candidatePath));
-    } catch {
-      response.writeHead(404);
-      response.end("Not found");
-    }
-  });
-  await new Promise<void>((resolveServer) =>
-    server.listen(0, "127.0.0.1", resolveServer),
-  );
-  const address = server.address();
-  if (!address || typeof address === "string")
-    throw new Error("Static server did not bind a port");
-  return {
-    url: new URL(`http://127.0.0.1:${address.port}`),
-    stop: () => server.close(),
-  };
-};
-
 const checkPage = async (page: Page, assertion?: GuardRoute["assertion"]) =>
   page.evaluate((pageAssertion) => {
     const visible = (element: Element) => {
@@ -305,20 +219,6 @@ const checkPage = async (page: Page, assertion?: GuardRoute["assertion"]) =>
 
 const routeName = (route: GuardRoute, language: Language) =>
   `${route.id}-${language}`;
-
-const launchBrowser = async () => {
-  const launchOptions = process.env.PLAYWRIGHT_CHROMIUM_PATH
-    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH, headless: true }
-    : { channel: "chrome" as const, headless: true };
-
-  const browser = await chromium.launch(launchOptions);
-  return {
-    browser,
-    close: async () => {
-      await browser.close();
-    },
-  };
-};
 
 const main = async () => {
   const [production, stress, insights] = await Promise.all([

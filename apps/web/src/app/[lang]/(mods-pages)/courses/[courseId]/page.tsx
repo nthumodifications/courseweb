@@ -1,8 +1,7 @@
 import { useParams } from "react-router-dom";
 import CourseDetailContainer from "@/components/CourseDetails/CourseDetailsContainer";
-import { Button } from "@courseweb/ui";
 import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import BackToCoursesButton from "@/components/Courses/BackToCoursesButton";
 import { Language } from "@/types/settings";
 import useDictionary from "@/dictionaries/useDictionary";
 import { useQuery } from "@tanstack/react-query";
@@ -109,12 +108,7 @@ const CourseDetailPage = () => {
   return (
     <div className="flex flex-col gap-2 px-2">
       <div className="">
-        <Button variant="ghost" asChild size="sm">
-          <Link to={`/${lang}/courses`}>
-            <ChevronLeft className="w-4 h-4 mr-2" />
-            {dict.common.back}
-          </Link>
-        </Button>
+        <BackToCoursesButton lang={lang ?? "zh"} />
       </div>
       <CourseDetailContainer
         lang={(lang as Language) ?? "zh"}
