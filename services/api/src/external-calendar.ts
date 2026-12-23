@@ -37,14 +37,16 @@ async function checkHost(host: string, signal: AbortSignal) {
         {
           headers: { accept: "application/dns-json" },
           signal,
-          redirect: "error",
+          // Workers reject redirect: "error"; a manual 3xx fails the ok check.
+          redirect: "manual",
         },
       );
+      if (!response.ok) throw Error();
       const dns = (await response.json()) as {
         Status: number;
         Answer?: { type: number; data: string }[];
       };
-      if (!response.ok || dns.Status !== 0) throw Error();
+      if (dns.Status !== 0) throw Error();
       return (dns.Answer ?? []).filter((a) => a.type === 1 || a.type === 28);
     }),
   );
