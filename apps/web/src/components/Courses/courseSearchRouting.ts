@@ -40,6 +40,27 @@ const getLocation = (browserWindow: Window) => {
   return location as unknown as Location;
 };
 
+const LAST_SEARCH_KEY = "last_course_search";
+
+const rememberCourseSearch = (url: string, browserWindow: Window) => {
+  const { pathname, search } = new URL(url, browserWindow.location.href);
+  if (!/^\/[^/]+\/courses\/?$/.test(pathname)) return;
+  try {
+    browserWindow.sessionStorage.setItem(LAST_SEARCH_KEY, search);
+  } catch {
+    // Going back still works through the browser history.
+  }
+};
+
+/** Query string of this tab's latest course search, or "". */
+export const lastCourseSearch = (browserWindow: Window = window) => {
+  try {
+    return browserWindow.sessionStorage.getItem(LAST_SEARCH_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
 /**
  * Keeps InstantSearch URL routing attached to the list entry while a course
  * dialog is on top of it. The search page remains mounted as the background
@@ -57,6 +78,7 @@ export const createCourseSearchRouter = <TRouteState extends object = UiState>(
     getLocation: () => getLocation(browserWindow),
     push: (url) => {
       if (hasDialogState(browserWindow)) return;
+      rememberCourseSearch(url, browserWindow);
       const idx = (browserWindow.history.state as { idx?: unknown } | null)
         ?.idx;
       browserWindow.history.pushState(

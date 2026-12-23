@@ -14,6 +14,7 @@ import {
   useLocalizedZhData,
   useLocalizedZhQuery,
 } from "@/hooks/useLocalizedZh";
+import { CourseDialogLinks } from "@/components/Courses/CourseDialog";
 import SearchContainer from "./SearchContainer";
 import CourseSidePanel from "./CourseSidePanel";
 import { createResilientSearchClient } from "@/lib/search-client";
@@ -180,11 +181,13 @@ const CourseSearchContainer = ({
             className="h-full min-h-0 w-full min-w-0"
           >
             <ResizablePanel minSize={55} className="min-h-0 min-w-0">
-              <SearchContainer
-                searchClient={searchClient}
-                sessionStorageCache={sessionStorageCache}
-                contained={contained}
-              />
+              <CourseDialogLinks>
+                <SearchContainer
+                  searchClient={searchClient}
+                  sessionStorageCache={sessionStorageCache}
+                  contained={contained}
+                />
+              </CourseDialogLinks>
             </ResizablePanel>
 
             <ResizableHandle className="hidden h-48 self-center rounded-full bg-muted px-[2px] outline-none mx-4 my-4 @[62rem]/courses:block" />

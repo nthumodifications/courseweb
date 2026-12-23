@@ -245,6 +245,20 @@ const focusElementOrList = (element: HTMLElement | null) => {
   target?.focus?.({ preventScroll: true });
 };
 
+/** Course, professor and module links inside open over the current page. */
+export const CourseDialogLinks: FC<PropsWithChildren> = ({ children }) => {
+  const { openDialogPath, resolveDialogPath } = useCourseLink();
+  const value = useMemo(
+    () => ({ openDialogPath, resolveDialogPath }),
+    [openDialogPath, resolveDialogPath],
+  );
+  return (
+    <CourseDialogShellContext.Provider value={value}>
+      {children}
+    </CourseDialogShellContext.Provider>
+  );
+};
+
 /** Renders a dialog only when the real router location carries dialog state. */
 export const CourseDialogProvider: FC<PropsWithChildren> = ({ children }) => {
   const { language } = useSettings();

@@ -78,6 +78,11 @@ jobs:
         working-directory: apps/web
         run: timeout 210s bun run layout-guard
 
+      # Clicks through flows that have broken in production before.
+      - name: Flow guard
+        working-directory: apps/web
+        run: timeout 210s bun run flow-guard
+
       - name: Upload layout guard artifacts
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

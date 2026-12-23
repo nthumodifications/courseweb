@@ -1,6 +1,6 @@
 import { CourseDefinition, CourseSyllabusView } from "@/config/supabase";
 import useDictionary from "@/dictionaries/useDictionary";
-import { FC, Fragment, memo, ReactNode } from "react";
+import { FC, memo, ReactNode } from "react";
 import CourseTagList from "./CourseTagsList";
 import SelectCourseButton from "./SelectCourseButton";
 import {
@@ -17,8 +17,6 @@ import { sanitizeCourseHtml } from "@/lib/sanitizeHtml";
 import { cleanSyllabusFields } from "@/lib/syllabus-text";
 import { hasTimes } from "@/helpers/courses";
 import { MinimalCourse } from "@/types/courses";
-import { InstructorLink } from "./InstructorLink";
-import { pairInstructorNames } from "@/lib/instructors";
 import { useLocalizedZhData } from "@/hooks/useLocalizedZh";
 import {
   COURSE_INSTRUCTOR_SEPARATOR,
@@ -64,27 +62,6 @@ type CourseListItemProps = {
   onCourseClick?: (courseId: string) => void;
 };
 
-const InstructorNames = ({
-  names,
-  identityNames,
-  lang,
-}: {
-  names: readonly string[];
-  identityNames: readonly string[];
-  lang: string;
-}) => (
-  <>
-    {names.map((displayName, index) => (
-      <Fragment key={`${displayName}-${index}`}>
-        {index > 0 ? "," : ""}
-        <InstructorLink lang={lang} name={identityNames[index] ?? ""}>
-          {displayName}
-        </InstructorLink>
-      </Fragment>
-    ))}
-  </>
-);
-
 const CourseListItem: FC<CourseListItemProps> = memo((props) => {
   const {
     course,
@@ -129,10 +106,6 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
   const useEnglishTitle =
     englishNames === "replace" ||
     (englishNames !== "add" && englishNames !== "none" && language === "en");
-  const bilingualNames = pairInstructorNames(
-    course?.teacher_zh,
-    course?.teacher_en,
-  );
   const titleName = course
     ? useEnglishTitle
       ? decodeCourseText(course.name_en)
@@ -143,9 +116,6 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
       ? (course.teacher_en ?? []).map(decodeCourseText)
       : course.teacher_zh.map((name) => localizeData(decodeCourseText(name)))
     : [];
-  const titleTeacherIdentities = useEnglishTitle
-    ? bilingualNames.map(({ nameZh }) => nameZh)
-    : titleTeachers;
 
   const courseHeading = (
     <div
@@ -177,24 +147,18 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
           onMouseEnter={() => course && handleHover(true)}
           onMouseLeave={() => course && handleHover(false)}
         >
+          {/* The whole line opens the course. A separate professor link here
+              was easy to hit by mistake and left the search page. */}
           {titleName}
-        </button>
-        {course && titleTeachers.length > 0 && (
-          <span className="font-bold">
-            {COURSE_INSTRUCTOR_SEPARATOR}
-            <InstructorNames
-              names={titleTeachers}
-              identityNames={titleTeacherIdentities}
-              lang={language}
+          {titleTeachers.length > 0 &&
+            COURSE_INSTRUCTOR_SEPARATOR + titleTeachers.join(",")}
+          {showChevron && (
+            <ChevronRight
+              className="inline-block h-4 w-4 align-[-0.15em]"
+              aria-hidden="true"
             />
-          </span>
-        )}
-        {showChevron && (
-          <ChevronRight
-            className="inline-block h-4 w-4 align-[-0.15em]"
-            aria-hidden="true"
-          />
-        )}
+          )}
+        </button>
       </div>
     </div>
   );
@@ -218,16 +182,9 @@ const CourseListItem: FC<CourseListItemProps> = memo((props) => {
       {englishNames === "add" && (
         <div className="text-sm">
           {decodeCourseText(course.name_en)}
-          {(course.teacher_en ?? []).length > 0 && (
-            <>
-              {COURSE_INSTRUCTOR_SEPARATOR}
-              <InstructorNames
-                names={(course.teacher_en ?? []).map(decodeCourseText)}
-                identityNames={bilingualNames.map(({ nameZh }) => nameZh)}
-                lang={language}
-              />
-            </>
-          )}
+          {(course.teacher_en ?? []).length > 0 &&
+            COURSE_INSTRUCTOR_SEPARATOR +
+              (course.teacher_en ?? []).map(decodeCourseText).join(",")}
         </div>
       )}
       {showVenue && (

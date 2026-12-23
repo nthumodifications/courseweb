@@ -86,7 +86,13 @@ export const app = new Hono<{ Bindings: Bindings }>()
       // The search text tier versions its IndexedDB cache by ETag, which a
       // cross-origin fetch cannot read unless it is exposed.
       exposeHeaders: ["ETag"],
-      allowHeaders: ["Content-Type", "Authorization", "X-Gemini-Api-Key"],
+      // Course search revalidates its saved data with If-None-Match.
+      allowHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Gemini-Api-Key",
+        "If-None-Match",
+      ],
     }),
   )
   // .use(csrf({ origin: process.env.NODE_ENV === "production" ? 'nthumods.com': 'localhost' }))
