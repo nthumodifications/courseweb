@@ -174,13 +174,7 @@ const ModuleFilterBody = ({
   switch (id) {
     case "department":
       return (
-        <ExpandableFilter
-          attribute="department"
-          mode="checkbox"
-          searchable
-          limit={500}
-          clientSearch
-        />
+        <ExpandableFilter attribute="department" mode="checkbox" limit={500} />
       );
     case "credits":
       return <CreditsRangeFilter rangeState={creditsRange} />;

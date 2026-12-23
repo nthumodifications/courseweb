@@ -238,23 +238,19 @@ export const CourseFilterBody = ({
   id: FilterSectionId;
   selectedCourses: MinimalCourse[];
 }) => {
-  const dict = useDictionary();
-
   switch (id) {
     case "compulsory":
-      return <ExpandableClassFilter limit={20} />;
+      return <ExpandableClassFilter />;
     case "department":
       return (
         <ExpandableFilter
           attribute="department"
-          searchable
           limit={500}
-          clientSearch
           synonms={departmentSynonyms}
         />
       );
     case "level":
-      return <ExpandableFilter attribute="courseLevel" searchable limit={20} />;
+      return <ExpandableFilter attribute="courseLevel" limit={20} />;
     case "audience":
       return <CourseAudienceFilter />;
     case "time":
@@ -294,13 +290,6 @@ export const CourseFilterBody = ({
     case "first_specialization":
     case "second_specialization":
     case "cross_discipline":
-      return (
-        <ExpandableFilter
-          attribute={FILTER_ATTRIBUTES[id]}
-          searchable
-          limit={20}
-          placeholder={dict.planner.coursePicker.searchToDisplayMore}
-        />
-      );
+      return <ExpandableFilter attribute={FILTER_ATTRIBUTES[id]} limit={500} />;
   }
 };

@@ -35,26 +35,20 @@ const PlannerFilters = ({ lang }: PlannerFiltersProps) => {
           <span className="text-sm">
             {dict.course.refine.compulsory_elective}
           </span>
-          <ExpandableClassFilter limit={20} />
+          <ExpandableClassFilter />
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-sm">{dict.course.refine.department}</span>
           <ExpandableFilter
             attribute="department"
-            searchable={true}
             limit={500}
-            clientSearch={true}
             synonyms={departmentSynonyms}
           />
         </div>
 
         <div className="flex flex-col gap-2">
           <span className="text-sm">{dict.course.refine.level}</span>
-          <ExpandableFilter
-            attribute="courseLevel"
-            searchable={true}
-            limit={20}
-          />
+          <ExpandableFilter attribute="courseLevel" limit={20} />
         </div>
 
         <CourseAudienceFilter />
@@ -115,48 +109,28 @@ const PlannerFilters = ({ lang }: PlannerFiltersProps) => {
         <div className="w-full flex flex-col gap-6">
           <div className="flex flex-col gap-2">
             <span className="text-sm">{dict.course.refine.venues}</span>
-            <ExpandableFilter
-              attribute="venues"
-              searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
-            />
+            <ExpandableFilter attribute="venues" limit={500} />
           </div>
 
           <div className="flex flex-col gap-2">
             <span className="text-sm">
               {dict.course.refine.firstSpecialization}
             </span>
-            <ExpandableFilter
-              attribute="first_specialization"
-              searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
-            />
+            <ExpandableFilter attribute="first_specialization" limit={500} />
           </div>
 
           <div className="flex flex-col gap-2">
             <span className="text-sm">
               {dict.course.refine.secondSpecialization}
             </span>
-            <ExpandableFilter
-              attribute="second_specialization"
-              searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
-            />
+            <ExpandableFilter attribute="second_specialization" limit={500} />
           </div>
 
           <div className="flex flex-col gap-2">
             <span className="text-sm">
               {dict.course.refine.cross_discipline}
             </span>
-            <ExpandableFilter
-              attribute="cross_discipline"
-              searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
-            />
+            <ExpandableFilter attribute="cross_discipline" limit={500} />
           </div>
         </div>
       </div>
