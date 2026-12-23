@@ -129,7 +129,7 @@ export const FilterChipPopover = ({
       collisionPadding={16}
       className={`max-h-[min(70vh,32rem)] overflow-y-auto p-3 ${contentClassName}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
         <ClearFilterSectionButton attribute={attribute} count={count} />
       </div>
@@ -145,7 +145,7 @@ export const AccordionFilterSection = ({
   count,
   children,
 }: FilterSectionConfig) => (
-  <AccordionItem value={id} className="rounded-md border-0 bg-surface">
+  <AccordionItem value={id} className="relative rounded-md border-0 bg-surface">
     <AccordionTrigger className="min-h-10 px-3 py-2 text-left text-sm font-medium hover:no-underline">
       <span className="flex min-w-0 items-center gap-2">
         <span>{label}</span>
@@ -154,12 +154,11 @@ export const AccordionFilterSection = ({
         )}
       </span>
     </AccordionTrigger>
+    {/* Over the header, so selecting a value never moves the options. */}
+    <div className="absolute right-8 top-1">
+      <ClearFilterSectionButton attribute={attribute} count={count} />
+    </div>
     <AccordionContent className="flex flex-col gap-2 px-3 pb-3">
-      {count > 0 && (
-        <div className="flex justify-end">
-          <ClearFilterSectionButton attribute={attribute} count={count} />
-        </div>
-      )}
       {children}
     </AccordionContent>
   </AccordionItem>

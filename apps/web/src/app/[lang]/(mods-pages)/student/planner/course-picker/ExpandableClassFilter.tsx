@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import {
   Badge,
-  Input,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -14,6 +13,12 @@ import { getFormattedClassCode } from "@/helpers/courses";
 import useDictionary from "@/dictionaries/useDictionary";
 import { activateOnKey } from "@/lib/activate-on-key";
 import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import { useLocalizedZhQuery } from "@/hooks/useLocalizedZh";
+import {
+  FilterSearchInput,
+  matchesFilterQuery,
+  skipAutoFocusOnTouch,
+} from "./FilterSearchInput";
 import { popoverScrollInDialogProps } from "./popoverScrollInDialog";
 
 type ExpandableClassFilterProps = {
@@ -22,16 +27,17 @@ type ExpandableClassFilterProps = {
 };
 
 const ExpandableClassFilter = ({
-  limit = 20,
+  limit = 500,
   placeholder,
 }: ExpandableClassFilterProps) => {
   const dict = useDictionary();
   const defaultSemester = useDefaultSemesterId();
   const [isOpen, setIsOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
+  const localizeQuery = useLocalizedZhQuery();
 
   // Get classes and semester information
-  const { items, refine, searchForItems } = useCustomRefinementList({
+  const { items, refine } = useCustomRefinementList({
     attribute: "for_class",
     limit: limit,
   });
@@ -55,21 +61,9 @@ const ExpandableClassFilter = ({
     setSelected(refinedItems.map((item) => item.value));
   }, [items]);
 
-  // Handle search
-  const handleSearch = useCallback(
-    (query: string) => {
-      setSearchValue(query);
-      searchForItems(query);
-    },
-    [searchForItems],
-  );
-
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
-    if (!open) {
-      setSearchValue("");
-      handleSearch("");
-    }
+    if (!open) setSearchValue("");
   };
 
   const handleItemSelect = (value: string) => {
@@ -84,14 +78,18 @@ const ExpandableClassFilter = ({
     });
   };
 
-  // Filter items based on search
+  // Match what the list shows (資工系1年級清班) as well as the stored class
+  // code (資工系115BA).
   const filteredItems = useMemo(() => {
-    return [...items].sort((a, b) => {
-      if (a.isRefined) return -1;
-      if (b.isRefined) return 1;
-      return 0;
-    });
-  }, [items]);
+    const query = localizeQuery(searchValue.trim());
+    return items
+      .map((item) => ({
+        ...item,
+        name: getFormattedClassCode(item.label, selectedSemester, "zh"),
+      }))
+      .filter((item) => matchesFilterQuery(item.name + " " + item.label, query))
+      .sort((a, b) => Number(b.isRefined) - Number(a.isRefined));
+  }, [items, localizeQuery, searchValue, selectedSemester]);
 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
@@ -100,7 +98,7 @@ const ExpandableClassFilter = ({
           type="button"
           aria-expanded={isOpen}
           className={cn(
-            "flex items-center border rounded-md px-3 py-2 min-h-11 cursor-text w-full text-left",
+            "flex items-center border rounded-md px-3 py-2 min-h-11 cursor-pointer w-full text-left",
             isOpen ? "ring-2 ring-primary" : "hover:border-primary/50",
           )}
         >
@@ -131,22 +129,8 @@ const ExpandableClassFilter = ({
               </div>
             ) : (
               <span className="text-muted-foreground text-sm">
-                {isOpen ? "" : dict.planner.coursePicker.all}
+                {dict.planner.coursePicker.all}
               </span>
-            )}
-            {isOpen && (
-              <Input
-                value={searchValue}
-                onChange={(e) => handleSearch(e.target.value)}
-                aria-label={
-                  placeholder ?? dict.planner.coursePicker.searchForCourses
-                }
-                onClick={(e) => e.stopPropagation()}
-                className="border-none p-0 h-auto focus-visible:ring-0 focus-visible:ring-offset-0"
-                placeholder={
-                  placeholder ?? dict.planner.coursePicker.searchForCourses
-                }
-              />
             )}
           </div>
           {selected.length > 0 && (
@@ -165,9 +149,15 @@ const ExpandableClassFilter = ({
 
       <PopoverContent
         {...popoverScrollInDialogProps}
+        onOpenAutoFocus={skipAutoFocusOnTouch}
         className="w-[var(--radix-popover-trigger-width)] p-1 max-h-60 overflow-y-auto"
         align="start"
       >
+        <FilterSearchInput
+          value={searchValue}
+          onChange={setSearchValue}
+          label={placeholder ?? dict.planner.coursePicker.search}
+        />
         {filteredItems.length > 0 ? (
           <div>
             {filteredItems.map((item) => (
@@ -185,16 +175,11 @@ const ExpandableClassFilter = ({
                 tabIndex={0}
               >
                 <div className="flex-1">
-                  {getFormattedClassCode(item.label, selectedSemester, "zh")}{" "}
+                  {item.name}{" "}
                   <span className="text-muted-foreground">({item.count})</span>
                 </div>
               </div>
             ))}
-            {filteredItems.length >= limit && (
-              <div className="p-2 text-sm text-center text-muted-foreground">
-                {dict.planner.coursePicker.typeToSearchForMoreOptions}
-              </div>
-            )}
           </div>
         ) : (
           <div className="p-2 text-sm text-center text-muted-foreground">

@@ -35,7 +35,7 @@ const PlannerFilters = ({ lang }: PlannerFiltersProps) => {
           <span className="text-sm">
             {dict.course.refine.compulsory_elective}
           </span>
-          <ExpandableClassFilter limit={20} />
+          <ExpandableClassFilter />
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-sm">{dict.course.refine.department}</span>
@@ -118,8 +118,7 @@ const PlannerFilters = ({ lang }: PlannerFiltersProps) => {
             <ExpandableFilter
               attribute="venues"
               searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
+              limit={500}
             />
           </div>
 
@@ -130,8 +129,7 @@ const PlannerFilters = ({ lang }: PlannerFiltersProps) => {
             <ExpandableFilter
               attribute="first_specialization"
               searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
+              limit={500}
             />
           </div>
 
@@ -142,8 +140,7 @@ const PlannerFilters = ({ lang }: PlannerFiltersProps) => {
             <ExpandableFilter
               attribute="second_specialization"
               searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
+              limit={500}
             />
           </div>
 
@@ -154,8 +151,7 @@ const PlannerFilters = ({ lang }: PlannerFiltersProps) => {
             <ExpandableFilter
               attribute="cross_discipline"
               searchable={true}
-              limit={20}
-              placeholder={dict.planner.coursePicker.searchToDisplayMore}
+              limit={500}
             />
           </div>
         </div>

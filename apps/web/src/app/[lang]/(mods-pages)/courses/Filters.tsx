@@ -238,11 +238,9 @@ export const CourseFilterBody = ({
   id: FilterSectionId;
   selectedCourses: MinimalCourse[];
 }) => {
-  const dict = useDictionary();
-
   switch (id) {
     case "compulsory":
-      return <ExpandableClassFilter limit={20} />;
+      return <ExpandableClassFilter />;
     case "department":
       return (
         <ExpandableFilter
@@ -298,8 +296,7 @@ export const CourseFilterBody = ({
         <ExpandableFilter
           attribute={FILTER_ATTRIBUTES[id]}
           searchable
-          limit={20}
-          placeholder={dict.planner.coursePicker.searchToDisplayMore}
+          limit={500}
         />
       );
   }

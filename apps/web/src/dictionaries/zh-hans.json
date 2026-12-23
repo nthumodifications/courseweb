@@ -831,11 +831,7 @@
       "search_description": "跨学期搜索同一门课的开课纪录。",
       "search_placeholder": "搜索课号、课名或教师……",
       "search_prompt": "输入课号、课名或教师，寻找历年开课纪录。",
-      "search_examples": [
-        "微积分",
-        "程序",
-        "CS 1355"
-      ],
+      "search_examples": ["微积分", "程序", "CS 1355"],
       "search_no_results": "找不到符合的课程模块",
       "search_results": "个课程模块",
       "search_other_modules": "搜索其他课程",
@@ -1192,12 +1188,7 @@
     "add_keyword": "添加",
     "remove_keyword": "移除关键字",
     "keyword_suggestions": "建议关键字",
-    "suggested_keywords": [
-      "奖学金",
-      "交换",
-      "实习",
-      "征才"
-    ],
+    "suggested_keywords": ["奖学金", "交换", "实习", "征才"],
     "source_search_placeholder": "搜索来源",
     "source_language": {
       "zh_tw": "中文",
@@ -2278,11 +2269,7 @@
       "weather": "天气",
       "enrollment": "选课人数",
       "syllabus": "课纲",
-      "days": [
-        "一",
-        "二",
-        "三"
-      ],
+      "days": ["一", "二", "三"],
       "club": "社团",
       "course": "编程",
       "math": "线性代数"
@@ -2890,13 +2877,7 @@
       "unscheduled": "还没排学期",
       "unsorted": "还没分类",
       "dragHint": "拖曳课程",
-      "yearLabels": [
-        "大一",
-        "大二",
-        "大三",
-        "大四",
-        "延毕"
-      ],
+      "yearLabels": ["大一", "大二", "大三", "大四", "延毕"],
       "yearSummary": "已修 {credits} 学分 • {courses} 门",
       "failedCount": "{count} 门未通过",
       "currentTerm": "现在",
@@ -3355,10 +3336,7 @@
       "search": "搜索...",
       "noResultsFound": "找不到结果",
       "all": "全部",
-      "searchForCourses": "搜索课程...",
       "clearAll": "清除全部",
-      "typeToSearchForMoreOptions": "输入以搜索更多选项...",
-      "searchToDisplayMore": "搜索（显示更多）...",
       "errorOccurred": "发生错误",
       "noMoreResults": "没有更多结果",
       "noVenues": "无场地",

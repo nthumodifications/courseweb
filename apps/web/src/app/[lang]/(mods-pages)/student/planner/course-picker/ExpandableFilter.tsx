@@ -8,7 +8,6 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandItem,
-  Input,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -17,6 +16,12 @@ import {
 import { X } from "lucide-react";
 import useDictionary from "@/dictionaries/useDictionary";
 import { activateOnKey } from "@/lib/activate-on-key";
+import { useLocalizedZhQuery } from "@/hooks/useLocalizedZh";
+import {
+  FilterSearchInput,
+  matchesFilterQuery,
+  skipAutoFocusOnTouch,
+} from "./FilterSearchInput";
 import { popoverScrollInDialogProps } from "./popoverScrollInDialog";
 
 type ExpandableFilterMode = "checkbox" | "simple";
@@ -129,6 +134,7 @@ const ExpandableFilter = ({
   const resolvedSynonyms = synonyms ?? synonms ?? {};
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const localizeQuery = useLocalizedZhQuery();
 
   // Use the refinement list hook
   const { refine, items, canToggleShowMore, isShowingMore, toggleShowMore } =
@@ -184,18 +190,25 @@ const ExpandableFilter = ({
   // Memoize the filtered items to prevent unnecessary re-renders
   const filteredItems = useMemo(() => {
     if (searchable && searchQuery) {
-      const lowercaseQuery = searchQuery.toLowerCase();
+      const query = localizeQuery(searchQuery.trim());
       return visibleItems.filter((item) => {
         const itemLabel = getExpandableFilterLabel(
           item,
           resolvedSynonyms,
           synonymsOnly,
         );
-        return itemLabel.toLowerCase().includes(lowercaseQuery);
+        return matchesFilterQuery(itemLabel, query);
       });
     }
     return visibleItems;
-  }, [searchable, searchQuery, resolvedSynonyms, synonymsOnly, visibleItems]);
+  }, [
+    searchable,
+    searchQuery,
+    localizeQuery,
+    resolvedSynonyms,
+    synonymsOnly,
+    visibleItems,
+  ]);
 
   const orderedItems = useMemo(() => {
     if (!selectedFirst && !sortFn) return filteredItems;
@@ -251,7 +264,7 @@ const ExpandableFilter = ({
           type="button"
           aria-expanded={isOpen}
           className={cn(
-            "flex items-center border rounded-md px-3 py-2 min-h-11 cursor-text w-full text-left",
+            "flex items-center border rounded-md px-3 py-2 min-h-11 cursor-pointer w-full text-left",
             isOpen ? "ring-2 ring-primary" : "hover:border-primary/50",
           )}
         >
@@ -285,18 +298,8 @@ const ExpandableFilter = ({
               </div>
             ) : (
               <span className="text-muted-foreground text-sm">
-                {isOpen ? "" : dict.planner.coursePicker.clickToSelect}
+                {dict.planner.coursePicker.clickToSelect}
               </span>
-            )}
-            {isOpen && (
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label={placeholder ?? dict.planner.coursePicker.search}
-                onClick={(e) => e.stopPropagation()}
-                className="border-none p-0 h-auto focus-visible:ring-0 focus-visible:ring-offset-0"
-                placeholder={placeholder ?? dict.planner.coursePicker.search}
-              />
             )}
           </div>
         </button>
@@ -304,9 +307,17 @@ const ExpandableFilter = ({
 
       <PopoverContent
         {...popoverScrollInDialogProps}
+        onOpenAutoFocus={skipAutoFocusOnTouch}
         className="w-[var(--radix-popover-trigger-width)] p-1 max-h-[300px] overflow-y-auto"
         align="start"
       >
+        {searchable && (
+          <FilterSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            label={placeholder ?? dict.planner.coursePicker.search}
+          />
+        )}
         {filteredItems.length > 0 ? (
           groupedItems ? (
             <Command
