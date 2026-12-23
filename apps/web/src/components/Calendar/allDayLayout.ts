@@ -13,7 +13,7 @@ export function allDayLayout(events: CalendarEventInternal[], week: Date[]) {
   return eventsToDisplay(
     events.filter((e) => e.allDay),
     first,
-    endOfTaipeiDay(week[6]),
+    endOfTaipeiDay(week.at(-1)!),
   )
     .sort(
       (a, b) =>
@@ -25,7 +25,7 @@ export function allDayLayout(events: CalendarEventInternal[], week: Date[]) {
         differenceInTaipeiCalendarDays(event.displayStart, first),
       );
       const right = Math.min(
-        6,
+        week.length - 1,
         differenceInTaipeiCalendarDays(event.displayEnd, first),
       );
       let lane = ends.findIndex((end) => end < left);

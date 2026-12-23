@@ -1,4 +1,7 @@
-import { TaBadge } from "@/components/Timetable/TaBadge";
+import { EventSource } from "./EventSource";
+import { canEdit } from "./calendarLayout";
+import { Copy, CopyPlus } from "lucide-react";
+import { toast } from "@courseweb/ui";
 import { formatTaipei, getTaipeiDateKey } from "@/helpers/dates";
 import { getCampusMapHref } from "@/features/campusMap/navigation";
 import {
@@ -46,7 +49,7 @@ const ConfirmDeleteEvent: FC<{
 
   const deleteEvent = () => {
     deletedRef.current = true;
-    removeEvent(event);
+    void removeEvent(event);
     onDeleted();
   };
 
@@ -75,7 +78,7 @@ const ConfirmDeleteEvent: FC<{
             {dict.calendar.event.confirm_delete_description}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="flex-wrap gap-1">
           <DialogClose asChild>
             <Button variant="outline">{dict.calendar.event.cancel}</Button>
           </DialogClose>
@@ -115,7 +118,7 @@ const UpdateRepeatedEventDialog: FC<{
             {dict.calendar.event.update_repeat_description}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="flex-wrap gap-1">
           <DialogClose asChild>
             <Button variant="outline">{dict.calendar.event.cancel}</Button>
           </DialogClose>
@@ -159,7 +162,7 @@ const DeleteRepeatedEventDialog: FC<{
             {dict.calendar.event.delete_repeat_description}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="flex-wrap gap-1">
           <DialogClose asChild>
             <Button variant="outline">{dict.calendar.event.cancel}</Button>
           </DialogClose>
@@ -190,21 +193,21 @@ export const EventPopover: FC<
   const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   const { language } = useSettings();
   const dict = useDictionary();
-  const start = event.external ? event.start : event.displayStart;
-  const end = event.external ? event.end : event.displayEnd;
+  const start = event.occurrenceStart ?? event.displayStart;
+  const end = new Date(+start + (+event.end - +event.start));
   const sameDay = getTaipeiDateKey(start) === getTaipeiDateKey(end);
   const locationHref =
     event.location &&
     (getCampusMapHref(language, [event.location]) ??
       "https://www.google.com/maps/search/?api=1&query=" +
         encodeURIComponent(event.location));
-  const eventDate = formatTaipei(event.displayStart, "PPP", {
+  const eventDate = formatTaipei(start, "PPP", {
     locale: getLocale(language),
   });
   const eventTriggerLabel = dict.calendar.event.open_event
     .replace("{title}", event.title)
     .replace("{date}", eventDate);
-  const { updateEvent, removeEvent } = useCalendar();
+  const { updateEvent, removeEvent, addEvent } = useCalendar();
 
   const focusAfterDelete = () => {
     const calendarRoot = document.querySelector<HTMLElement>(
@@ -228,7 +231,7 @@ export const EventPopover: FC<
   };
 
   const handleEventAdded = (newEvent: CalendarEvent) => {
-    if (!event.repeat) updateEvent(newEvent, event);
+    if (!event.repeat) return updateEvent(newEvent, event);
     else {
       setUpdateDialogOpen(true);
       setWaitingUpdateEvent(newEvent);
@@ -238,7 +241,7 @@ export const EventPopover: FC<
   const handleConfirmedRepeatedDelete = (type?: UpdateType) => {
     setDeleteDialogOpen(false);
     if (!type) return;
-    removeEvent(event, type);
+    void removeEvent({ ...event, displayStart: start }, type);
     focusAfterDelete();
   };
 
@@ -248,7 +251,12 @@ export const EventPopover: FC<
       setUpdateDialogOpen(false);
       return;
     }
-    if (waitingUpdateEvent) updateEvent(waitingUpdateEvent, event, type);
+    if (waitingUpdateEvent)
+      void updateEvent(
+        waitingUpdateEvent,
+        { ...event, displayStart: start },
+        type,
+      );
     setWaitingUpdateEvent(null);
     setUpdateDialogOpen(false);
   };
@@ -291,7 +299,11 @@ export const EventPopover: FC<
   return (
     <Popover>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="max-h-[75dvh] overflow-auto p-1">
+      <PopoverContent
+        sticky="always"
+        collisionPadding={{ top: 12, bottom: 72, left: 8, right: 8 }}
+        className="max-h-[min(75dvh,var(--radix-popover-content-available-height))] w-80 max-w-[95vw] overflow-auto p-2"
+      >
         <UpdateRepeatedEventDialog
           open={updateDialogOpen}
           onClose={handleRepeatedEventUpdate}
@@ -304,6 +316,56 @@ export const EventPopover: FC<
         />
         <div className="flex flex-col">
           <div className="flex flex-row justify-end">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={dict.calendar.copy}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    [
+                      event.title,
+                      formatTaipei(start, "yyyy/MM/dd HH:mm") +
+                        " – " +
+                        formatTaipei(end, "yyyy/MM/dd HH:mm"),
+                      event.location,
+                      event.details,
+                    ]
+                      .filter(Boolean)
+                      .join("\n"),
+                  );
+                  toast({ title: dict.calendar.copied });
+                } catch {
+                  toast({ title: dict.common.error });
+                }
+              }}
+            >
+              <Copy className="size-4" />
+            </Button>
+            {canEdit(event) && (
+              <AddEventButton
+                defaultEvent={{
+                  title: event.title,
+                  start,
+                  end,
+                  location: event.location,
+                  details: event.details,
+                  color: event.color,
+                  tag: event.tag,
+                  allDay: event.allDay,
+                  repeat: event.repeat,
+                }}
+                onEventAdded={addEvent}
+              >
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={dict.calendar.duplicate}
+                >
+                  <CopyPlus className="size-4" />
+                </Button>
+              </AddEventButton>
+            )}
             {event.courseId && (
               <DateContributeForm courseId={event.courseId}>
                 <Button
@@ -315,12 +377,12 @@ export const EventPopover: FC<
                 </Button>
               </DateContributeForm>
             )}
-            {!event.readonly && (
+            {canEdit(event) && (
               <AddEventButton
                 defaultEvent={{
                   ...event,
-                  start: event.displayStart,
-                  end: event.displayEnd,
+                  start,
+                  end,
                 }}
                 onEventAdded={handleEventAdded}
               >
@@ -334,7 +396,7 @@ export const EventPopover: FC<
                 </Button>
               </AddEventButton>
             )}
-            {!event.readonly &&
+            {canEdit(event) &&
               (event.repeat ? (
                 <Button
                   ref={deleteTriggerRef}
@@ -369,15 +431,26 @@ export const EventPopover: FC<
               ></div>
             </div>
             <div className="flex flex-col gap-1 flex-1 min-w-0 break-words">
-              {event.external && (
-                <span className="text-sm text-muted-foreground">
-                  {event.external.name}
-                </span>
+              <EventSource event={event} />
+              {event.courseId && (
+                <a
+                  className="text-sm text-primary hover:underline"
+                  href={`/${language}/courses/${encodeURIComponent(event.courseId)}`}
+                >
+                  {dict.calendar.course}
+                </a>
               )}
-              <h1 className="text-xl font-bold">
-                {event.isTa && <TaBadge />}
-                {event.title}
-              </h1>
+              {event.id.startsWith("nthu-") && (
+                <a
+                  className="text-sm text-primary hover:underline"
+                  target="_blank"
+                  rel="noreferrer"
+                  href="https://calendar.google.com/calendar/embed?src=nthu.acad%40gmail.com"
+                >
+                  {dict.settings.calendar.external.original}
+                </a>
+              )}
+              <h1 className="text-lg font-medium">{event.title}</h1>
               <p className="text-sm text-muted-foreground">
                 {formatTaipei(
                   start,

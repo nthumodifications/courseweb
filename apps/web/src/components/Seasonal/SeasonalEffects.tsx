@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "react-error-boundary";
 import { Suspense, useEffect, useState } from "react";
 import { useTheme } from "@/hooks/contexts/theme";
 import { lazyWithRetry } from "@/lib/chunk-recovery";
@@ -45,9 +46,11 @@ const SeasonalEffects = () => {
   }
 
   return (
-    <Suspense fallback={null}>
-      <ChristmasSnowfall />
-    </Suspense>
+    <ErrorBoundary fallback={null}>
+      <Suspense fallback={null}>
+        <ChristmasSnowfall />
+      </Suspense>
+    </ErrorBoundary>
   );
 };
 

@@ -1,6 +1,6 @@
 import { CalendarSources } from "./SubscriptionDialog";
 import {
-  CalendarIcon,
+  Square,
   ChevronLeft,
   ChevronRight,
   Columns4,
@@ -8,7 +8,15 @@ import {
   Plus,
   Rows2,
 } from "lucide-react";
-import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { shortcutAllowed } from "./calendarLayout";
+import { EventSearch, SourceStatus, useCalendarRange } from "./CalendarRange";
+import {
+  isTaipeiToday,
+  isSameTaipeiMonth,
+  startOfTaipeiDay,
+  endOfTaipeiDay,
+} from "@/helpers/dates";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Tabs, TabsList, TabsTrigger, toast } from "@courseweb/ui";
 import { useSearchParams } from "react-router-dom";
 
@@ -81,15 +89,41 @@ const CalendarError = ({
   );
 };
 
-const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
+const Calendar = ({
+  overlays = [],
+  tools,
+}: {
+  overlays?: OverlayEntry[];
+  tools?: React.ReactNode;
+}) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const deepLink = parseCalendarDeepLink(searchParams);
-  const [displayDates, setDisplayDates] = useState<Date[]>(
-    getTaipeiWeek(new Date()),
-  );
+  const origin = window.matchMedia("(max-width: 767px)").matches
+    ? "day"
+    : "week";
   const [displayMode, setDisplayMode] = useState<CalendarDisplayMode>(
-    deepLink.view ?? "week",
+    deepLink.view ?? origin,
   );
+  const [displayDates, setDisplayDates] = useState<Date[]>(
+    () =>
+      getCalendarTransition(
+        displayMode,
+        deepLink.date ? fromTaipeiDateKey(deepLink.date) : new Date(),
+        getTaipeiWeek(new Date()),
+      ).displayDates,
+  );
+  const [focusTime, focus] = useState<Date>();
+  const range = useCalendarRange(displayDates);
+  const center = displayDates[Math.floor(displayDates.length / 2)];
+  const selectedDate = deepLink.date
+    ? fromTaipeiDateKey(deepLink.date)
+    : displayDates.some((d) => isTaipeiToday(d))
+      ? new Date()
+      : center;
+  const isCurrent =
+    displayMode === "month"
+      ? isSameTaipeiMonth(center, new Date())
+      : displayDates.some((d) => isTaipeiToday(d));
   const {
     addEvent,
     displayContainer,
@@ -131,14 +165,12 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
 
   const setDate = useCallback(
     (date: Date, mode: CalendarDisplayMode = displayMode, syncUrl = true) => {
-      switch (mode) {
-        case "week":
-          setDisplayDates(getTaipeiWeek(date));
-          break;
-        case "month":
-          setDisplayDates(getTaipeiMonthForDisplay(date));
-          break;
+      if (mode === "upcoming") {
+        updateCalendarUrl(date, "day");
+        return;
       }
+      focus(undefined);
+      setDisplayDates(getCalendarTransition(mode, date, []).displayDates);
       if (syncUrl) updateCalendarUrl(date, mode);
     },
     [displayMode, updateCalendarUrl],
@@ -156,16 +188,23 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
             variant="ghost"
             onClick={moveBackward}
             size="icon"
+            disabled={displayMode === "upcoming"}
             className="hidden md:inline-flex"
             aria-label={dict.calendar.accessibility.previous_period}
           >
             <ChevronLeft aria-hidden="true" />
           </Button>
-          <CalendarDateSelector date={centerDate} setDate={setDate} />
+          <CalendarDateSelector
+            date={centerDate}
+            dates={displayDates}
+            mode={displayMode}
+            setDate={setDate}
+          />
           <Button
             variant="ghost"
             onClick={moveForward}
             size="icon"
+            disabled={displayMode === "upcoming"}
             className="hidden md:inline-flex"
             aria-label={dict.calendar.accessibility.next_period}
           >
@@ -179,31 +218,35 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
             defaultValue={displayMode}
             value={displayMode}
             onValueChange={(v) =>
-              handleSwitchMode(
-                v as CalendarDisplayMode,
-                deepLink.date ? fromTaipeiDateKey(deepLink.date) : centerDate,
-              )
+              handleSwitchMode(v as CalendarDisplayMode, selectedDate)
             }
             className="mr-2"
           >
             <TabsList className="h-8">
               <TabsTrigger
                 value="upcoming"
-                className="md:hidden h-7 px-2"
+                className="h-7 px-1.5 sm:px-2"
                 aria-label={dict.calendar.accessibility.view_upcoming}
               >
                 <Rows2 className="h-4 w-4" aria-hidden="true" />
               </TabsTrigger>
               <TabsTrigger
+                value="day"
+                className="h-7 px-1.5 sm:px-2"
+                aria-label={dict.calendar.day}
+              >
+                <Square className="size-4" aria-hidden />
+              </TabsTrigger>
+              <TabsTrigger
                 value="week"
-                className="h-7 px-2"
+                className="h-7 px-1.5 sm:px-2"
                 aria-label={dict.calendar.accessibility.view_week}
               >
                 <Columns4 className="h-4 w-4" aria-hidden="true" />
               </TabsTrigger>
               <TabsTrigger
                 value="month"
-                className="h-7 px-2"
+                className="h-7 px-1.5 sm:px-2"
                 aria-label={dict.calendar.accessibility.view_month}
               >
                 <Grid3x3 className="h-4 w-4" aria-hidden="true" />
@@ -212,13 +255,14 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
           </Tabs>
 
           <Button
-            variant="outline"
-            size="icon"
+            variant={isCurrent ? "secondary" : "outline"}
+            size="sm"
             onClick={backToToday}
-            className="h-8 hidden md:inline-flex"
+            className="hidden h-8 md:inline-flex"
+            aria-pressed={isCurrent}
             aria-label={dict.calendar.accessibility.today}
           >
-            <CalendarIcon className="size-4" aria-hidden="true" />
+            {dict.today.upcoming.today}
           </Button>
         </div>
       </div>
@@ -233,72 +277,28 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     };
   }, [displayDates, setDate, displayMode, language, deepLink.date]); // Added displayMode as dependency
 
-  //week movers
-  const moveBackward = () => {
+  const move = (direction: number) => {
     if (isCalendarNavigationNoop(displayMode)) return;
-
-    let nextDates = displayDates;
-    switch (displayMode) {
-      case "week":
-        nextDates = getTaipeiWeek(
-          addTaipeiDays(displayDates[Math.floor(displayDates.length / 2)], -7),
-        );
-        break;
-      case "month": {
-        // get month of current center date
-        const month = displayDates[Math.floor(displayDates.length / 2)];
-        // subtract 1 month from the month
-        nextDates = getTaipeiMonthForDisplay(addTaipeiMonths(month, -1));
-        break;
-      }
-    }
-    setDisplayDates(nextDates);
-    updateCalendarUrl(nextDates[Math.floor(nextDates.length / 2)], displayMode);
+    setDate(
+      displayMode === "month"
+        ? addTaipeiMonths(center, direction)
+        : addTaipeiDays(center, direction * displayDates.length),
+    );
   };
-
-  const moveForward = () => {
-    if (isCalendarNavigationNoop(displayMode)) return;
-
-    let nextDates = displayDates;
-    switch (displayMode) {
-      case "week":
-        nextDates = getTaipeiWeek(
-          addTaipeiDays(displayDates[Math.floor(displayDates.length / 2)], 7),
-        );
-        break;
-      case "month": {
-        // get month of current center date
-        const month = displayDates[Math.floor(displayDates.length / 2)];
-        // add 1 month from the month
-        nextDates = getTaipeiMonthForDisplay(addTaipeiMonths(month, 1));
-        break;
-      }
-    }
-    setDisplayDates(nextDates);
-    updateCalendarUrl(nextDates[Math.floor(nextDates.length / 2)], displayMode);
-  };
-
-  const backToToday = () => {
-    if (isCalendarNavigationNoop(displayMode)) return;
-
-    let nextDates = displayDates;
-    switch (displayMode) {
-      case "week":
-        nextDates = getTaipeiWeek(new Date());
-        break;
-      case "month":
-        nextDates = getTaipeiMonthForDisplay(new Date());
-        break;
-    }
-    setDisplayDates(nextDates);
-    updateCalendarUrl(nextDates[Math.floor(nextDates.length / 2)], displayMode);
-  };
+  const moveBackward = () => move(-1);
+  const moveForward = () => move(1);
+  const backToToday = () =>
+    handleSwitchMode(
+      displayMode === "upcoming" ? "day" : displayMode,
+      new Date(),
+    );
 
   const handleSwitchMode = (
     mode: CalendarDisplayMode,
     anchorDate?: Date,
     syncUrl = true,
   ) => {
+    focus(undefined);
     const transition = getCalendarTransition(mode, anchorDate, displayDates);
     setDisplayMode(mode);
     setDisplayDates(transition.displayDates);
@@ -317,64 +317,66 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
     lastAppliedDeepLink.current = request;
     if (!deepLink.date && !deepLink.view) {
       if (shouldResetCalendarToOrigin(previousRequest, request)) {
-        setDisplayMode("week");
-        setDisplayDates(getTaipeiWeek(new Date()));
+        setDisplayMode(origin);
+        setDisplayDates(
+          getCalendarTransition(origin, new Date(), []).displayDates,
+        );
       }
       return;
     }
 
+    if (
+      deepLink.view === displayMode &&
+      deepLink.date &&
+      displayDates.some((d) => getTaipeiDateKey(d) === deepLink.date)
+    )
+      return;
     handleSwitchMode(
       deepLink.view ?? displayMode,
-      deepLink.date ? fromTaipeiDateKey(deepLink.date) : undefined,
+      deepLink.date ? fromTaipeiDateKey(deepLink.date) : new Date(),
       false,
     );
   }, [deepLink.date, deepLink.view, displayMode]);
 
   const handleAddEvent = (data: CalendarEvent) => {
-    addEvent(data);
+    return addEvent(data);
   };
 
-  const handleOnViewChange = (view: "week" | "month", date: Date) => {
-    handleSwitchMode(view, date);
-  };
+  useEffect(() => {
+    const handleKeyPress = (e: KeyboardEvent) => {
+      if (!shortcutAllowed(e) || document.querySelector('[role="dialog"]'))
+        return;
+      const key = e.key.toLowerCase();
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        displayContainer.current?.scrollBy(0, -HOUR_HEIGHT);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        displayContainer.current?.scrollBy(0, HOUR_HEIGHT);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        moveBackward();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        moveForward();
+      } else if (key === "t") {
+        e.preventDefault();
+        backToToday();
+      } else if (key === "w") {
+        e.preventDefault();
+        handleSwitchMode("week", selectedDate);
+      } else if (key === "m") {
+        e.preventDefault();
+        handleSwitchMode("month", selectedDate);
+      } else if (key === "d") {
+        e.preventDefault();
+        handleSwitchMode("day", selectedDate);
+      }
+    };
 
-  //listen to keypress events
-  const handleKeyPress = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.defaultPrevented) return;
-    const target = e.target as HTMLElement;
-    if (
-      target.matches(
-        "input, textarea, select, button, a, [contenteditable='true']",
-      )
-    ) {
-      return;
-    }
-
-    const key = e.key.toLowerCase();
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      displayContainer.current?.scrollBy(0, -HOUR_HEIGHT);
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      displayContainer.current?.scrollBy(0, HOUR_HEIGHT);
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      moveBackward();
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      moveForward();
-    } else if (key === "t") {
-      e.preventDefault();
-      backToToday();
-    } else if (key === "w") {
-      e.preventDefault();
-      handleSwitchMode("week");
-    } else if (key === "m") {
-      e.preventDefault();
-      handleSwitchMode("month");
-    }
-  };
-
+    window.addEventListener("keydown", handleKeyPress);
+    return () => window.removeEventListener("keydown", handleKeyPress);
+  });
   const handlers = useSwipeable({
     onSwipedLeft: (eventData) => {
       moveForward();
@@ -571,42 +573,94 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
             onSyncAccept={handleSyncAccept}
           />
         )}
-      <div className="flex flex-col gap-2 md:gap-6 flex-1 w-full">
-        <div className="flex flex-col md:flex-row gap-2 justify-end">
-          <div className="md:flex flex-row items-center gap-2 hidden ">
-            <AddEventButton onEventAdded={handleAddEvent}>
-              <Button className="hidden md:inline-flex">
-                <Plus className="mr-2" /> {dict.calendar.add_event}
-              </Button>
-            </AddEventButton>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-1 px-2 md:px-1">
+          <EventSearch
+            events={range.searchEvents}
+            jump={(date) => {
+              handleSwitchMode("day", date);
+              focus(date);
+            }}
+          />
+          {tools}
+          <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+            <SourceStatus
+              sources={[
+                ...range.sources,
+                {
+                  name: dict.today.upcoming.source.class,
+                  result: {
+                    isError: Boolean(coursesError),
+                    isLoading: coursesLoading,
+                  },
+                },
+              ]}
+            />
           </div>
-        </div>
-        <AddEventButton onEventAdded={handleAddEvent}>
           <Button
-            className="md:hidden fixed bottom-24 right-8 z-50 rounded-lg shadow-lg"
-            size="icon"
-            aria-label={dict.calendar.add_event}
+            variant="ghost"
+            size="sm"
+            className={displayMode === "upcoming" ? "hidden" : "md:hidden"}
+            onClick={moveBackward}
+            aria-label={dict.calendar.accessibility.previous_period}
           >
-            <Plus aria-hidden="true" />
+            <ChevronLeft className="size-4" />
           </Button>
-        </AddEventButton>
+          <Button
+            variant={isCurrent ? "secondary" : "outline"}
+            size="sm"
+            className="md:hidden"
+            onClick={backToToday}
+          >
+            {dict.today.upcoming.today}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={displayMode === "upcoming" ? "hidden" : "md:hidden"}
+            onClick={moveForward}
+            aria-label={dict.calendar.accessibility.next_period}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+          <AddEventButton
+            defaultEvent={
+              displayMode === "day"
+                ? {
+                    allDay: true,
+                    start: startOfTaipeiDay(selectedDate),
+                    end: endOfTaipeiDay(selectedDate),
+                  }
+                : undefined
+            }
+            onEventAdded={handleAddEvent}
+          >
+            <Button size="sm" aria-label={dict.calendar.add_event}>
+              <Plus className="size-4" />
+              <span className="hidden md:inline">
+                {dict.calendar.add_event}
+              </span>
+            </Button>
+          </AddEventButton>
+        </div>
         <div
-          className="w-full h-[80dvh]"
-          {...handlers}
+          className="w-full h-[calc(100dvh-15rem)] min-h-80 md:h-[calc(100dvh-12rem)]"
+          {...(displayMode === "month" ? handlers : {})}
           data-calendar-root
           role="region"
           tabIndex={0}
           aria-label={dict.calendar.accessibility.calendar}
           aria-describedby="calendar-keyboard-shortcuts"
-          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight T W M"
-          onKeyDown={handleKeyPress}
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight T W M D"
         >
           <span id="calendar-keyboard-shortcuts" className="sr-only">
             {dict.calendar.accessibility.shortcuts}
           </span>
-          {displayMode === "week" && (
+          {(displayMode === "week" || displayMode === "day") && (
             <CalendarWeekContainer
               displayWeek={displayDates}
+              events={range.events}
+              focusTime={focusTime}
               overlayEvents={overlays.flatMap((o) =>
                 timetableToCalendarEvent(o.timetableData, language).map(
                   (e) =>
@@ -622,11 +676,12 @@ const Calendar = ({ overlays = [] }: { overlays?: OverlayEntry[] }) => {
           {displayMode === "month" && (
             <CalendarMonthContainer
               displayMonth={displayDates}
-              onChangeView={handleOnViewChange}
+              events={range.events}
+              onChangeView={handleSwitchMode}
             />
           )}
           {displayMode === "upcoming" && (
-            <div className="px-2 py-4">
+            <div className="h-full px-2">
               <UpcomingEvents />
             </div>
           )}

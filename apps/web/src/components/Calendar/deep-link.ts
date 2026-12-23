@@ -5,9 +5,10 @@ import {
 } from "@/helpers/dates";
 import { getSingleSearchParam } from "@/lib/deep-links/search-params";
 
-export type CalendarDisplayMode = "week" | "month" | "upcoming";
+export type CalendarDisplayMode = "day" | "week" | "month" | "upcoming";
 
 export const CALENDAR_DISPLAY_MODES: readonly CalendarDisplayMode[] = [
+  "day",
   "week",
   "month",
   "upcoming",
@@ -51,6 +52,11 @@ export const getCalendarTransition = (
     effectiveAnchorDate;
 
   switch (mode) {
+    case "day":
+      return {
+        displayDates: [effectiveAnchorDate],
+        urlDate: effectiveAnchorDate,
+      };
     case "week": {
       const displayDates = getTaipeiWeek(effectiveAnchorDate);
       return { displayDates, urlDate: urlDate(displayDates) };

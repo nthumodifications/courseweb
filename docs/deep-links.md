@@ -158,7 +158,7 @@ Duplicate parameters: `ignored`.
 | Parameter | Description | Accepted values | Example |
 | --- | --- | --- | --- |
 | `date` | 台北時區的有效日期，作為檢視錨點。 A valid Taipei-time date used as the view anchor. | pattern: `\d{4}-\d{2}-\d{2}` | `2026-10-24` |
-| `view` | 行事曆檢視模式。 Calendar display mode. | `week`, `month`, `upcoming` | `month` |
+| `view` | 行事曆檢視模式。 Calendar display mode. | `day`, `week`, `month`, `upcoming` | `month` |
 
 Examples:
 

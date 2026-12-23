@@ -1,4 +1,7 @@
-import { addMinutes } from "date-fns";
+import { CAMPUS_BUILDING_IDENTITIES } from "@courseweb/shared";
+import { nextHalfHour } from "./calendarLayout";
+import { getTaipeiDay, getTaipeiWeek } from "@/helpers/dates";
+
 import {
   cn,
   Popover,
@@ -14,8 +17,7 @@ import {
   SelectValue,
   Button,
   Textarea,
-  getNearestTime,
-  ScrollArea,
+  TimePickerInput,
   RadioGroup,
   RadioGroupItem,
   Label,
@@ -132,7 +134,7 @@ const AccessibleColorPicker = ({
           aria-checked={swatchColor === color}
           aria-label={colorLabel(swatchColor)}
           tabIndex={index === activeIndex ? 0 : -1}
-          className="h-7 w-7 rounded-full border-2 border-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="h-7 w-7 rounded-full border-2 border-background aria-checked:ring-2 aria-checked:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           style={{ backgroundColor: swatchColor }}
           onClick={() => {
             setActiveIndex(index);
@@ -187,7 +189,7 @@ const EventDatePicker = ({
       </FormControl>
     </PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent className="w-auto p-0">
+      <PopoverContent className="w-auto p-1">
         <ShadcnCalendar
           mode="single"
           selected={value ? toTaipeiWallClock(value) : undefined}
@@ -215,16 +217,13 @@ export const EventForm = ({
   const { labels } = useCalendar();
   const { language } = useSettings();
   const dict = useDictionary();
-  const minuteStep = 15;
-  // Track initialization state outside of the form
-  const [hasInitialized, setHasInitialized] = useState(false);
-
   // Event generation logic moved from AddEventButton
   const generateEmptyEvent = useCallback(
     () => ({
       id: uuidv4(),
-      title: undefined,
-      details: undefined,
+      title: "",
+      location: "",
+      details: "",
       allDay: true,
       start: startOfTaipeiDay(new Date()),
       end: endOfTaipeiDay(new Date()),
@@ -249,58 +248,38 @@ export const EventForm = ({
     };
   }, [defaultEvent, generateEmptyEvent]);
 
-  // Form setup moved from AddEventButton
+  const defaults = useMemo(() => {
+    const event = mergedDefaultEvent ?? generateEmptyEvent();
+    return { ...event, repeat: event.repeat ?? { type: null } };
+  }, [mergedDefaultEvent, generateEmptyEvent]);
   const form = useForm<z.infer<typeof eventFormSchema>>({
     resolver: zodResolver(eventFormSchema),
-    defaultValues: useMemo(() => {
-      if (mergedDefaultEvent) {
-        return {
-          ...mergedDefaultEvent,
-          repeat:
-            mergedDefaultEvent.repeat === null
-              ? { type: null }
-              : mergedDefaultEvent.repeat,
-        };
-      }
-      return {
-        ...generateEmptyEvent(),
-        repeat: { type: null },
-      };
-    }, [mergedDefaultEvent, generateEmptyEvent]),
+    defaultValues: defaults,
     mode: "onChange",
   });
-
-  // Reset form only when the dialog is opened or when defaultEvent intentionally changes
+  // Calendar queries may refresh while the user is editing.
+  const initialized = useRef<string>();
   useEffect(() => {
-    if (open) {
-      const initialValues = mergedDefaultEvent
-        ? {
-            ...mergedDefaultEvent,
-            repeat:
-              mergedDefaultEvent.repeat === null
-                ? { type: null }
-                : mergedDefaultEvent.repeat,
-          }
-        : {
-            ...generateEmptyEvent(),
-            repeat: { type: null },
-          };
-
-      form.reset(initialValues);
-      // Explicitly set hasInitialized to true if we have a defaultEvent with start/end
-      if (mergedDefaultEvent?.start && mergedDefaultEvent?.end) {
-        setHasInitialized(true);
-      }
+    if (!open) {
+      initialized.current = undefined;
+      return;
     }
-  }, [open, mergedDefaultEvent, generateEmptyEvent]); // Include entire mergedDefaultEvent to catch any changes
+    const key = defaultEvent?.id ?? "new";
+    if (initialized.current !== key) {
+      initialized.current = key;
+      form.reset(defaults);
+    }
+  }, [open, form, defaults, defaultEvent?.id]);
 
   // Form submission handler
   const handleSubmit = (data: z.infer<typeof eventFormSchema>) => {
     const eventDef: CalendarEvent = {
       ...data,
+      location: data.location ?? "",
+      details: data.details ?? "",
       repeat: data.repeat.type == null ? null : data.repeat,
     };
-    onSubmit(eventDef);
+    return onSubmit(eventDef);
   };
 
   // Watch key form values
@@ -308,105 +287,35 @@ export const EventForm = ({
   const repeatType = useWatch({ control: form.control, name: "repeat.type" });
   const repeatMode = useWatch({ control: form.control, name: "repeat.mode" });
 
-  // Initialize time settings once when component mounts and only for new events
-  useEffect(() => {
-    // Only run this once on first opening if no default event was provided
-    // And only if we haven't initialized before
-    if (!defaultEvent && open && !hasInitialized) {
-      // Check if defaultEvent has start/end times before setting defaults
-      // This is critical to prevent overwrites
-      const currentStart = form.getValues("start");
-      const currentEnd = form.getValues("end");
-
-      // Only initialize if we don't have valid times already
-      if (
-        !currentStart ||
-        !currentEnd ||
-        (toTaipeiWallClock(currentStart).getHours() === 0 &&
-          toTaipeiWallClock(currentStart).getMinutes() === 0 &&
-          toTaipeiWallClock(currentEnd).getHours() === 23 &&
-          toTaipeiWallClock(currentEnd).getMinutes() === 59)
-      ) {
-        const nearestTime = getNearestTime(
-          toTaipeiWallClock(new Date()),
-          minuteStep,
-        );
-        const defaultStart = setTaipeiWallClock(new Date(), nearestTime);
-        const defaultEnd = addMinutes(defaultStart, 30);
-
-        if (!allDay) {
-          form.setValue("start", defaultStart);
-          form.setValue("end", defaultEnd);
-          form.trigger(["start", "end"]);
-        }
-      }
-
-      // Mark as initialized regardless to prevent future attempts
-      setHasInitialized(true);
+  const startDate = useWatch({ control: form.control, name: "start" });
+  const savedRange = useRef<{ start: Date; end: Date } | null>(null);
+  function toggleDay(checked: boolean) {
+    const { start, end } = form.getValues();
+    if (checked) {
+      savedRange.current = { start, end };
+      form.setValue("start", startOfTaipeiDay(start));
+      form.setValue("end", endOfTaipeiDay(end));
+    } else {
+      const prior = savedRange.current;
+      const rounded = nextHalfHour(new Date());
+      const base = prior?.start ?? rounded;
+      const clock = toTaipeiWallClock(base);
+      const first =
+        !prior && getTaipeiDateKey(start) === getTaipeiDateKey(new Date())
+          ? rounded
+          : setTaipeiWallClock(start, {
+              hours: clock.getHours(),
+              minutes: clock.getMinutes(),
+            });
+      form.setValue("start", first);
+      form.setValue(
+        "end",
+        new Date(+first + (prior ? +prior.end - +prior.start : 3600000)),
+      );
     }
-  }, [open, defaultEvent, hasInitialized, form, allDay, minuteStep]);
-
-  // Reset initialized state when dialog closes
-  useEffect(() => {
-    if (!open) {
-      setHasInitialized(false);
-    }
-  }, [open]);
-
-  // Handle allDay toggle changes
-  useEffect(() => {
-    // Only run this when allDay changes and after initialization
-    if (form.getValues("start") && form.getValues("end") && hasInitialized) {
-      // Store the current values to preserve when toggling
-      const currentStart = form.getValues("start");
-      const currentEnd = form.getValues("end");
-
-      if (allDay) {
-        // Convert to all day event - set to start of day and end of day
-        // but preserve the date
-        form.setValue("start", startOfTaipeiDay(currentStart));
-        form.setValue("end", endOfTaipeiDay(currentEnd));
-      } else {
-        // Convert from all day to specific time
-        const currentTime = toTaipeiWallClock(new Date());
-
-        // If we have defaultEvent with specific times, prioritize those times
-        if (defaultEvent?.start && defaultEvent?.end && !defaultEvent.allDay) {
-          // Use the time portion from defaultEvent but keep current date
-          form.setValue(
-            "start",
-            setTaipeiWallClock(currentStart, {
-              hours: toTaipeiWallClock(defaultEvent.start).getHours(),
-              minutes: toTaipeiWallClock(defaultEvent.start).getMinutes(),
-            }),
-          );
-
-          form.setValue(
-            "end",
-            setTaipeiWallClock(currentEnd, {
-              hours: toTaipeiWallClock(defaultEvent.end).getHours(),
-              minutes: toTaipeiWallClock(defaultEvent.end).getMinutes(),
-            }),
-          );
-        } else {
-          // Otherwise, use current time
-          const defaultStart = setTaipeiWallClock(currentStart, {
-            hours: currentTime.getHours(),
-            minutes:
-              Math.floor(currentTime.getMinutes() / minuteStep) * minuteStep,
-            seconds: 0,
-            milliseconds: 0,
-          });
-
-          form.setValue("start", defaultStart);
-          form.setValue("end", addMinutes(defaultStart, 30));
-        }
-      }
-
-      form.trigger(["start", "end"]);
-    }
-  }, [allDay, hasInitialized, defaultEvent]); // Add dependencies on hasInitialized and defaultEvent
-
+    form.setValue("allDay", checked);
+    void form.trigger(["start", "end"]);
+  }
   // Handle repeat type changes
   useEffect(() => {
     if (repeatType) {
@@ -428,6 +337,7 @@ export const EventForm = ({
       form.setValue("repeat.value", undefined!);
       form.setValue("repeat.mode", undefined!);
     }
+    void form.trigger("repeat");
   }, [repeatType]); // Only dependency is repeatType
 
   // Handle repeat mode changes
@@ -438,152 +348,95 @@ export const EventForm = ({
       // Set appropriate count value
       const countValue =
         defaultEvent?.repeat?.mode === "count" ? defaultEvent.repeat.value : 1;
-      form.setValue("repeat.value", countValue);
+      form.setValue("repeat.value", countValue, { shouldValidate: true });
     } else if (repeatMode === "date") {
       // Set appropriate date value
       const dateValue =
         defaultEvent?.repeat?.mode === "date"
           ? defaultEvent.repeat.value
-          : addTaipeiDays(new Date(), 7).getTime(); // Default to one week in the future
-      form.setValue("repeat.value", dateValue);
+          : addTaipeiDays(form.getValues("start"), 7).getTime(); // Default to one week in the future
+      form.setValue("repeat.value", dateValue, { shouldValidate: true });
     }
   }, [repeatMode]); // Only dependency is repeatMode
 
-  // Date/time pickers for non-all-day events
   const renderTimeDatePicker = () => (
-    <div className="grid grid-cols-1 gap-4">
-      <FormField
-        control={form.control}
-        name="start"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{dict.calendar.form.start}</FormLabel>
-            <div className="flex flex-row space-x-2">
-              <EventDatePicker
-                value={field.value}
-                dateFormat="yyyy-LL-dd (EE)"
-                locale={getLocale(language)}
-                placeholder={dict.calendar.form.pick_date}
-                className="flex-1 justify-start text-left font-normal"
-                onSelect={(date) => {
-                  // Preserve time when changing date
-                  const currentTime = toTaipeiWallClock(field.value);
-                  const newDate = setTaipeiWallClock(
-                    fromTaipeiCalendarDate(date),
-                    {
-                      hours: currentTime.getHours(),
-                      minutes: currentTime.getMinutes(),
-                    },
-                  );
-
-                  // Calculate difference to maintain duration
-                  const diff =
-                    form.getValues("end").getTime() - field.value.getTime();
-
-                  field.onChange(newDate);
-                  form.setValue("end", new Date(newDate.getTime() + diff));
-                  form.trigger("end");
-                }}
-              />
-
-              <FormControl>
-                <Input
-                  type="time"
-                  onChange={(e) => {
-                    const [hours, minutes] = e.target.value
-                      .split(":")
-                      .map(Number);
-                    if (Number.isNaN(hours) || Number.isNaN(minutes)) return;
-
-                    // Create new date with updated time
-                    const newTime = setTaipeiWallClock(field.value, {
-                      hours,
-                      minutes,
-                    });
-
-                    // Maintain event duration
-                    const duration =
-                      form.getValues("end").getTime() - field.value.getTime();
-                    const newEndTime = new Date(newTime.getTime() + duration);
-
-                    // Update form values
-                    field.onChange(newTime);
-
-                    // Make sure end time doesn't exceed day boundary
-                    if (
-                      newEndTime.getTime() > endOfTaipeiDay(newTime).getTime()
-                    ) {
-                      form.setValue("end", endOfTaipeiDay(newTime));
-                    } else {
-                      form.setValue("end", newEndTime);
+    <div className="space-y-2">
+      {(["start", "end"] as const).map((name) => (
+        <FormField
+          key={name}
+          control={form.control}
+          name={name}
+          render={({ field }) => {
+            const change = (value: Date) => {
+              const duration = +form.getValues("end") - +field.value;
+              field.onChange(value);
+              if (name === "start")
+                form.setValue(
+                  "end",
+                  new Date(+value + Math.max(900000, duration)),
+                );
+              void form.trigger("end");
+            };
+            const clock = toTaipeiWallClock(field.value);
+            return (
+              <FormItem>
+                <div className="flex items-center gap-1.5">
+                  <FormLabel className="shrink-0">
+                    {dict.calendar.form[name]}
+                  </FormLabel>
+                  <EventDatePicker
+                    value={field.value}
+                    dateFormat="yyyy-MM-dd"
+                    locale={getLocale(language)}
+                    placeholder={dict.calendar.form.pick_date}
+                    className="min-w-0 flex-1 px-1 font-normal"
+                    onSelect={(date) =>
+                      change(
+                        setTaipeiWallClock(fromTaipeiCalendarDate(date), {
+                          hours: clock.getHours(),
+                          minutes: clock.getMinutes(),
+                        }),
+                      )
                     }
-
-                    form.trigger("end");
-                  }}
-                  value={formatTaipei(field.value, "HH:mm")}
-                />
-              </FormControl>
-            </div>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-
-      <FormField
-        control={form.control}
-        name="end"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{dict.calendar.form.end}</FormLabel>
-            <div className="flex flex-row space-x-2">
-              <EventDatePicker
-                value={field.value}
-                dateFormat="yyyy-LL-dd (EE)"
-                locale={getLocale(language)}
-                placeholder={dict.calendar.form.pick_date}
-                className="flex-1 justify-start text-left font-normal"
-                onSelect={(date) => {
-                  // Preserve time when changing date
-                  const currentTime = toTaipeiWallClock(field.value);
-                  field.onChange(
-                    setTaipeiWallClock(fromTaipeiCalendarDate(date), {
-                      hours: currentTime.getHours(),
-                      minutes: currentTime.getMinutes(),
-                    }),
-                  );
-                }}
-              />
-
-              <FormControl>
-                <Input
-                  type="time"
-                  onChange={(e) => {
-                    const [hours, minutes] = e.target.value
-                      .split(":")
-                      .map(Number);
-                    if (Number.isNaN(hours) || Number.isNaN(minutes)) return;
-
-                    // Create new date with updated time
-                    const newTime = setTaipeiWallClock(field.value, {
-                      hours,
-                      minutes,
-                    });
-                    field.onChange(newTime);
-                  }}
-                  value={formatTaipei(field.value, "HH:mm")}
-                />
-              </FormControl>
-            </div>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+                  />
+                  {(["hours", "minutes"] as const).map((part) => (
+                    <span key={part} className="flex items-center gap-1">
+                      {part === "minutes" && ":"}
+                      <TimePickerInput
+                        className="w-11 px-1"
+                        aria-label={
+                          dict.calendar.form[name] + " " + dict.calendar[part]
+                        }
+                        picker={part}
+                        date={clock}
+                        setDate={(date) =>
+                          date &&
+                          change(
+                            setTaipeiWallClock(field.value, {
+                              hours: date.getHours(),
+                              minutes: date.getMinutes(),
+                            }),
+                          )
+                        }
+                      />
+                    </span>
+                  ))}
+                </div>
+                {name === "end" && form.formState.errors.end && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {dict.calendar.end_error}
+                  </p>
+                )}
+              </FormItem>
+            );
+          }}
+        />
+      ))}
     </div>
   );
 
-  // Date pickers for all-day events
   const renderAllDayDatePicker = () => (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-2 gap-2">
       <FormField
         control={form.control}
         name="start"
@@ -592,10 +445,10 @@ export const EventForm = ({
             <FormLabel>{dict.calendar.form.start_date}</FormLabel>
             <EventDatePicker
               value={field.value}
-              dateFormat="yyyy-LL-dd (EE)"
+              dateFormat="yyyy-MM-dd"
               locale={getLocale(language)}
               placeholder={dict.calendar.form.pick_date}
-              className="w-full justify-start text-left font-normal"
+              className="w-full justify-start px-2 text-left font-normal"
               onSelect={(date) => {
                 // Calculate current event duration in days
                 const diffInDays = differenceInTaipeiCalendarDays(
@@ -611,7 +464,7 @@ export const EventForm = ({
 
                 field.onChange(startDate);
                 form.setValue("end", endDate);
-                form.trigger("end");
+                void form.trigger("end");
               }}
             />
             <FormMessage />
@@ -627,10 +480,10 @@ export const EventForm = ({
             <FormLabel>{dict.calendar.form.end_date}</FormLabel>
             <EventDatePicker
               value={field.value}
-              dateFormat="yyyy-LL-dd (EE)"
+              dateFormat="yyyy-MM-dd"
               locale={getLocale(language)}
               placeholder={dict.calendar.form.pick_date}
-              className="w-full justify-start text-left font-normal"
+              className="w-full justify-start px-2 text-left font-normal"
               onSelect={(date) => {
                 // Ensure end date is not before start date
                 const startDate = form.getValues("start");
@@ -659,7 +512,48 @@ export const EventForm = ({
 
     return (
       <>
-        {/* Interval setting */}
+        {repeatType === "weekly" && (
+          <FormField
+            control={form.control}
+            name="repeat.weekdays"
+            render={({ field }) => (
+              <fieldset>
+                <legend className="text-sm font-medium">
+                  {dict.calendar.weekdays}
+                </legend>
+                <div className="mt-2 grid grid-cols-7 gap-1">
+                  {getTaipeiWeek(startDate).map((date, i) => {
+                    const selected = field.value ?? [];
+                    const anchor = i === getTaipeiDay(startDate);
+                    const active = anchor || selected.includes(i);
+                    return (
+                      <Button
+                        key={i}
+                        type="button"
+                        disabled={anchor}
+                        aria-pressed={active}
+                        variant={active ? "default" : "secondary"}
+                        className="px-1 text-xs"
+                        onClick={() =>
+                          field.onChange(
+                            active
+                              ? selected.filter((day) => day !== i)
+                              : [...selected, i],
+                          )
+                        }
+                      >
+                        {formatTaipei(date, "EEE", {
+                          locale: getLocale(language),
+                        })}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+          />
+        )}
+
         <FormField
           control={form.control}
           name="repeat.interval"
@@ -743,7 +637,7 @@ export const EventForm = ({
                                   }}
                                 />
                               </FormControl>
-                              <FormMessage />
+                              {repeatMode === "count" && <FormMessage />}
                             </>
                           )}
                         />
@@ -785,7 +679,12 @@ export const EventForm = ({
                                   )
                                 }
                               />
-                              <FormMessage />
+                              {repeatMode === "date" &&
+                                form.formState.errors.repeat && (
+                                  <span className="text-sm text-destructive">
+                                    {dict.calendar.until_error}
+                                  </span>
+                                )}
                             </>
                           )}
                         />
@@ -806,10 +705,10 @@ export const EventForm = ({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(handleSubmit)}
-        className="flex flex-col space-y-6"
+        className="flex min-h-0 flex-col gap-3"
       >
-        <ScrollArea className="max-h-[80dvh]">
-          <div className="space-y-4 p-1">
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <div className="space-y-3 p-1">
             {/* Title */}
             <FormField
               control={form.control}
@@ -819,11 +718,16 @@ export const EventForm = ({
                   <FormLabel>{dict.calendar.form.title}</FormLabel>
                   <FormControl>
                     <Input
+                      required
                       placeholder={dict.calendar.form.event_title}
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage />
+                  {form.formState.errors.title && (
+                    <p role="alert" className="text-destructive text-sm">
+                      {dict.calendar.title_required}
+                    </p>
+                  )}
                 </FormItem>
               )}
             />
@@ -837,6 +741,7 @@ export const EventForm = ({
                   <FormLabel>{dict.calendar.form.location}</FormLabel>
                   <FormControl>
                     <Input
+                      list="calendar-buildings"
                       placeholder={dict.calendar.form.location}
                       {...field}
                     />
@@ -846,17 +751,23 @@ export const EventForm = ({
               )}
             />
 
-            {/* All Day Toggle */}
+            <datalist id="calendar-buildings">
+              {CAMPUS_BUILDING_IDENTITIES.map((b) => (
+                <option
+                  key={b.id}
+                  value={b.names[language === "en" ? "en" : "zh"]}
+                >
+                  {b.venue.code}
+                </option>
+              ))}
+            </datalist>
             <FormField
               control={form.control}
               name="allDay"
               render={({ field }) => (
                 <FormItem className="flex flex-row items-center space-y-0 gap-2">
                   <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
+                    <Switch checked={field.value} onCheckedChange={toggleDay} />
                   </FormControl>
                   <FormLabel className="cursor-pointer">
                     {dict.calendar.form.all_day}
@@ -989,7 +900,7 @@ export const EventForm = ({
                     <Textarea
                       placeholder={dict.calendar.form.add_details}
                       {...field}
-                      className="min-h-[100px]"
+                      className="min-h-16"
                     />
                   </FormControl>
                   <FormMessage />
@@ -997,9 +908,13 @@ export const EventForm = ({
               )}
             />
           </div>
-        </ScrollArea>
+        </div>
 
-        <Button type="submit" disabled={!form.formState.isValid}>
+        <Button
+          className="shrink-0"
+          type="submit"
+          disabled={!form.formState.isValid || form.formState.isSubmitting}
+        >
           {dict.calendar.form.save_event}
         </Button>
       </form>

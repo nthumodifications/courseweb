@@ -16,7 +16,6 @@ import {
 } from "@/components/Calendar/calendar.types";
 import { useRxCollection, useRxQuery } from "rxdb-hooks";
 import {
-  getDiffFunction,
   getActualEndDate,
   getRepeatDefinitionBefore,
   reanchorSeriesEdit,
@@ -109,7 +108,7 @@ export const calendarContext = createContext<
   removeEvent: async () => {},
   updateEvent: async () => {},
   displayContainer: { current: null },
-  HOUR_HEIGHT: 48,
+  HOUR_HEIGHT: 64,
   labels: [],
   eventSyncReady: false,
   timetableSyncReady: false,
@@ -121,7 +120,7 @@ export const calendarContext = createContext<
 export const useCalendar = () => useContext(calendarContext);
 
 export const useCalendarProvider = () => {
-  const [HOUR_HEIGHT] = useState(48);
+  const [HOUR_HEIGHT] = useState(64);
   const [labels] = useState([
     "Event",
     "Course",
@@ -525,8 +524,12 @@ export const useCalendarProvider = () => {
         case UpdateType.FOLLOWING: {
           // Keep only the occurrences before the selected one. Count rules
           // must remain counts; their value is not a timestamp.
-          const { displayStart, ...originalEvent } = event;
-          const repeatBefore = getRepeatDefinitionBefore(event, displayStart);
+          const originalEvent = events.find((item) => item.id === event.id);
+          if (!originalEvent) return;
+          const repeatBefore = getRepeatDefinitionBefore(
+            originalEvent,
+            event.displayStart,
+          );
           if (!repeatBefore) {
             await eventsCol!.findOne(event.id).remove();
             break;
@@ -625,34 +628,24 @@ export const useCalendarProvider = () => {
               actualEnd: getActualEndDate(newEvent2),
             },
           });
-          let newEvent3;
-          if (oldEvent.repeat.mode == "count") {
-            //if oldEvent was using count, find how many counts to subtract
-            //oldEvent.start => newEvent.start = x * interval
-            const interval = oldEvent.repeat.interval || 1;
-            const x = Math.floor(
-              getDiffFunction(oldEvent.repeat.type)(
-                newEvent.start,
-                oldEvent.start,
-              ) / interval,
-            );
-            newEvent3 = {
-              ...newEvent,
-              id: newEvent.id + newEvent.start.toISOString(),
-              parentId: newEvent.id,
-              repeat: {
-                ...oldEvent.repeat,
-                value: oldEvent.repeat.value - x,
-              },
-            };
-          } else {
-            newEvent3 = {
-              ...newEvent,
-              id: newEvent.id + newEvent.start.toISOString(),
-              parentId: newEvent.id,
-              repeat: oldEvent.repeat,
-            };
+          const before = getRepeatDefinitionBefore(
+            oldEvent,
+            operationEvent.displayStart,
+          );
+          const repeat = { ...newEvent.repeat };
+          if (
+            repeat.mode === "count" &&
+            before?.mode === "count" &&
+            repeat.value === oldEvent.repeat.value
+          ) {
+            repeat.value = Math.max(1, repeat.value - before.value);
           }
+          const newEvent3 = {
+            ...newEvent,
+            id: newEvent.id + newEvent.start.toISOString(),
+            parentId: newEvent.id,
+            repeat,
+          };
           await eventsCol!.insert({
             ...serializeEvent(newEvent3),
             courseId: newEvent3.courseId ?? null,

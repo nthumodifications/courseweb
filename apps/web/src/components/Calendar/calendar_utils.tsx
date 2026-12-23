@@ -64,6 +64,7 @@ export const eventsToDisplay = (
         ) {
           newEvents.push({
             ...event,
+            occurrenceStart: newStart,
             displayStart: new Date(
               Math.max(newStart.getTime(), start.getTime()),
             ),
@@ -144,6 +145,13 @@ const isExcludedOccurrence = (event: CalendarEvent, start: Date) =>
     (excludedDate) => taipeiDateKey(excludedDate) === taipeiDateKey(start),
   );
 
+function weeklyOffsets(event: CalendarEvent, anchor: Date) {
+  const days = event.repeat?.weekdays ?? [];
+  return [
+    ...new Set([0, ...days.map((day) => (day - anchor.getDay() + 7) % 7)]),
+  ].sort((a, b) => a - b);
+}
+
 /**
  * Return the occurrence at a zero-based series index.
  *
@@ -160,8 +168,16 @@ const getOccurrenceStart = (event: CalendarEvent, index: number) => {
   switch (event.repeat?.type) {
     case "daily":
       return fromTaipeiWallClock(addDays(anchorWall, index * interval));
-    case "weekly":
-      return fromTaipeiWallClock(addWeeks(anchorWall, index * interval));
+    case "weekly": {
+      const offsets = weeklyOffsets(event, anchorWall);
+      const week = Math.floor(index / offsets.length);
+      return fromTaipeiWallClock(
+        addDays(
+          anchorWall,
+          week * 7 * interval + offsets[index % offsets.length],
+        ),
+      );
+    }
     case "monthly": {
       const targetMonth = addMonths(startOfMonth(anchorWall), index * interval);
       const targetDay = Math.min(
@@ -216,8 +232,10 @@ const getEstimatedOccurrenceIndex = (event: CalendarEvent, date: Date) => {
         differenceInCalendarDays(dateWall, anchorWall) / interval,
       );
     case "weekly":
-      return Math.floor(
-        differenceInCalendarDays(dateWall, anchorWall) / (7 * interval),
+      return (
+        Math.floor(
+          differenceInCalendarDays(dateWall, anchorWall) / (7 * interval),
+        ) * weeklyOffsets(event, anchorWall).length
       );
     case "monthly":
       return Math.floor(

@@ -2384,7 +2384,7 @@
     "add_event": "Add Event",
     "accessibility": {
       "calendar": "Calendar",
-      "shortcuts": "Calendar keyboard shortcuts: Arrow keys scroll or change the period, T goes to today, W shows the week, and M shows the month.",
+      "shortcuts": "Calendar keyboard shortcuts: Arrow keys scroll or change the period, T goes to today, W shows the week, and M shows the month. D for day view.",
       "previous_period": "Previous period",
       "next_period": "Next period",
       "today": "Go to today",
@@ -2392,7 +2392,7 @@
       "view_week": "Show week view",
       "view_month": "Show month view",
       "select_period": "Select calendar date",
-      "open_day": "Open week for {date}",
+      "open_day": "View events on {date}",
       "create_event_on_date": "Create event on {date}"
     },
     "updating": "Updating data",
@@ -2502,7 +2502,27 @@
     },
     "minified": {
       "no_events": "No upcoming events"
-    }
+    },
+    "day": "Day view",
+    "more": "more",
+    "search": "Search events or places",
+    "empty": "No matching events",
+    "free": "No upcoming events",
+    "offline": "Offline · Showing saved events",
+    "failed": "Could not refresh",
+    "duplicate": "Duplicate event",
+    "copy": "Copy event details",
+    "copied": "Event details copied",
+    "course": "Course details",
+    "collapse": "Collapse",
+    "school": "Academic",
+    "title_required": "Enter an event title",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "weekdays": "Repeat on",
+    "period": "MMMM yyyy",
+    "end_error": "End must be after start",
+    "until_error": "Repeat end must be on or after the start date"
   },
   "cancel": "Cancel",
   "privacy_policy": "Privacy Policy",

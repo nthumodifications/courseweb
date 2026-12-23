@@ -1,5 +1,5 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useCallback } from "react";
 import { useLocalStorage } from "usehooks-ts";
 import useSyncedStorage from "@/hooks/useSyncedStorage";
 import {
@@ -19,6 +19,8 @@ import {
 } from "./externalCalendars";
 import type { CalendarEventInternal } from "./calendar.types";
 
+// Let React Query structurally share the result array across parent renders.
+const stableResults = <T>(values: T[]) => values;
 export async function loadFeed(
   source: string | File,
   signal?: AbortSignal,
@@ -87,7 +89,7 @@ export function useExternalCalendars(
       query.state.error != null ? ("always" as const) : true,
     gcTime: 7 * 86400000,
   }));
-  const results = useQueries({ queries });
+  const results = useQueries({ queries, combine: stableResults });
   async function refresh(i: number) {
     const { queryKey } = queries[i];
     await client.cancelQueries({ queryKey });
@@ -113,25 +115,40 @@ export function useExternalCalendars(
   }
   const min = +startOfTaipeiDay(first),
     max = +addTaipeiDays(startOfTaipeiDay(last), 1);
-  const events = results.flatMap((result, i): CalendarEventInternal[] => {
-    const calendar = calendars[i];
-    if (!queries[i].enabled || !result.data) return [];
-    return result.data.events
-      .filter(
-        (item) => Date.parse(item.end) > min && Date.parse(item.start) < max,
-      )
-      .map((item) => {
-        const fields = eventFields(item, calendar.name, calendar.color);
-        return {
-          ...fields,
-          id: `external-${calendar.id}-${item.uid}-${item.start}`,
-          actualEnd: fields.end,
-          readonly: true,
-          external: { name: calendar.name, url: item.url },
-        };
-      });
-  });
-  return { calendars, save, events, results, refresh, update };
+  const collect = useCallback(
+    (all: boolean) =>
+      results.flatMap((result, i): CalendarEventInternal[] => {
+        const calendar = calendars[i];
+        if (!visibleFeed(calendar, today) || !result.data) return [];
+        return result.data.events
+          .filter(
+            (item) =>
+              all ||
+              (Date.parse(item.end) > min && Date.parse(item.start) < max),
+          )
+          .map((item) => {
+            const fields = eventFields(item, calendar.name, calendar.color);
+            return {
+              ...fields,
+              id: `external-${calendar.id}-${item.uid}-${item.start}`,
+              actualEnd: fields.end,
+              readonly: true,
+              external: { name: calendar.name, url: item.url },
+            };
+          });
+      }),
+    [results, calendars, today, min, max],
+  );
+  const events = useMemo(() => collect(false), [collect]);
+  return {
+    calendars,
+    save,
+    events,
+    results,
+    refresh,
+    update,
+    allEvents: () => collect(true),
+  };
 }
 export function useEventsWithSubscriptions(
   local: CalendarEventInternal[],
@@ -140,7 +157,14 @@ export function useEventsWithSubscriptions(
   today = false,
 ) {
   const [mine] = useMyEvents();
-  const { events } = useExternalCalendars(first, last, today);
-  const own = mine ? local : local.filter((event) => event.courseId);
-  return events.length ? [...own, ...events] : own;
+  const { events, results } = useExternalCalendars(first, last, today);
+  const combined = useMemo(() => {
+    const own = mine ? local : local.filter((event) => event.courseId);
+    return events.length ? [...own, ...events] : own;
+  }, [events, local, mine]);
+  return {
+    combined,
+    loading: results.some((r) => r.isLoading),
+    failed: results.some((r) => r.isError && r.fetchStatus !== "paused"),
+  };
 }

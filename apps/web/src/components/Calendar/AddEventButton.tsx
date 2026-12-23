@@ -1,5 +1,12 @@
-import { PropsWithChildren, RefObject, useEffect, useRef, useState } from "react";
 import {
+  PropsWithChildren,
+  RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  toast,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -51,16 +58,20 @@ export const AddEventButton = ({
   };
 
   // Handle form submission from EventForm
-  const handleSubmit = (eventData: CalendarEvent) => {
-    onEventAdded(eventData);
-    setOpen(false);
+  const handleSubmit = async (eventData: CalendarEvent) => {
+    try {
+      await onEventAdded(eventData);
+      setOpen(false);
+    } catch {
+      toast({ title: dict.common.error, variant: "destructive" });
+    }
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen} modal={true}>
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent
-        className="p-0 flex max-h-[90vh] overflow-hidden"
+        className="flex max-h-[92dvh] overflow-hidden p-1 outline-none max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:w-full"
         onCloseAutoFocus={(event) => {
           if (children) return;
           const focusTarget =
@@ -71,14 +82,17 @@ export const AddEventButton = ({
           }
         }}
       >
-        <div className="p-4 md:p-6 w-full gap-4 flex flex-col">
+        <div
+          className="flex min-h-0 w-full flex-col gap-3 px-4 pt-4 sm:px-6 sm:pt-6 pb-4"
+          style={{ paddingBottom: "max(1rem,env(safe-area-inset-bottom))" }}
+        >
           <DialogHeader>
             <DialogTitle>
               {defaultEvent?.id
                 ? dict.calendar.event.edit
                 : dict.calendar.add_event}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="sr-only">
               {dict.calendar.event.form_description}
             </DialogDescription>
           </DialogHeader>
