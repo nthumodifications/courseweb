@@ -26,15 +26,17 @@ export const renderTimetableSlot = (
           <TimetableSlotVertical
             course={course}
             tableDim={tableDim}
-            fraction={course.fraction}
-            fractionIndex={course.fractionIndex}
+            stackOffset={course.stackOffset}
+            stackSize={course.stackSize}
+            stackLayer={course.stackLayer}
           />
         ) : (
           <TimetableSlotHorizontal
             course={course}
             tableDim={tableDim}
-            fraction={course.fraction}
-            fractionIndex={course.fractionIndex}
+            stackOffset={course.stackOffset}
+            stackSize={course.stackSize}
+            stackLayer={course.stackLayer}
           />
         )}
       </TimetableCustomItemDrawer>
@@ -50,15 +52,17 @@ export const renderTimetableSlot = (
         <TimetableSlotVertical
           course={course}
           tableDim={tableDim}
-          fraction={course.fraction}
-          fractionIndex={course.fractionIndex}
+          stackOffset={course.stackOffset}
+          stackSize={course.stackSize}
+          stackLayer={course.stackLayer}
         />
       ) : (
         <TimetableSlotHorizontal
           course={course}
           tableDim={tableDim}
-          fraction={course.fraction}
-          fractionIndex={course.fractionIndex}
+          stackOffset={course.stackOffset}
+          stackSize={course.stackSize}
+          stackLayer={course.stackLayer}
         />
       )}
     </TimetableItemDrawer>
