@@ -12,7 +12,7 @@ import { toPrettySemester } from "@/helpers/semester";
 import { semesterInfo } from "@courseweb/shared";
 import useDictionary from "@/dictionaries/useDictionary";
 import { shouldDefaultSemester } from "./semesterDefault";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import { useStartingSemester } from "./searchSemester";
 
 const SemesterSelector = () => {
   const dict = useDictionary();
@@ -24,7 +24,7 @@ const SemesterSelector = () => {
     attribute: "semester",
   });
   const selectedSemester = items.find((item) => item.isRefined)?.value;
-  const defaultSemester = useDefaultSemesterId();
+  const defaultSemester = useStartingSemester();
 
   useEffect(() => {
     if (

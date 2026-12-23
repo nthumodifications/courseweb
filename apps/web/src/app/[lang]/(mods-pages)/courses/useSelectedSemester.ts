@@ -1,6 +1,6 @@
 import { useInstantSearch } from "react-instantsearch";
 import useCustomMenu from "./useCustomMenu";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import { useStartingSemester } from "./searchSemester";
 
 /**
  * The semester the course search is showing.
@@ -13,7 +13,7 @@ import { useDefaultSemesterId } from "@/hooks/useSemesters";
  * or the selector straight away.
  */
 const useSelectedSemester = () => {
-  const defaultSemester = useDefaultSemesterId();
+  const defaultSemester = useStartingSemester();
   const { items } = useCustomMenu({ attribute: "semester" });
   const { indexUiState } = useInstantSearch();
   return (

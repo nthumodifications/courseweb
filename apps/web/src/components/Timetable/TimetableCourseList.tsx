@@ -136,11 +136,13 @@ const CourseSearchContainerLazy = lazyWithRetry(
 );
 export const CourseSearchContainerDynamic = ({
   contained = false,
+  semester,
 }: {
   contained?: boolean;
+  semester?: string;
 }) => (
   <Suspense fallback={<Loader2 className="w-4 h-4 animate-spin" />}>
-    <CourseSearchContainerLazy contained={contained} />
+    <CourseSearchContainerLazy contained={contained} semester={semester} />
   </Suspense>
 );
 

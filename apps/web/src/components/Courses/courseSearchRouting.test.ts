@@ -33,6 +33,30 @@ describe("course search history routing", () => {
     expect(router.read()).toEqual({ nthu_courses: { menu } });
   });
 
+  test("a host semester replaces the one left in the URL, on the first read only", () => {
+    active = installTestDom("/zh/timetable");
+    const { window: browser } = active.dom;
+    const left = {
+      menu: { semester: "11510", department: "CS" },
+      page: 3,
+    };
+    router = createCourseSearchRouter(browser);
+    window.history.replaceState(
+      null,
+      "",
+      router.createURL({ nthu_courses: left }),
+    );
+    router.dispose();
+
+    router = createCourseSearchRouter(browser, "11520");
+    expect(router.read()).toEqual({
+      nthu_courses: { menu: { semester: "11520", department: "CS" } },
+    });
+    expect(router.read()).toMatchObject({
+      nthu_courses: { menu: { semester: "11510" } },
+    });
+  });
+
   test.each(["en", "zh"])(
     "reads the background and suppresses delayed writes for an open %s dialog",
     (language) => {

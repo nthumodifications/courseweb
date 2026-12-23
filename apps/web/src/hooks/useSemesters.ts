@@ -40,3 +40,17 @@ export const useDefaultSemesterId = () => {
 
   return getDefaultSemester().id;
 };
+
+/**
+ * The newest semester whose courses are published. From publication until the
+ * current semester ends this is the next one, which is what people are
+ * choosing courses for.
+ */
+export const useLatestCourseSemesterId = () => {
+  const defaultSemester = useDefaultSemesterId();
+  return semesterInfo.reduce(
+    (latest, semester) =>
+      semester.hasCourses && semester.id > latest ? semester.id : latest,
+    defaultSemester,
+  );
+};

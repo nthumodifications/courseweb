@@ -197,7 +197,7 @@ const TimetableSidebar = ({
               {dict.course.item.add_to_semester}
             </DialogTitle>
             <div className="min-h-0 flex-1">
-              <CourseSearchContainerDynamic contained />
+              <CourseSearchContainerDynamic contained semester={semester} />
             </div>
           </DialogContent>
         </Dialog>

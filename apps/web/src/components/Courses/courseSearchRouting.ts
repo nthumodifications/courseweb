@@ -44,9 +44,14 @@ const getLocation = (browserWindow: Window) => {
  * Keeps InstantSearch URL routing attached to the list entry while a course
  * dialog is on top of it. The search page remains mounted as the background
  * route, but its delayed native history writer must not create a third entry.
+ *
+ * `startSemester` replaces the semester in the URL on the first read only. The
+ * timetable's add dialog leaves its filters in the URL when it closes, and they
+ * must not bring back a semester the timetable has since moved away from.
  */
 export const createCourseSearchRouter = <TRouteState extends object = UiState>(
   browserWindow = window,
+  startSemester?: string,
 ) => {
   const router = historyRouter<TRouteState>({
     getLocation: () => getLocation(browserWindow),
@@ -72,6 +77,26 @@ export const createCourseSearchRouter = <TRouteState extends object = UiState>(
     if (hasDialogState(browserWindow)) return;
     write(routeState);
   };
+
+  if (startSemester) {
+    const read = router.read.bind(router);
+    let first = true;
+    router.read = () => {
+      const state = read();
+      if (!first) return state;
+      first = false;
+      const { page, ...filters } = (state as UiState).nthu_courses ?? {};
+      const sameSemester = filters.menu?.semester === startSemester;
+      return {
+        ...state,
+        nthu_courses: {
+          ...filters,
+          ...(sameSemester && page ? { page } : {}),
+          menu: { ...filters.menu, semester: startSemester },
+        },
+      };
+    };
+  }
 
   return router;
 };
