@@ -77,8 +77,6 @@
         "apps/web/src/app/[lang]/(mods-pages)/library/page.tsx": 5,
         "apps/web/src/app/[lang]/(mods-pages)/settings/AIPreferences.tsx": 1,
         "apps/web/src/app/[lang]/(mods-pages)/settings/ThemeSection.tsx": 1,
-        "apps/web/src/app/[lang]/(mods-pages)/student/planner/course-picker/ExpandableClassFilter.tsx": 1,
-        "apps/web/src/app/[lang]/(mods-pages)/student/planner/course-picker/ExpandableFilter.tsx": 1,
         "apps/web/src/app/[lang]/(mods-pages)/student/planner/course-picker/PlannerCourseListItem.tsx": 2,
         "apps/web/src/app/[lang]/(mods-pages)/student/planner/course-picker/container.tsx": 1,
         "apps/web/src/app/[lang]/(mods-pages)/timetable/share/[shareId]/page.tsx": 3,
