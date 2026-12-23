@@ -22,6 +22,7 @@ import { intlLocale } from "@/helpers/contentLanguage";
 import { createCourseSearchRouter } from "@/components/Courses/courseSearchRouting";
 import { serializeJsonLd } from "@/lib/seo";
 import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import { HostSemesterContext } from "./searchSemester";
 
 const sessionStorageCache = createInfiniteHitsSessionStorageCache();
 
@@ -51,10 +52,13 @@ type CourseSearchContainerProps = {
    * locks page scroll, so results scroll inside the panel at every width.
    */
   contained?: boolean;
+  /** Start from this semester instead of the site default. */
+  semester?: string;
 };
 
 const CourseSearchContainer = ({
   contained = false,
+  semester,
 }: CourseSearchContainerProps = {}) => {
   const { ref: layoutRef, isWide } = useIsWideLayout();
   const sidePanelRef = useRef<ImperativePanelHandle>(null);
@@ -77,9 +81,13 @@ const CourseSearchContainer = ({
     [localizeQuery, localizeSearchText],
   );
   const dict = useDictionary();
-  const defaultSemester = useDefaultSemesterId();
+  const siteSemester = useDefaultSemesterId();
+  const defaultSemester = semester ?? siteSemester;
   const department = searchParams.get("department");
-  const routing = useMemo(() => ({ router: createCourseSearchRouter() }), []);
+  const routing = useMemo(
+    () => ({ router: createCourseSearchRouter(window, semester) }),
+    [semester],
+  );
 
   const initialUiState = useMemo(
     () => ({
@@ -151,7 +159,7 @@ const CourseSearchContainer = ({
   ) : null;
 
   return (
-    <>
+    <HostSemesterContext.Provider value={semester}>
       {departmentHelmet}
       <InstantSearch
         searchClient={searchClient}
@@ -194,7 +202,7 @@ const CourseSearchContainer = ({
           </ResizablePanelGroup>
         </div>
       </InstantSearch>
-    </>
+    </HostSemesterContext.Provider>
   );
 };
 

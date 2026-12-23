@@ -1,6 +1,6 @@
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useCallback } from "react";
-
+import useAlignedQueries from "@/hooks/useAlignedQueries";
 import useSyncedStorage from "@/hooks/useSyncedStorage";
 import {
   startOfTaipeiDay,
@@ -19,8 +19,6 @@ import {
 } from "./externalCalendars";
 import type { CalendarEventInternal } from "./calendar.types";
 
-// Let React Query structurally share the result array across parent renders.
-const stableResults = <T>(values: T[]) => values;
 export async function loadFeed(
   source: string | File,
   signal?: AbortSignal,
@@ -89,7 +87,7 @@ export function useExternalCalendars(
       query.state.error != null ? ("always" as const) : true,
     gcTime: 7 * 86400000,
   }));
-  const results = useQueries({ queries, combine: stableResults });
+  const results = useAlignedQueries<Feed>(queries, calendars);
   async function refresh(i: number) {
     const { queryKey } = queries[i];
     await client.cancelQueries({ queryKey });
