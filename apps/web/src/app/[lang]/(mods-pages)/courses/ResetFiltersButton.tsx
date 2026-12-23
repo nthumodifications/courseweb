@@ -3,7 +3,7 @@ import { Undo } from "lucide-react";
 import { useInstantSearch } from "react-instantsearch";
 import type { IndexUiState } from "instantsearch.js";
 import useDictionary from "@/dictionaries/useDictionary";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import { useStartingSemester } from "./searchSemester";
 import { hasCourseSearchRefinements } from "./courseSearchView";
 import { trackEvent } from "@/lib/analytics";
 
@@ -18,7 +18,7 @@ const ResetFiltersButton = ({
 }) => {
   const { indexUiState, setIndexUiState } = useInstantSearch();
   const dict = useDictionary();
-  const defaultSemester = useDefaultSemesterId();
+  const defaultSemester = useStartingSemester();
   const canReset = hasCourseSearchRefinements(indexUiState);
 
   const handleReset = () => {

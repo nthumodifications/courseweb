@@ -24,7 +24,7 @@ import {
   type CourseChangeLabels,
 } from "../[courseId]/courseChanges";
 import { useQuery } from "@tanstack/react-query";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
+import { useLatestCourseSemesterId } from "@/hooks/useSemesters";
 
 const CHANGE_DAY_OPTIONS = [7, 14, 30] as const;
 type ChangeDays = (typeof CHANGE_DAY_OPTIONS)[number];
@@ -40,7 +40,7 @@ const CourseChangesFeedPage = () => {
   const dict = useDictionary();
   const { language } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
-  const semester = useDefaultSemesterId();
+  const semester = useLatestCourseSemesterId();
   const departmentCodes = useMemo(
     () => new Set(departments.map((department) => department.code)),
     [],
