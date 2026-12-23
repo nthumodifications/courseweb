@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { getFormattedClassCode } from "@/helpers/courses";
-import { matchesFilterQuery } from "./FilterSearchInput";
+import { matchesFilterQuery } from "./FilterSearchBox";
 
 test("classes are found by the text on screen or by their code", () => {
   const code = "資工系115BA";

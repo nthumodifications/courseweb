@@ -13,6 +13,7 @@ import {
 import { Check, ChevronDown, Filter as FilterIcon } from "lucide-react";
 import type { MinimalCourse } from "@/types/courses";
 import { popoverScrollInDialogProps } from "../student/planner/course-picker/popoverScrollInDialog";
+import { skipAutoFocusOnTouch } from "../student/planner/course-picker/FilterSearchBox";
 import useDictionary from "@/dictionaries/useDictionary";
 import {
   useClearRefinements,
@@ -125,6 +126,7 @@ export const FilterChipPopover = ({
   <FilterChip label={label} count={count}>
     <PopoverContent
       {...popoverScrollInDialogProps}
+      onOpenAutoFocus={skipAutoFocusOnTouch}
       align="start"
       collisionPadding={16}
       className={`max-h-[min(70vh,32rem)] overflow-y-auto p-3 ${contentClassName}`}

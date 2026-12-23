@@ -138,8 +138,8 @@ const renderInDialog = async (children: ReactElement) => {
 
 const openFilter = async (window: DOMWindow) => {
   const trigger = await waitFor(() =>
-    window.document.querySelector<HTMLButtonElement>(
-      '[role="dialog"] button[aria-expanded="false"]',
+    window.document.querySelector<HTMLInputElement>(
+      '[role="dialog"] input[aria-expanded="false"]',
     ),
   );
   await act(async () => trigger.click());
@@ -196,7 +196,6 @@ describe("filter popovers inside a Dialog (#1049)", () => {
     const window = await renderInDialog(
       createElement(ExpandableFilter, {
         attribute: "department",
-        searchable: true,
         limit: 500,
       }),
     );
