@@ -178,10 +178,16 @@ test("fresh skips cache lookup, replaces content and still passes the limiter", 
         },
       },
     });
-    globalThis.fetch = (async (input: RequestInfo | URL) =>
-      String(input).includes("dns-query")
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      // Cloudflare Workers throw on redirect: "error", unlike Bun.
+      if (init?.redirect === "error") throw new TypeError("Invalid redirect");
+      return String(input).includes("dns-query")
         ? Response.json({ Status: 0, Answer: [{ type: 1, data: "8.8.8.8" }] })
-        : new Response(body)) as typeof fetch;
+        : new Response(body);
+    }) as typeof fetch;
     const request = (suffix: string) =>
       app.request(
         "/external?url=https://example.org/test" + suffix,

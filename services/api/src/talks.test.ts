@@ -20,7 +20,7 @@ test("only source hosts are fetched, at most three concurrently, with title prec
     peak = Math.max(++active, peak);
     await new Promise((resolve) => setTimeout(resolve, 3));
     active--;
-    expect(init.redirect).toBe("error");
+    expect(init.redirect).toBe("manual");
     return new Response(fixture.body);
   }) as unknown as typeof fetch;
   const map = new Map<string, Response>();
