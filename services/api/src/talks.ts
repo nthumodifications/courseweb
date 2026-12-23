@@ -147,7 +147,8 @@ async function page(
     const cached = await cache?.match(key).catch(() => undefined);
     if (cached) return (await cached.json()) as Detail;
     const response = await fetcher(link, {
-      redirect: "error",
+      // Workers reject redirect: "error"; a manual 3xx fails the ok check.
+      redirect: "manual",
       signal: AbortSignal.timeout(3500),
     });
     if (!response.ok || !response.body)
