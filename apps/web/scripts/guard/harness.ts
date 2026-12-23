@@ -1,7 +1,7 @@
 import { chromium } from "playwright-core";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const DIST_DIR = resolve(
@@ -22,23 +22,15 @@ export const staticServer = async () => {
     );
   }
 
-  const getFilePath = (requestPath: string) => {
-    const requestedPath = decodeURIComponent(requestPath);
-    const candidatePath =
-      requestedPath === "/" || !requestedPath.includes(".")
-        ? indexPath
-        : resolve(DIST_DIR, `.${requestedPath}`);
-    const relativePath = relative(DIST_DIR, candidatePath);
-    if (
-      relativePath === ".." ||
-      relativePath.startsWith("..\\") ||
-      relativePath.startsWith("../") ||
-      /^[A-Za-z]:/.test(relativePath)
-    ) {
-      return undefined;
-    }
-    return candidatePath;
-  };
+  // Requests can only name files that were in the build.
+  const files = new Map(
+    (await readdir(DIST_DIR, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const path = join(entry.parentPath, entry.name);
+        return ["/" + relative(DIST_DIR, path).split(sep).join("/"), path];
+      }),
+  );
 
   const contentTypeFor = (filePath: string) => {
     switch (extname(filePath).toLowerCase()) {
@@ -71,9 +63,8 @@ export const staticServer = async () => {
   };
 
   const server = createServer(async (request, response) => {
-    const candidatePath =
-      getFilePath(new URL(request.url ?? "/", "http://127.0.0.1").pathname) ??
-      indexPath;
+    const { pathname } = new URL(request.url ?? "/", "http://127.0.0.1");
+    const candidatePath = files.get(decodeURIComponent(pathname)) ?? indexPath;
     try {
       response.writeHead(200, {
         "Content-Type": contentTypeFor(candidatePath),

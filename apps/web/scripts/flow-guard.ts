@@ -338,7 +338,7 @@ const runFlow = async (browser: Browser, origin: string, flow: Flow) => {
       JSON.stringify(version),
     );
   }, release);
-  await context.route("**/*", async (route) => {
+  await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
     const body = url.hostname === API_HOST ? apiResponse(url) : undefined;
