@@ -16,7 +16,7 @@ import useUpcomingEvents, {
 } from "@/hooks/useUpcomingEvents";
 
 const UpcomingEvents = () => {
-  const { language, showAcademicCalendar } = useSettings();
+  const { language } = useSettings();
   const today = useTime(60000);
   const dict = useDictionary();
   const { events, windowStart, isLoading, error, feedsFailed } =
@@ -94,10 +94,7 @@ const UpcomingEvents = () => {
         )}
         {days.map((day) => {
           const dayEvents = events.filter(
-            (event) =>
-              (event.source !== "academic" || showAcademicCalendar) &&
-              event.start < addTaipeiDays(day, 1) &&
-              event.end > day,
+            (event) => event.start < addTaipeiDays(day, 1) && event.end > day,
           );
           if (dayEvents.length === 0) return null;
 

@@ -1,29 +1,14 @@
-import { useEventsWithSubscriptions } from "@/components/Calendar/useExternalCalendars";
+import { useCalendarRange } from "@/components/Calendar/useCalendarRange";
 import { useMemo } from "react";
-import { format } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
-import { useQuery } from "@tanstack/react-query";
-import { EventData } from "@/types/calendar_event";
 import { MinimalCourse } from "@/types/courses";
 import {
   CalendarEventInternal,
   DisplayCalendarEvent,
 } from "@/components/Calendar/calendar.types";
 import { getRepeatedStartDays } from "@/components/Calendar/calendar_utils";
-import { toAcademicCalendarEvents } from "@/components/Calendar/academicCalendarEvents";
-import { displayTaEvent } from "@/components/Calendar/taEvents";
-import { timetableToCalendarEvent } from "@/components/Calendar/timetableToCalendarEvent";
-import { createTimetableFromCourses } from "@/helpers/timetable";
-import { filterHiddenCourses } from "@/helpers/timetableVisibility";
-import { useCalendar } from "@/components/Calendar/calendar_hook";
-import client from "@/config/api";
-import useCourseDates, { CourseDate } from "@/hooks/useCourseDates";
+import type { CourseDate } from "@/hooks/useCourseDates";
 import useTime from "@/hooks/useTime";
-import useDictionary from "@/dictionaries/useDictionary";
-import useUserTimetable from "@/hooks/contexts/useUserTimetable";
-import { contentLanguage } from "@/helpers/contentLanguage";
-import { useSettings } from "@/hooks/contexts/settings";
-import { useSemesters } from "@/hooks/useSemesters";
 import {
   addTaipeiDays,
   fromTaipeiDateKey,
@@ -43,7 +28,6 @@ export {
   isTaipeiDateKey,
   toAcademicCalendarBoundary,
 };
-const DATE_KEY_FORMAT = "yyyy-MM-dd";
 const MINUTE_IN_MS = 60 * 1000;
 
 export type UpcomingEventSource =
@@ -177,9 +161,10 @@ export const expandCalendarEvent = (
       !isExcludedOccurrence(event, occurrenceStart)
     ) {
       const courseDate =
-        source === "class" && course
+        event.courseDate ??
+        (source === "class" && course
           ? getCourseDateForDay(course.raw_id, occurrenceStart)
-          : null;
+          : null);
       occurrences.push({
         id: `${source}:${event.id}:${occurrenceStart.getTime()}`,
         source,
@@ -203,15 +188,11 @@ export const expandCalendarEvent = (
               },
             }
           : {}),
-        ...(source === "calendar" || source === "class"
-          ? {
-              calendarEvent: toDisplayCalendarEvent(
-                event,
-                occurrenceStart,
-                occurrenceEnd,
-              ),
-            }
-          : {}),
+        calendarEvent: toDisplayCalendarEvent(
+          event,
+          occurrenceStart,
+          occurrenceEnd,
+        ),
       });
     }
   }
@@ -244,25 +225,7 @@ const toError = (error: unknown) => {
 const useUpcomingEvents = (
   options: UseUpcomingEventsOptions = {},
 ): UseUpcomingEventsResult => {
-  const semesterInfo = useSemesters();
-  const clock = useTime(60 * 1000);
-  const { events: localEvents } = useCalendar();
-  const {
-    courses,
-    colorMap,
-    getSemesterCourses,
-    preferences,
-    isLoading: timetableLoading,
-    error: timetableError,
-  } = useUserTimetable();
-  const { language, showAcademicCalendar } = useSettings();
-  const dict = useDictionary();
-  const enrolledCourseIds = useMemo(
-    () => Object.values(courses).flat(),
-    [courses],
-  );
-  const { getCourseDateForDay } = useCourseDates(enrolledCourseIds);
-
+  const clock = useTime(60000);
   const now = options.now ?? clock;
   const todayKey = getTaipeiDateKey(now);
   const defaultWindowStart = useMemo(
@@ -276,183 +239,40 @@ const useUpcomingEvents = (
     [windowStart, windowDays],
   );
   const {
-    combined: calendarEvents,
-    loading: feedsLoading,
-    failed: feedsFailed,
-  } = useEventsWithSubscriptions(
-    localEvents,
-    windowStart,
-    new Date(+windowEnd - 1),
+    events: combined,
+    courseMap,
+    getCourseDateForDay,
+    loading,
+    error,
+    feedsFailed,
+  } = useCalendarRange(
+    [windowStart, new Date(+windowEnd - 1)],
     !options.calendarPage,
+    options.includeAcademicCalendar,
   );
-  const includeAcademicCalendar =
-    showAcademicCalendar && (options.includeAcademicCalendar ?? true);
-
-  const startKey = getTaipeiDateKey(windowStart);
-  const endKey = getTaipeiDateKey(windowEnd);
-  const {
-    data: academicCalendar = [],
-    isLoading: academicLoading,
-    error: academicError,
-  } = useQuery<EventData[], Error>({
-    queryKey: ["academic-calendar", startKey, endKey],
-    queryFn: async () => {
-      const response = await client.acacalendar.$get({
-        query: {
-          start: toAcademicCalendarBoundary(startKey),
-          end: toAcademicCalendarBoundary(endKey),
-        },
-      });
-      if (!response.ok) throw Error(response.statusText);
-      return response.json();
-    },
-    enabled: includeAcademicCalendar,
-    retry: 1,
-  });
-
-  const semesters = useMemo(
+  const rawEvents = useMemo(
     () =>
-      semesterInfo.filter((semester) => {
-        // semesterInfo stores calendar dates as local Date objects. Read the
-        // source date fields, then make the Taipei boundary explicit.
-        const range = getTaipeiDateRange(
-          format(semester.begins, DATE_KEY_FORMAT),
-          format(semester.ends, DATE_KEY_FORMAT),
-        );
-        return (
-          range !== null && range.end > windowStart && range.start < windowEnd
+      combined.flatMap((event) => {
+        const course = event.courseId
+          ? courseMap.get(event.courseId)
+          : undefined;
+        const source =
+          event.sourceId === "dates"
+            ? "course-date"
+            : event.courseId || event.sourceId === "timetable"
+              ? "class"
+              : event.sourceId === "academic" || event.sourceId === "selection"
+                ? "academic"
+                : "calendar";
+        return expandCalendarEvent(
+          { event, source, course },
+          windowStart,
+          windowEnd,
+          getCourseDateForDay,
         );
       }),
-    [windowEnd, windowStart],
+    [combined, courseMap, getCourseDateForDay, windowStart, windowEnd],
   );
-  const timetableData = useMemo(
-    () =>
-      semesters.flatMap((semester) =>
-        createTimetableFromCourses(
-          filterHiddenCourses(
-            getSemesterCourses(semester.id),
-            preferences.hiddenCourses,
-          ) as MinimalCourse[],
-          colorMap,
-        ),
-      ),
-    [colorMap, getSemesterCourses, preferences.hiddenCourses, semesters],
-  );
-  const classEvents = useMemo(
-    () =>
-      timetableToCalendarEvent(timetableData, language).flatMap((event) =>
-        displayTaEvent(
-          {
-            ...event,
-            actualEnd: event.repeat ? new Date(event.repeat.value) : event.end,
-          },
-          preferences,
-        ),
-      ),
-    [language, timetableData, preferences],
-  );
-  const dayStarts = useMemo(
-    () =>
-      Array.from({ length: windowDays }, (_, index) =>
-        addTaipeiDays(windowStart, index),
-      ),
-    [windowDays, windowStart],
-  );
-
-  const rawEvents = useMemo(() => {
-    const descriptors: EventDescriptor[] = [
-      ...calendarEvents.map((event) => ({
-        event,
-        source: "calendar" as const,
-      })),
-      ...classEvents
-        .filter(
-          (e) =>
-            !options.calendarPage ||
-            !calendarEvents.some((existing) => existing.id === e.id),
-        )
-        .map((event) => ({
-          event,
-          source: "class" as const,
-          course: timetableData.find(
-            (slot) => slot.course.raw_id === event.courseId,
-          )?.course,
-        })),
-    ];
-    const expandedEvents = descriptors.flatMap((descriptor) =>
-      expandCalendarEvent(
-        descriptor,
-        windowStart,
-        windowEnd,
-        getCourseDateForDay,
-      ),
-    );
-
-    const courseDateEvents: BaseUpcomingEvent[] = [];
-    const seenCourseDates = new Set<string>();
-    for (const dayStart of dayStarts) {
-      for (const slot of timetableData) {
-        const courseDate = getCourseDateForDay(slot.course.raw_id, dayStart);
-        if (!courseDate) continue;
-        const dateKey = getTaipeiDateKey(dayStart);
-        const id = `course-date:${slot.course.raw_id}:${dateKey}:${courseDate.type}:${courseDate.title}`;
-        if (seenCourseDates.has(id)) continue;
-        seenCourseDates.add(id);
-        const title = courseDate.title || courseDate.type;
-        const courseName =
-          contentLanguage(language) === "zh"
-            ? slot.course.name_zh
-            : slot.course.name_en;
-        courseDateEvents.push({
-          id,
-          source: "course-date",
-          title: `${courseName} · ${title}`,
-          start: dayStart,
-          end: addTaipeiDays(dayStart, 1),
-          allDay: true,
-          color: "hsl(var(--muted-foreground))",
-          courseId: slot.course.raw_id,
-          course: slot.course,
-          courseDate: { type: courseDate.type, title: courseDate.title },
-        });
-      }
-    }
-
-    const academicEvents: BaseUpcomingEvent[] = includeAcademicCalendar
-      ? toAcademicCalendarEvents(
-          academicCalendar.filter(
-            (event) => event.summary && isTaipeiDateKey(event.date),
-          ),
-          "var(--color-nthu-event)",
-          (period) => dict.course.selection_period.phases[period.phase],
-        ).map((event) => ({
-          id: `academic:${event.id}`,
-          source: "academic" as const,
-          calendarEvent: toDisplayCalendarEvent(event, event.start, event.end),
-          title: event.title,
-          start: event.start,
-          end: event.end,
-          allDay: true,
-          color: event.color,
-        }))
-      : [];
-
-    return [...expandedEvents, ...courseDateEvents, ...academicEvents];
-  }, [
-    academicCalendar,
-    calendarEvents,
-    options.calendarPage,
-    classEvents,
-    dayStarts,
-    getCourseDateForDay,
-    includeAcademicCalendar,
-    dict,
-    language,
-    timetableData,
-    windowEnd,
-    windowStart,
-  ]);
-
   const events = useMemo(() => {
     const withState = rawEvents.map((event): UpcomingEvent => {
       let state: UpcomingEventState = "past";
@@ -494,9 +314,9 @@ const useUpcomingEvents = (
     nextEvent,
     windowStart,
     windowEnd,
-    isLoading: academicLoading || timetableLoading || feedsLoading,
+    isLoading: loading,
     feedsFailed,
-    error: toError(academicError) ?? toError(timetableError),
+    error: toError(error),
   };
 };
 

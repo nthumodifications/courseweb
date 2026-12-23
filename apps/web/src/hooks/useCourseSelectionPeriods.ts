@@ -14,7 +14,7 @@ import {
   type AcademicCalendarEvent,
   type CourseSelectionPeriod,
 } from "@/lib/course-selection-periods";
-import { useSettings } from "@/hooks/contexts/settings";
+import useCalendarSources from "./useCalendarSources";
 
 export type UseCourseSelectionPeriodsResult = {
   periods: CourseSelectionPeriod[];
@@ -28,7 +28,7 @@ export type UseCourseSelectionPeriodsResult = {
 const useCourseSelectionPeriods = (
   semester = getDefaultSemester().id,
 ): UseCourseSelectionPeriodsResult => {
-  const { showAcademicCalendar } = useSettings();
+  const { selection: showSelection } = useCalendarSources().visible;
   const now = useTime(60_000);
   const nowDateKey = getTaipeiDateKey(now);
   const { startDateKey: rangeStart, endDateKey: rangeEnd } =
@@ -46,12 +46,12 @@ const useCourseSelectionPeriods = (
       const response = await client.acacalendar.$get({ query });
       return response.json();
     },
-    enabled: showAcademicCalendar,
+    enabled: showSelection,
   });
 
   const periods = useMemo(
-    () => (showAcademicCalendar ? parseCourseSelectionPeriods(data) : []),
-    [data, showAcademicCalendar],
+    () => (showSelection ? parseCourseSelectionPeriods(data) : []),
+    [data, showSelection],
   );
   const { current, next } = useMemo(
     () => getCourseSelectionState(periods, semester, nowDateKey),

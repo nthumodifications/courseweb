@@ -1,4 +1,3 @@
-import { datedEvents } from "@/helpers/datedItems";
 import {
   useContext,
   createContext,
@@ -32,7 +31,7 @@ import {
   migrateEventToV2,
   TimetableSyncDocType,
 } from "@/config/rxdb";
-import { Badge } from "@courseweb/ui";
+import { Badge, toast, ToastAction } from "@courseweb/ui";
 import { replicateRxCollection } from "rxdb/plugins/replication";
 import { useAuth } from "react-oidc-context";
 import authClient from "@/config/auth";
@@ -92,6 +91,7 @@ export const combinedReplicationStatus = (
   return "idle" as const;
 };
 
+const splitId = (event: CalendarEvent) => event.id + event.start.toISOString();
 export enum UpdateType {
   THIS = "THIS",
   FOLLOWING = "FOLLOWING",
@@ -131,7 +131,8 @@ export const useCalendarProvider = () => {
     "Birthday",
     "Anniversary",
   ]);
-  const { preferences, customItems } = useUserTimetable();
+  const dict = useDictionary();
+  const { preferences } = useUserTimetable();
   const [eventSyncReady, setEventSyncReady] = useState(false);
   const [timetableSyncReady, setTimetableSyncReady] = useState(false);
   const eventsCol = useRxCollection("events");
@@ -455,15 +456,10 @@ export const useCalendarProvider = () => {
       });
     }, [eventStore, preferences.hiddenCourses]) ?? [];
 
-  // Reconciliation compares stored titles, so keep personal labels display-only.
   const displayEvents = useMemo(
-    () => [
-      ...events.flatMap((event) => displayTaEvent(event, preferences)),
-      ...datedEvents(Object.values(customItems).flat()),
-    ],
-    [events, preferences, customItems],
+    () => events.flatMap((event) => displayTaEvent(event, preferences)),
+    [events, preferences],
   );
-
   const displayContainer = useRef<HTMLDivElement>(null);
 
   const addEvent = async (event: CalendarEvent) => {
@@ -481,11 +477,7 @@ export const useCalendarProvider = () => {
     }
   };
 
-  /**
-   * Timetable reconciliation has already obtained explicit approval for the
-   * exact generated document ids. The interactive removeEvent API cannot be
-   * used here because it intentionally asks how to remove a recurring series.
-   */
+  // Explicit document ids for confirmed cleanup or undoing a split.
   const removeEvents = async (eventIds: string[]) => {
     if (!eventsCol) return;
     await Promise.all(
@@ -601,7 +593,7 @@ export const useCalendarProvider = () => {
           });
           const newEvent1 = {
             ...newEvent,
-            id: newEvent.id + newEvent.start.toISOString(),
+            id: splitId(newEvent),
             parentId: newEvent.id,
             repeat: null,
           };
@@ -642,7 +634,7 @@ export const useCalendarProvider = () => {
           }
           const newEvent3 = {
             ...newEvent,
-            id: newEvent.id + newEvent.start.toISOString(),
+            id: splitId(newEvent),
             parentId: newEvent.id,
             repeat,
           };
@@ -678,14 +670,57 @@ export const useCalendarProvider = () => {
     }
   };
 
+  function offerUndo(
+    action: "updated" | "deleted",
+    before: CalendarEventInternal[],
+    createdId?: string,
+  ) {
+    const t = dict.calendar.eco;
+    const undo = async () => {
+      try {
+        if (createdId) await removeEvents([createdId]);
+        for (const event of before) await addEvent(event);
+      } catch {
+        toast({ title: dict.common.error, variant: "destructive" });
+      }
+    };
+    toast({
+      title: t[action],
+      action: (
+        <ToastAction altText={t.undo} onClick={undo}>
+          {t.undo}
+        </ToastAction>
+      ),
+    });
+  }
+  const deleteWithUndo: typeof removeEvent = async (event, type) => {
+    const before = events.filter(
+      (e) =>
+        e.id === event.id ||
+        (type === UpdateType.ALL && e.parentId === event.id),
+    );
+    await removeEvent(event, type);
+    if (before.length) offerUndo("deleted", before);
+  };
+  const updateWithUndo: typeof updateEvent = async (next, original, type) => {
+    const before = events.find((e) => e.id === next.id);
+    await updateEvent(next, original, type);
+    if (!before || (+before.start === +next.start && +before.end === +next.end))
+      return;
+    const split =
+      before.repeat &&
+      next.repeat &&
+      (type === UpdateType.THIS || type === UpdateType.FOLLOWING);
+    offerUndo("updated", [before], split ? splitId(next) : undefined);
+  };
   return {
     events: displayEvents,
     persistedEvents: events,
     addEvent,
     eventSyncReady,
     removeEvents,
-    removeEvent,
-    updateEvent,
+    removeEvent: deleteWithUndo,
+    updateEvent: updateWithUndo,
     displayContainer,
     HOUR_HEIGHT,
     labels,

@@ -1,3 +1,5 @@
+import { EventTransfer } from "./EventTransfer";
+import { getVenueCampus } from "@/helpers/campusBusSuggestion";
 import { EventSource } from "./EventSource";
 import { canEdit } from "./calendarLayout";
 import { Copy, CopyPlus } from "lucide-react";
@@ -451,6 +453,9 @@ export const EventPopover: FC<
                 </a>
               )}
               <h1 className="text-lg font-medium">{event.title}</h1>
+              {!event.allDay && getVenueCampus(event.location) && (
+                <EventTransfer event={event} start={start} end={end} />
+              )}
               <p className="text-sm text-muted-foreground">
                 {formatTaipei(
                   start,

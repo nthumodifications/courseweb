@@ -92,7 +92,7 @@ const UpcomingEventList: FC<UpcomingEventListProps> = ({
   maxEvents,
   className,
 }) => {
-  const { language, showAcademicCalendar } = useSettings();
+  const { language } = useSettings();
   const dict = useDictionary();
   const now = useTime(60 * 1000);
   const visibleEvents = useMemo(
@@ -101,11 +101,10 @@ const UpcomingEventList: FC<UpcomingEventListProps> = ({
         .filter(
           (event) =>
             event.state !== "past" &&
-            (includeClasses || event.source !== "class") &&
-            (event.source !== "academic" || showAcademicCalendar),
+            (includeClasses || event.source !== "class"),
         )
         .slice(0, maxEvents),
-    [events, maxEvents, showAcademicCalendar, includeClasses],
+    [events, maxEvents, includeClasses],
   );
   const groups = useMemo(() => {
     const grouped = new Map<string, UpcomingEvent[]>();

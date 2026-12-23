@@ -11,18 +11,24 @@ export type CourseDate = {
   date: string;
 };
 
+const empty: CourseDate[] = [];
 const useCourseDates = (courseIds: string[]) => {
   const sortedIds = useMemo(
     () => [...courseIds].sort((left, right) => left.localeCompare(right)),
     [courseIds],
   );
 
-  const { data = [] } = useQuery<CourseDate[]>({
+  const {
+    data = empty,
+    isLoading,
+    error,
+  } = useQuery<CourseDate[]>({
     queryKey: ["course-dates", ...sortedIds],
     queryFn: async () => {
       const res = await client.course.dates.$get({
         query: { courses: sortedIds },
       });
+      if (!res.ok) throw Error(res.statusText);
       return res.json();
     },
     enabled: sortedIds.length > 0,
@@ -47,7 +53,7 @@ const useCourseDates = (courseIds: string[]) => {
     [dateMap],
   );
 
-  return { getCourseDateForDay };
+  return { data, isLoading, error, getCourseDateForDay };
 };
 
 export default useCourseDates;
