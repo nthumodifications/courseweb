@@ -24,6 +24,23 @@ export function shortcutAllowed(e: KeyboardEvent) {
     )
   );
 }
+export const MONTH_DATE_HEIGHT = 28;
+export const MONTH_SLOT_HEIGHT = 22;
+export const MIN_MONTH_SLOTS = 2;
+/** How many event lines fit under the date in a month row of this height. */
+export const monthCapacity = (rowHeight: number) =>
+  Math.max(
+    MIN_MONTH_SLOTS,
+    Math.floor((rowHeight - MONTH_DATE_HEIGHT) / MONTH_SLOT_HEIGHT),
+  );
+/** Lines all-day bars may use; one is kept for "+N" only if a day overflows. */
+export const monthBarLimit = (
+  days: { lanes: number; timed: number }[],
+  capacity: number,
+) =>
+  days.some(({ lanes, timed }) => lanes + timed > capacity)
+    ? capacity - 1
+    : capacity;
 export function monthSlots(
   count: number,
   lanes: number,
