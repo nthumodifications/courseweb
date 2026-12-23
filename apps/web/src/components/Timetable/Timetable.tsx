@@ -118,8 +118,9 @@ const Timetable: FC<{
         }
         course={course}
         tableDim={tableDim}
-        fraction={course.fraction}
-        fractionIndex={course.fractionIndex}
+        stackOffset={course.stackOffset}
+        stackSize={course.stackSize}
+        stackLayer={course.stackLayer}
       />
     ) : (
       <TimetableSlotHorizontal
@@ -131,8 +132,9 @@ const Timetable: FC<{
         }
         course={course}
         tableDim={tableDim}
-        fraction={course.fraction}
-        fractionIndex={course.fractionIndex}
+        stackOffset={course.stackOffset}
+        stackSize={course.stackSize}
+        stackLayer={course.stackLayer}
       />
     );
   };
