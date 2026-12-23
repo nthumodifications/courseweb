@@ -1,3 +1,4 @@
+import { useGoogleWindow } from "./useGoogleCalendar";
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLiveTimetable } from "./useLiveTimetable";
@@ -18,7 +19,7 @@ export function useCalendarRange(
   today = false,
   includeAcademic = true,
 ) {
-  const { events: local, replicationStatus } = useCalendar();
+  const { events: local, replicationStatus, google } = useCalendar();
   const clientCache = useQueryClient();
 
   const { visible: v } = useCalendarSources();
@@ -29,6 +30,7 @@ export function useCalendarRange(
     last = dates.at(-1)!;
   const feeds = useExternalCalendars(first, last, today);
   const live = useLiveTimetable(first, last, local);
+  const googleRange = useGoogleWindow(google, first, last, today);
   const start = getTaipeiDateKey(first),
     end = getTaipeiDateKey(last);
   const academic = useQuery<EventData[]>({
@@ -60,14 +62,15 @@ export function useCalendarRange(
     [academic.data, showAcademicCalendar, dict, v.selection, v.academic],
   );
   const events = useMemo(
-    () => [...live.events, ...school, ...feeds.events],
-    [live.events, school, feeds.events],
+    () => [...live.events, ...school, ...feeds.events, ...googleRange.events],
+    [live.events, school, feeds.events, googleRange.events],
   );
   const sources: CalendarSource[] = feeds.results.flatMap((result, i) =>
     feeds.calendars[i].hidden
       ? []
       : [{ name: feeds.calendars[i].name, result }],
   );
+  sources.push(...googleRange.sources);
   if (v.timetable)
     sources.push({
       name: dict.calendar.eco.timetable,
@@ -120,9 +123,9 @@ export function useCalendarRange(
       (v.timetable || v.dates ? live.error : null) ??
       (v.dates ? live.dates.error : null) ??
       (v.timetable ? live.holidays.error : null),
-    feedsFailed: feeds.results.some(
-      (r) => r.isError && r.fetchStatus !== "paused",
-    ),
+    feedsFailed:
+      googleRange.sources.some((s) => s.result.isError) ||
+      feeds.results.some((r) => r.isError && r.fetchStatus !== "paused"),
   };
 }
 export type CalendarSource = {

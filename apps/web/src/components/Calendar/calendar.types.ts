@@ -9,6 +9,7 @@ export interface RepeatDefinition {
 }
 
 export interface CalendarEvent {
+  google?: import("./googleCalendar").Metadata;
   id: string;
   title: string;
   details?: string;

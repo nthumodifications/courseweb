@@ -44,6 +44,9 @@ export const shouldPersistQuery = (query: Query) =>
     (query.queryKey[0] === "external-calendar" &&
       query.state.status === "error" &&
       query.state.data !== undefined)) &&
+  // Google events stay in memory only: they must not outlive a sign-out on a
+  // shared computer.
+  query.queryKey[0] !== "google-calendar" &&
   query.queryKey[0] !== "issues" &&
   query.queryKey[0] !== "issue-report";
 

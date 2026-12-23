@@ -236,7 +236,9 @@ export function CalendarWeekContainer({
     }
     if (!moved.current) return;
     const event = d.event;
-    const original = persistedEvents.find((item) => item.id === event.id);
+    const original = event.google
+      ? event
+      : persistedEvents.find((item) => item.id === event.id);
     if (original)
       void updateEvent(
         { ...original, ...next },

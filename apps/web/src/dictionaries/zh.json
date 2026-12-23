@@ -3510,9 +3510,34 @@
     ],
     "signature": "NTHUMods 團隊"
   },
+  "googleCalendar": {
+    "name": "Google 日曆",
+    "connect": "連結 Google 日曆",
+    "disconnect": "中斷連結",
+    "reconnect": "重新連結",
+    "notice": "我們會讀取你的 Google 帳戶電子郵件、日曆清單和活動，並依你的操作修改活動，伺服器不會儲存 Google 活動。",
+    "readonly": "唯讀",
+    "today": "顯示在今日",
+    "duplicate": "你也透過 iCal 訂閱了這個日曆。請隱藏其中一個來源，以免活動重複顯示。",
+    "failed": "Google 日曆操作失敗，請再試一次。",
+    "partial": "請允許所有要求的權限，才能連結 Google 日曆。",
+    "offline": "Google 未授予離線存取權。請在 Google 帳戶中移除 NTHUMods 的存取權，再重新連結。",
+    "denied": "已取消連結 Google 日曆。",
+    "success": "已連結 Google 日曆。",
+    "revocation": "已在本站中斷連結，請到 Google 帳戶移除 NTHUMods 的存取權。",
+    "conflict": "這項活動已在 Google 日曆中變更。要重新載入最新版本嗎？",
+    "notify": "這項活動有其他受邀者。要套用變更並寄送電子郵件通知他們嗎？",
+    "guests": "其他受邀者",
+    "meeting": "加入會議",
+    "open": "在 Google 日曆開啟",
+    "copy": "複製到 Google 日曆",
+    "untitled": "未命名活動",
+    "restoreFailed": "無法還原重複活動，請到 Google 日曆確認原本的活動。",
+    "unsupported": "請到 Google 日曆修改這組重複活動。"
+  },
   "privacy_page": {
     "title": "隱私權政策",
-    "updated_at": "更新時間：2025/02/20",
+    "updated_at": "更新時間：2026/12/22",
     "intro": "非常歡迎您光臨 NTHUMods（以下簡稱本網站），為了讓您能夠安心使用本網站的各項服務與資訊，特此向您說明本網站的隱私權保護政策，以保障您的權益，請您詳閱下列內容：",
     "sections": [
       {
@@ -3562,6 +3587,16 @@
         "title": "六、隱私權保護政策之修正",
         "paragraphs": [
           "本網站隱私權保護政策將因應需求隨時進行修正，修正後的條款將刊登於網站上。"
+        ],
+        "items": []
+      },
+      {
+        "title": "七、Google 日曆",
+        "paragraphs": [
+          "連結後，我們會讀取你的 Google 帳戶電子郵件、日曆清單與活動資料，包括會議連結和受邀者資訊。這些資料僅用於顯示日曆及依你的操作修改 Google 日曆。經你確認後，Google 可能會寄送通知給受邀者。",
+          "伺服器會儲存加密的重新整理權杖、帳戶電子郵件、授權範圍、連結狀態、時間戳記及對應的 NTHUMods 帳號。存取權杖僅保留在記憶體中。伺服器不儲存 Google 活動，瀏覽器只在 NTHUMods 開啟時暫存於記憶體。",
+          "我們不會與第三方分享 Google 使用者資料，也不會用於廣告或 AI 訓練。你可以在「行事曆」選單中中斷連結，刪除連結資料並要求 Google 撤銷授權，也可以直接到 Google 帳戶撤銷存取權。",
+          "NTHUMods 使用及傳輸從 Google API 取得的資訊時，將遵守《Google API 服務使用者資料政策》（Google API Services User Data Policy），包括有限使用（Limited Use）的規定。"
         ],
         "items": []
       }

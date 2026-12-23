@@ -208,6 +208,7 @@ export function CalendarSources({ dates }: { dates: Date[] }) {
           className="max-h-[80dvh] overflow-auto space-y-3 p-3 text-sm"
         >
           <BuiltInSources />
+          <GoogleSources feeds={feeds} />
           {!!feeds.calendars.length && <SourceList feeds={feeds} />}
           <Button
             className="w-full"
@@ -252,6 +253,7 @@ export function SubscriptionDialog({
         <DialogHeader>
           <DialogTitle>{item ? t.edit : t.title}</DialogTitle>
         </DialogHeader>
+        {!item && <GoogleSources feeds={feeds} />}
         {!item && !!calendars.length && (
           <SourceList feeds={feeds} edit={(c) => setEditing(c.id)} />
         )}
@@ -557,5 +559,91 @@ function SubscriptionForm({
         {item ? t.save : t.add}
       </Button>
     </form>
+  );
+}
+
+function GoogleSources({ feeds }: { feeds: Feeds }) {
+  const { google } = useCalendar();
+  if (!google?.info?.available) return null;
+  const { info, connection, t, sources, update } = google;
+  const connected = info.status === "connected";
+  return (
+    <section className="space-y-2 rounded-lg bg-muted/70 p-2 text-sm">
+      <div className="flex items-center justify-between gap-1">
+        <div className="min-w-0">
+          <h3 className="font-medium">{t.name}</h3>
+          {info.email && (
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={info.email}
+            >
+              {info.email}
+            </p>
+          )}
+        </div>
+        {info.email && (
+          <Button size="sm" variant="ghost" onClick={() => connection(true)}>
+            {t.disconnect}
+          </Button>
+        )}
+      </div>
+      {!connected && (
+        <>
+          <p className="text-xs text-muted-foreground">{t.notice}</p>
+          <Button
+            className="w-full"
+            variant="secondary"
+            size="sm"
+            onClick={() => connection(false)}
+          >
+            {info.email ? t.reconnect : t.connect}
+          </Button>
+        </>
+      )}
+      {google.listFailed && <p role="alert">{t.failed}</p>}
+      {sources.map((c) => {
+        const duplicate = feeds.calendars.some((feed) => {
+          try {
+            return decodeURIComponent(feed.url).includes("/ical/" + c.id + "/");
+          } catch {
+            return false;
+          }
+        });
+        return (
+          <div key={c.id} className="space-y-1 rounded-md bg-background p-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: c.color }}
+              />
+              <span className="min-w-0 flex-1 truncate" title={c.summary}>
+                {c.summary}
+              </span>
+              {!google.choices.includes(c) && (
+                <span className="text-xs text-muted-foreground">
+                  {t.readonly}
+                </span>
+              )}
+              <Switch
+                aria-label={c.summary}
+                checked={!c.hidden}
+                onCheckedChange={(v) => update(c.id, { hidden: !v })}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Checkbox
+                checked={!!c.today}
+                disabled={c.hidden}
+                onCheckedChange={(v) => update(c.id, { today: v === true })}
+              />
+              {t.today}
+            </label>
+            {duplicate && (
+              <p className="text-xs text-destructive">{t.duplicate}</p>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }
