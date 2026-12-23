@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import {
   matchesEvent,
+  monthBarLimit,
+  monthCapacity,
   monthSlots,
   nextHalfHour,
   shortcutAllowed,
@@ -95,6 +97,15 @@ test("month reserves a slot only when needed and includes clipped bars", () => {
   expect(
     allDayLayout([{ ...item(-24, 48), allDay: true }], [day])[0].span,
   ).toBe(1);
+});
+test("month rows show as many events as their height allows", () => {
+  expect([40, 114, 130, 220].map(monthCapacity)).toEqual([2, 3, 4, 8]);
+  const fits = [
+    { lanes: 4, timed: 0 },
+    { lanes: 1, timed: 3 },
+  ];
+  expect(monthBarLimit(fits, 4)).toBe(4);
+  expect(monthBarLimit([...fits, { lanes: 1, timed: 4 }], 4)).toBe(3);
 });
 test("weekly days use a single count and following deletion truncates it", () => {
   const event = {
