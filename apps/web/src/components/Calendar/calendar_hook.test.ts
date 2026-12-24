@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
 import { fromZonedTime } from "date-fns-tz";
+import zh from "@/dictionaries/zh.json";
 import type {
   CalendarEvent,
   CalendarEventInternal,
@@ -18,6 +19,7 @@ const actualRxdbHooks = await import("rxdb-hooks");
 const actualOidcContext = await import("react-oidc-context");
 const actualAuth = await import("@/config/auth");
 const actualRxdb = await import("@/config/rxdb");
+const actualDictionary = await import("@/dictionaries/useDictionary");
 
 const previousReactActEnvironment = (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -82,6 +84,9 @@ findDocument.mockImplementation((query?: unknown) =>
   query ? { remove: removeChildren } : {},
 );
 
+// Bun shares module mocks between files, so another test's partial dictionary
+// can still be in place here, depending on the order files run in.
+mock.module("@/dictionaries/useDictionary", () => ({ default: () => zh }));
 mock.module("rxdb-hooks", () => ({
   useRxCollection: (name: string) =>
     name === "events" ? eventsCollection : null,
@@ -116,6 +121,7 @@ afterAll(() => {
       globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = previousReactActEnvironment;
   }
+  mock.module("@/dictionaries/useDictionary", () => actualDictionary);
   mock.module("rxdb-hooks", () => actualRxdbHooks);
   mock.module("react-oidc-context", () => actualOidcContext);
   mock.module("@/config/auth", () => actualAuth);

@@ -199,6 +199,28 @@ const FLOWS: Flow[] = [
     },
   },
   {
+    name: "new-semester-banner",
+    run: async (page) => {
+      const view = page.getByRole("link", { name: "查看", exact: true });
+      await openSearch(page);
+      await filterByChinese(page);
+      await view.click();
+      await expectSemester(page, "115-2");
+      await expectFiltered(page);
+      // The list itself, not only the selector: ids carry the semester.
+      await courseTitle(page).click();
+      await page.waitForURL(/\/zh\/courses\/11520CS/);
+      await page.goBack();
+      await expectSemester(page, "115-2");
+      await page.goBack();
+      await expectSemester(page, "115-1");
+
+      await page.goto("/zh/timetable");
+      await view.click();
+      await page.getByText("115-2 學期", { exact: true }).waitFor();
+    },
+  },
+  {
     name: "add-dialog-follows-timetable-semester",
     run: async (page) => {
       await page.goto("/zh/timetable");

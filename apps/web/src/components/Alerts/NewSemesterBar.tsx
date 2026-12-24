@@ -1,6 +1,6 @@
 import { useLocalStorage } from "usehooks-ts";
 import { Info, X } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import useDictionary from "@/dictionaries/useDictionary";
 import { toPrettySemester } from "@/helpers/semester";
 import { useDefaultSemesterId, useSemesters } from "@/hooks/useSemesters";
@@ -10,6 +10,7 @@ const NewSemesterBar = () => {
   const semesters = useSemesters();
   const currentSemester = useDefaultSemesterId();
   const location = useLocation();
+  const navigate = useNavigate();
   const { lang } = useParams<{ lang: string }>();
   const [dismissedSemesters, setDismissedSemesters] = useLocalStorage<
     Record<string, boolean>
@@ -29,12 +30,15 @@ const NewSemesterBar = () => {
   const targetPath = isCourseSearch
     ? location.pathname
     : `${localePath}/timetable`;
-  const searchParams = new URLSearchParams(location.search);
-  searchParams.set(
-    isCourseSearch ? "nthu_courses[menu][semester]" : "semester",
-    semester.id,
-  );
-  const href = `${targetPath}?${searchParams.toString()}`;
+  const hrefFrom = (search: string) => {
+    const searchParams = new URLSearchParams(search);
+    searchParams.set(
+      isCourseSearch ? "nthu_courses[menu][semester]" : "semester",
+      semester.id,
+    );
+    searchParams.delete("nthu_courses[page]");
+    return `${targetPath}?${searchParams.toString()}`;
+  };
 
   return (
     <div
@@ -50,7 +54,17 @@ const NewSemesterBar = () => {
           )}
         </span>
       </div>
-      <Link to={href} className="shrink-0 underline underline-offset-2">
+      <Link
+        to={hrefFrom(location.search)}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+          // The search edits the URL without telling the router, so read the
+          // filters now rather than from the last render.
+          event.preventDefault();
+          navigate(hrefFrom(window.location.search));
+        }}
+        className="shrink-0 underline underline-offset-2"
+      >
         {dict.alerts.new_semester.link}
       </Link>
       <button

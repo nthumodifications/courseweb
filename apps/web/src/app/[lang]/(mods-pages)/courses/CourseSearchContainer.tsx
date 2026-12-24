@@ -15,6 +15,7 @@ import {
   useLocalizedZhQuery,
 } from "@/hooks/useLocalizedZh";
 import { CourseDialogLinks } from "@/components/Courses/CourseDialog";
+import FollowSearchLinks from "./FollowSearchLinks";
 import SearchContainer from "./SearchContainer";
 import CourseSidePanel from "./CourseSidePanel";
 import { createResilientSearchClient } from "@/lib/search-client";
@@ -172,6 +173,7 @@ const CourseSearchContainer = ({
         }}
         stalledSearchDelay={500}
       >
+        {!contained && <FollowSearchLinks router={routing.router} />}
         <div
           ref={layoutRef}
           className="@container/courses flex h-full min-h-0 min-w-0 flex-col"
