@@ -11,7 +11,6 @@ import {
   useContext,
   useMemo,
   useLayoutEffect,
-  useRef,
 } from "react";
 import { CourseDefinition } from "@/config/supabase";
 import { RawCourseID } from "@/types/courses";
@@ -43,6 +42,7 @@ import {
   normalizeCourseFlags,
   pruneCourseFlags,
 } from "@/helpers/timetableVisibility";
+import useUpcomingSemester from "@/hooks/useUpcomingSemester";
 import { useDefaultSemesterId } from "@/hooks/useSemesters";
 
 export type TimetableFieldKey =
@@ -379,17 +379,16 @@ const useUserTimetableProvider = (loadCourse = true) => {
     [],
     mergeStringArray,
   );
-  const [semester, setSemesterState] = useState<string>(defaultSemesterId);
-  const hasManuallySelectedSemester = useRef(false);
-  const setSemester = useCallback((nextSemester: string) => {
-    hasManuallySelectedSemester.current = true;
-    setSemesterState(nextSemester);
-  }, []);
-  useEffect(() => {
-    if (!hasManuallySelectedSemester.current) {
-      setSemesterState(defaultSemesterId);
-    }
-  }, [defaultSemesterId]);
+  const { upcoming, remember } = useUpcomingSemester();
+  const [browsedSemester, setBrowsedSemester] = useState<string>();
+  const semester = browsedSemester ?? upcoming ?? defaultSemesterId;
+  const setSemester = useCallback(
+    (nextSemester: string) => {
+      setBrowsedSemester(nextSemester);
+      remember(nextSemester);
+    },
+    [remember],
+  );
   const setTimetableTheme = useCallback(
     (theme: string) => {
       //if theme updated, remap colors and override all

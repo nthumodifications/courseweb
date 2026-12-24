@@ -3,12 +3,14 @@ import { Info, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import useDictionary from "@/dictionaries/useDictionary";
 import { toPrettySemester } from "@/helpers/semester";
+import useUpcomingSemester from "@/hooks/useUpcomingSemester";
 import { useDefaultSemesterId, useSemesters } from "@/hooks/useSemesters";
 
 const NewSemesterBar = () => {
   const dict = useDictionary();
   const semesters = useSemesters();
   const currentSemester = useDefaultSemesterId();
+  const { upcoming } = useUpcomingSemester();
   const location = useLocation();
   const navigate = useNavigate();
   const { lang } = useParams<{ lang: string }>();
@@ -18,6 +20,7 @@ const NewSemesterBar = () => {
   const semester = semesters.find(
     (item) =>
       item.id > currentSemester &&
+      item.id !== upcoming &&
       item.hasCourses &&
       !dismissedSemesters[item.id],
   );

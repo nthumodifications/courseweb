@@ -221,6 +221,45 @@ const FLOWS: Flow[] = [
     },
   },
   {
+    name: "upcoming-semester-is-remembered",
+    run: async (page) => {
+      const onTimetable = (label: string) =>
+        page.getByText(`${label} 學期`, { exact: true }).waitFor();
+      const pick = async (label: string) => {
+        await page
+          .getByRole("combobox")
+          .filter({ hasText: /11\d-\d/ })
+          .first()
+          .click();
+        await page.getByRole("option", { name: new RegExp(label) }).click();
+        await expectSemester(page, label);
+      };
+      await openSearch(page);
+      await pick("115-2");
+      // Within the app, then after a fresh load of either page.
+      await page.getByText("時間表", { exact: true }).first().click();
+      await page.waitForURL(/\/zh\/timetable/);
+      await onTimetable("115-2");
+      await page.goto("/zh/timetable");
+      await onTimetable("115-2");
+      await page.goto("/zh/courses");
+      await expectSemester(page, "115-2");
+      ensure(
+        !(await page.getByText("115-2 課程已公布").count()),
+        "banner still announces the semester in use",
+      );
+      // Looking up a past semester moves nothing.
+      await pick("114-2");
+      await page.goto("/zh/timetable");
+      await onTimetable("115-2");
+      // Going back to the current one is remembered too.
+      await page.getByRole("button", { name: "上一個期間" }).click();
+      await onTimetable("115-1");
+      await page.goto("/zh/courses");
+      await expectSemester(page, "115-1");
+    },
+  },
+  {
     name: "add-dialog-follows-timetable-semester",
     run: async (page) => {
       await page.goto("/zh/timetable");

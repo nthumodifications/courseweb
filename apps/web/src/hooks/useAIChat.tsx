@@ -1,3 +1,4 @@
+import { useDefaultSemesterId } from "@/hooks/useSemesters";
 import { useState, useCallback, useRef, useEffect } from "react";
 import useUserTimetable from "./contexts/useUserTimetable";
 import { useAuth } from "react-oidc-context";
@@ -170,7 +171,8 @@ export function useAIChat(options: UseAIChatOptions = {}) {
     }
   }, [messages]);
 
-  const { courses, semester, getSemesterCourses } = useUserTimetable();
+  const { courses, getSemesterCourses } = useUserTimetable();
+  const semester = useDefaultSemesterId();
   const { user } = useAuth();
 
   const getUserContext = useCallback((): UserContext => {
