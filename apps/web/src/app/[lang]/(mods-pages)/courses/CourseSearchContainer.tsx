@@ -23,8 +23,8 @@ import useDictionary from "@/dictionaries/useDictionary";
 import { intlLocale } from "@/helpers/contentLanguage";
 import { createCourseSearchRouter } from "@/components/Courses/courseSearchRouting";
 import { serializeJsonLd } from "@/lib/seo";
-import { useDefaultSemesterId } from "@/hooks/useSemesters";
-import { HostSemesterContext } from "./searchSemester";
+import { HostSemesterContext, useStartingSemester } from "./searchSemester";
+import RememberSearchSemester from "./RememberSearchSemester";
 
 const sessionStorageCache = createInfiniteHitsSessionStorageCache();
 
@@ -83,8 +83,9 @@ const CourseSearchContainer = ({
     [localizeQuery, localizeSearchText],
   );
   const dict = useDictionary();
-  const siteSemester = useDefaultSemesterId();
-  const defaultSemester = semester ?? siteSemester;
+  // Only where the search starts: switching semester later must not reset it.
+  const startingSemester = useStartingSemester();
+  const [defaultSemester] = useState(semester ?? startingSemester);
   const department = searchParams.get("department");
   const routing = useMemo(
     () => ({ router: createCourseSearchRouter(window, semester) }),
@@ -173,7 +174,12 @@ const CourseSearchContainer = ({
         }}
         stalledSearchDelay={500}
       >
-        {!contained && <FollowSearchLinks router={routing.router} />}
+        {!contained && (
+          <>
+            <FollowSearchLinks router={routing.router} />
+            <RememberSearchSemester />
+          </>
+        )}
         <div
           ref={layoutRef}
           className="@container/courses flex h-full min-h-0 min-w-0 flex-col"

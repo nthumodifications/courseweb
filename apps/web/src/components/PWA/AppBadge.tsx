@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocalStorage } from "usehooks-ts";
 import { isStandalone } from "@/lib/push/push";
-import { useSemesters } from "@/hooks/useSemesters";
+import { useDefaultSemesterId, useSemesters } from "@/hooks/useSemesters";
 import useUserTimetable from "@/hooks/contexts/useUserTimetable";
 import { fromTaipeiCalendarDate, startOfTaipeiDay } from "@/helpers/dates";
 import { remainingClasses } from "@/helpers/appBadge";
@@ -56,7 +56,8 @@ function ClassBadge() {
 }
 
 function ChangeBadge() {
-  const { semester, getSemesterCourses } = useUserTimetable();
+  const semester = useDefaultSemesterId();
+  const { getSemesterCourses } = useUserTimetable();
   const { notices, isLoading, error } = useCourseNotices(
     getSemesterCourses(semester),
     semester,
